@@ -160,6 +160,8 @@ describe("translateUiText", () => {
     assert.equal(translateUiText("madeira balsa", "en-US"), "Balsa Wood");
     assert.equal(translateUiText("(100% uso)", "en-US"), "(100% usage)");
     assert.equal(translateUiText("Responsável: Engenharia", "en-US"), "Owner: Engineering");
+    assert.equal(translateUiText("Familiares", "en-US"), "Family Members");
+    assert.equal(translateUiText("Família", "en-US"), "Family");
     assert.equal(
       translateUiText("Investimento vs. Retorno por Patrocinador", "en-US"),
       "Investment vs. Return by Sponsor"

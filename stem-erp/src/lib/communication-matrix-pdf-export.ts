@@ -648,7 +648,12 @@ export async function exportCommunicationMatrixToPdf({
   if (isEn) {
     const dynamicTexts: Array<string | null | undefined> = [];
     for (const item of stakeholders) {
-      dynamicTexts.push(item.roleOrJobTitle, item.notes);
+      dynamicTexts.push(
+        item.name,
+        item.organization,
+        item.roleOrJobTitle,
+        item.notes,
+      );
       for (const plan of item.plans ?? []) {
         if (plan.isActive) {
           dynamicTexts.push(plan.title, plan.keyInformation, plan.customApproach);
@@ -658,12 +663,25 @@ export async function exportCommunicationMatrixToPdf({
 
     const translated = await translatePdfTexts(dynamicTexts, {
       locale: resolvedLocale,
-      context: "Communication Matrix PDF (stakeholder roles, notes, and communication plan approaches)",
+      context:
+        "Communication Matrix PDF (stakeholder group names, organizations, roles, notes, and communication plan approaches — keep people and company proper names unchanged, translate generic nouns like Familiares -> Family Members and Família -> Family)",
     });
     translationFallback = translated.usedFallback;
 
     localizedStakeholders = stakeholders.map((item) => ({
       ...item,
+      name: resolveTranslatedPdfText(
+        item.name,
+        translated.translations,
+        resolvedLocale,
+      ),
+      organization: item.organization
+        ? resolveTranslatedPdfText(
+            item.organization,
+            translated.translations,
+            resolvedLocale,
+          )
+        : item.organization,
       roleOrJobTitle: item.roleOrJobTitle
         ? resolveTranslatedPdfText(
             item.roleOrJobTitle,
