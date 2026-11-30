@@ -1,8 +1,8 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
-  calculateEndDateFromPertSum,
-  computePertTotalDays,
+  calculateEndDateFromPertTe,
+  computePertExpectedDays,
   createsCycle,
   missingLinks,
   parseTaskDate,
@@ -26,15 +26,22 @@ test("detects reverse reachability and preserves missing path steps", () => {
   assert.deepEqual(missingLinks(["a", "b", "c"], edges.slice(0, 1)), [edges[1]]);
 });
 
-test("calcula soma PERT (O + M + P) e data de término a partir da data de início", () => {
-  assert.equal(computePertTotalDays(2, 4, 9), 15);
-  assert.equal(computePertTotalDays(null, 4, 9), null);
-  assert.equal(computePertTotalDays(0, 4, 9), null);
-  assert.equal(computePertTotalDays(1.5, 4, 9), null);
+test("calcula TE PERT ((O + 4M + P) / 6) e data de término a partir da data de início", () => {
+  assert.equal(computePertExpectedDays(2, 4, 9), 4.5);
+  assert.equal(computePertExpectedDays(1, 2, 3), 2);
+  assert.equal(computePertExpectedDays(null, 4, 9), null);
+  assert.equal(computePertExpectedDays(0, 4, 9), null);
+  assert.equal(computePertExpectedDays(1.5, 4, 9), null);
+  assert.equal(computePertExpectedDays(5, 4, 9), null);
+  assert.equal(computePertExpectedDays(2, 10, 9), null);
 
-  assert.equal(calculateEndDateFromPertSum("2026-11-28", 2, 4, 9), "2026-12-13");
-  assert.equal(calculateEndDateFromPertSum("2026-12-30", 1, 2, 3), "2027-01-05");
-  assert.equal(calculateEndDateFromPertSum("2024-02-28", 1, 1, 1), "2024-03-02");
-  assert.equal(calculateEndDateFromPertSum("2025-02-29", 1, 2, 3), null);
-  assert.equal(calculateEndDateFromPertSum("2026-11-28", 2, null, 9), null);
+  // TE = (2 + 16 + 9) / 6 = 4.5 -> Math.ceil(4.5) = 5 dias -> 2026-11-28 + 5 = 2026-12-03
+  assert.equal(calculateEndDateFromPertTe("2026-11-28", 2, 4, 9), "2026-12-03");
+  // TE = (1 + 8 + 3) / 6 = 2 -> 2026-12-30 + 2 = 2027-01-01
+  assert.equal(calculateEndDateFromPertTe("2026-12-30", 1, 2, 3), "2027-01-01");
+  // TE = (1 + 4 + 1) / 6 = 1 -> 2024-02-28 + 1 = 2024-02-29 (ano bissexto)
+  assert.equal(calculateEndDateFromPertTe("2024-02-28", 1, 1, 1), "2024-02-29");
+  assert.equal(calculateEndDateFromPertTe("2025-02-29", 1, 2, 3), null);
+  assert.equal(calculateEndDateFromPertTe("2026-11-28", 2, null, 9), null);
+  assert.equal(calculateEndDateFromPertTe("2026-11-28", 5, 4, 9), null);
 });

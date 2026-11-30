@@ -2,7 +2,7 @@ import { Prisma, TaskStatus, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { canManageTask } from "@/lib/task-permissions";
 import {
-  calculateEndDateFromPertSum,
+  calculateEndDateFromPertTe,
   createsCycle,
   missingLinks,
   parseTaskDate,
@@ -191,7 +191,7 @@ export async function saveTask(scope: Scope, input: CreateTaskInput | EditTaskIn
   return serializable(async (tx) => {
     const actor = await requireActiveEditor(tx, scope);
     const startDate = parseTaskDate(input.startDate);
-    const derivedPertEnd = calculateEndDateFromPertSum(
+    const derivedPertEnd = calculateEndDateFromPertTe(
       input.startDate,
       input.optimisticDays,
       input.mostLikelyDays,

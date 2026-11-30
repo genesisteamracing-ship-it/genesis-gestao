@@ -75,7 +75,7 @@ const MEMBERS: TaskPerson[] = [
   { key: "u-2", name: "Artur", available: true },
 ];
 
-test("TaskForm inicia com data de hoje editável, término bloqueado, sem rótulo opcional e calcula O+M+P", () => {
+test("TaskForm inicia com data de hoje editável, término bloqueado, sem rótulo opcional e calcula pelo TE", () => {
   const todayIso = getTodayIsoLocal();
   const todayBR = formatTaskDate(todayIso);
 
@@ -100,7 +100,7 @@ test("TaskForm inicia com data de hoje editável, término bloqueado, sem rótul
   assert.equal(startButton.disabled, false);
   assert.ok(startButton.textContent?.includes("28/11/2026"));
   assert.equal(endButton.disabled, true);
-  assert.ok(endButton.textContent?.includes("Automático (O + M + P)"));
+  assert.ok(endButton.textContent?.includes("Automático (TE)"));
 
   // Quando defaultStartDate não é informado, usa a data de hoje
   cleanup();
@@ -115,7 +115,7 @@ test("TaskForm inicia com data de hoje editável, término bloqueado, sem rótul
   const defaultStartBtn = screen.getByRole("button", { name: "Início (Linha de base)" });
   assert.ok(defaultStartBtn.textContent?.includes(todayBR));
 
-  // Re-render determinístico para testar cálculo automático O + M + P
+  // Re-render determinístico para testar cálculo automático pelo TE
   cleanup();
   render(
     React.createElement(TaskForm, {
@@ -137,15 +137,16 @@ test("TaskForm inicia com data de hoje editável, término bloqueado, sem rótul
   fireEvent.change(inputM, { target: { value: "4" } });
   fireEvent.change(inputP, { target: { value: "9" } });
 
-  // 28/11/2026 + (2 + 4 + 9 = 15 dias) = 13/12/2026
+  // TE = (2 + 4*4 + 9) / 6 = 4.5 -> ceil = 5 dias -> 28/11/2026 + 5 = 03/12/2026
   const updatedEndBtn = screen.getByRole("button", { name: "Término (Linha de base)" });
-  assert.ok(updatedEndBtn.textContent?.includes("13/12/2026"));
-  assert.ok(screen.getByText(/Total: 15 d/));
+  assert.ok(updatedEndBtn.textContent?.includes("03/12/2026"));
+  assert.ok(screen.getByText(/TE: 4,5 d/));
 
-  // Alterar P de 9 para 10 -> 16 dias -> 14/12/2026
-  fireEvent.change(inputP, { target: { value: "10" } });
-  assert.ok(updatedEndBtn.textContent?.includes("14/12/2026"));
-  assert.ok(screen.getByText(/Total: 16 d/));
+  // Alterar M para 5 e P para 12 -> TE = (2 + 20 + 12)/6 = 5.67 -> ceil = 6 dias -> 04/12/2026
+  fireEvent.change(inputM, { target: { value: "5" } });
+  fireEvent.change(inputP, { target: { value: "12" } });
+  assert.ok(updatedEndBtn.textContent?.includes("04/12/2026"));
+  assert.ok(screen.getByText(/TE: 5,7 d/));
 });
 
 test("TaskForm na edição de tarefa legada sem PERT mantém término exibido bloqueado e recalcula ao preencher PERT", () => {
@@ -187,6 +188,6 @@ test("TaskForm na edição de tarefa legada sem PERT mantém término exibido bl
   fireEvent.change(screen.getByLabelText("Mais provável (M)"), { target: { value: "2" } });
   fireEvent.change(screen.getByLabelText("Pessimista (P)"), { target: { value: "3" } });
 
-  // 10/11/2026 + (1 + 2 + 3 = 6 dias) = 16/11/2026
-  assert.ok(endBtn.textContent?.includes("16/11/2026"));
+  // TE = (1 + 4*2 + 3) / 6 = 2 dias -> 10/11/2026 + 2 = 12/11/2026
+  assert.ok(endBtn.textContent?.includes("12/11/2026"));
 });
