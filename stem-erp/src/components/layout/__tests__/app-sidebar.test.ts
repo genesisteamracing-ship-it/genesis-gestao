@@ -43,15 +43,15 @@ describe("Sidebar Submodules Contracts", () => {
     assert.equal(COMMUNICATION_SUB_ITEMS.length, 5);
   });
 
-  it("deve exportar a lista de submódulos de documentos com a WBS / EAP", () => {
-    assert.equal(DOCUMENTS_SUB_ITEMS.length, 1);
+  it("deve exportar a lista de submódulos de documentos com a WBS / EAP e Project Charter", () => {
+    assert.equal(DOCUMENTS_SUB_ITEMS.length, 2);
     assert.deepEqual(
       DOCUMENTS_SUB_ITEMS.map((item) => item.href),
-      ["/documentos"]
+      ["/documentos", "/documentos/project-charter"]
     );
     assert.deepEqual(
       DOCUMENTS_SUB_ITEMS.map((item) => item.label),
-      ["WBS / EAP"]
+      ["WBS / EAP", "Project Charter"]
     );
   });
 

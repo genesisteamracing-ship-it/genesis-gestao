@@ -98,6 +98,7 @@ model Team {
   riskReviews        RiskReview[]
   trainingAttendances TrainingAttendance[]
   ganttMilestones    GanttMilestone[]
+  projectCharters    ProjectCharter[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -776,4 +777,29 @@ model TrainingAttendance {
   @@unique([teamId, userId, date])
   @@index([teamId, date])
   @@index([userId, date])
+}
+
+// ============================================================================
+// MÓDULO: DOCUMENTOS — PROJECT CHARTER (TERMO DE ABERTURA DO PROJETO)
+// ============================================================================
+
+model ProjectCharter {
+  id                     String   @id @default(cuid())
+  teamId                 String
+  team                   Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  seasonLabel            String   // Ex: "2025/2026" ou "DEFAULT"
+  memberResponsibilities Json     @default("{}") // Record<userId, string>
+  projectDescription     String   @default("")
+  projectJustification   String   @default("")
+  keyMilestones          String   @default("")
+  evaluationCriteria     Json     @default("[]") // EvaluationCriterionItem[]
+  assumptions            Json     @default("[]") // string[]
+  constraints            Json     @default("[]") // string[]
+  resources              Json     @default("[]") // string[]
+  updatedById            String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@unique([teamId, seasonLabel])
+  @@index([teamId])
 }
