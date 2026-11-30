@@ -37,8 +37,12 @@ function truncateTextToWidth(doc: jsPDF, text: string, maxWidthMm: number): stri
   return result.trimEnd() + ellipsis;
 }
 
-function drawChamferedBanner(doc: jsPDF, layout: PertPdfLayoutResult): void {
-  const { x, y, width, height, chamfer } = layout.banner;
+function drawChamferedBanner(
+  doc: jsPDF,
+  banner: PertPdfLayoutResult["banner"],
+  title: string,
+): void {
+  const { x, y, width, height, chamfer } = banner;
   const c = Math.min(chamfer, width / 4, height / 2.2);
 
   doc.setFillColor(...PERT_PDF_PALETTE.headerFill);
@@ -59,7 +63,7 @@ function drawChamferedBanner(doc: jsPDF, layout: PertPdfLayoutResult): void {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(...PERT_PDF_PALETTE.headerText);
-  doc.text(layout.title, x + width / 2, y + height / 2 + 1.3, { align: "center" });
+  doc.text(title, x + width / 2, y + height / 2 + 1.3, { align: "center" });
 }
 
 function drawKpiRow(
@@ -96,12 +100,14 @@ function drawKpiRow(
     },
   ];
 
+  const startX = PERT_PDF_PAGE.marginX;
+  const tableWidth = PERT_PDF_PAGE.widthMm - PERT_PDF_PAGE.marginX * 2;
   const gap = 4;
-  const cardW = (layout.canvas.width - gap * (cards.length - 1)) / cards.length;
+  const cardW = (tableWidth - gap * (cards.length - 1)) / cards.length;
   const cardH = 12;
 
   cards.forEach((card, index) => {
-    const x = layout.canvas.x + index * (cardW + gap);
+    const x = startX + index * (cardW + gap);
     const y = layout.kpiY;
 
     doc.setFillColor(...PERT_PDF_PALETTE.white);
@@ -315,11 +321,13 @@ function drawFooter(
   locale: AppLocale,
 ): void {
   const isEn = locale === "en-US";
-  const y = PERT_PDF_PAGE.heightMm - 7.5;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const y = pageHeight - 7.5;
 
   doc.setDrawColor(...PERT_PDF_PALETTE.gridBorder);
   doc.setLineWidth(0.2);
-  doc.line(PERT_PDF_PAGE.marginX, y - 3.5, PERT_PDF_PAGE.widthMm - PERT_PDF_PAGE.marginX, y - 3.5);
+  doc.line(PERT_PDF_PAGE.marginX, y - 3.5, pageWidth - PERT_PDF_PAGE.marginX, y - 3.5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.2);
@@ -334,7 +342,7 @@ function drawFooter(
   );
   doc.text(
     isEn ? `Page ${pageNumber} of ${pageCount}` : `Página ${pageNumber} de ${pageCount}`,
-    PERT_PDF_PAGE.widthMm - PERT_PDF_PAGE.marginX,
+    pageWidth - PERT_PDF_PAGE.marginX,
     y,
     { align: "right" },
   );
@@ -383,13 +391,14 @@ function drawSummaryTablePages(
   };
 
   doc.addPage("a4", "landscape");
-  drawChamferedBanner(doc, layout);
-  let cursorY = drawTableHeader(26);
+  drawChamferedBanner(doc, layout.tableBanner, layout.title);
+  drawKpiRow(doc, layout, locale);
+  let cursorY = drawTableHeader(layout.tableStartY);
 
   layout.tableRows.forEach((row, index) => {
     if (cursorY + rowH > PERT_PDF_PAGE.heightMm - 16) {
       doc.addPage("a4", "landscape");
-      drawChamferedBanner(doc, layout);
+      drawChamferedBanner(doc, layout.tableBanner, layout.title);
       cursorY = drawTableHeader(26);
     }
 
@@ -469,15 +478,15 @@ export async function exportPertToPdf({
   );
 
   const { jsPDF } = await import("jspdf");
+  const isDiagramLandscape = layout.diagramPage.widthMm >= layout.diagramPage.heightMm;
   const doc = new jsPDF({
-    orientation: "landscape",
+    orientation: isDiagramLandscape ? "landscape" : "portrait",
     unit: "mm",
-    format: "a4",
+    format: [layout.diagramPage.widthMm, layout.diagramPage.heightMm],
   });
 
-  // Page 1: Diagrama vetorial da Rede PERT (AON)
-  drawChamferedBanner(doc, layout);
-  drawKpiRow(doc, layout, activeLocale);
+  // Page 1: Apenas o Diagrama vetorial da Rede PERT (sem KPIs e sem cortes)
+  drawChamferedBanner(doc, layout.banner, layout.title);
   drawLegendRow(doc, layout, activeLocale);
 
   // Canvas frame

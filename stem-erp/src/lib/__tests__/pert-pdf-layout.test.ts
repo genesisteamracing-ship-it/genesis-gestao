@@ -104,4 +104,38 @@ describe("pert-pdf-layout", () => {
     assert.equal(layout.hasCycle, true);
     assert.equal(layout.nodes.length, 0);
   });
+
+  it("expande a página do diagrama dinamicamente para muitas frentes paralelas sem cortar nenhum nó e posiciona KPIs na página da tabela", () => {
+    const tasks: TaskRecord[] = Array.from({ length: 21 }, (_, idx) =>
+      makeTask({
+        id: `parallel-${idx + 1}`,
+        title: `Atividade Paralela ${idx + 1}`,
+        optimisticDays: 1,
+        mostLikelyDays: 2,
+        pessimisticDays: 3,
+      }),
+    );
+
+    const layout = computePertPdfLayout({
+      tasks,
+      edges: [],
+      teamName: "Gênesis Racing",
+      locale: "pt-BR",
+    });
+
+    assert.equal(layout.hasCycle, false);
+    assert.equal(layout.nodes.length, 21);
+    assert.ok(layout.diagramPage.heightMm > 210);
+    assert.ok(layout.tableStartY > layout.kpiY + 12);
+    assert.ok(
+      layout.canvas.y + layout.canvas.height <= layout.diagramPage.heightMm - 15,
+    );
+
+    for (const node of layout.nodes) {
+      assert.ok(node.x >= layout.canvas.x);
+      assert.ok(node.x + node.width <= layout.canvas.x + layout.canvas.width + 0.1);
+      assert.ok(node.y >= layout.canvas.y);
+      assert.ok(node.y + node.height <= layout.canvas.y + layout.canvas.height + 0.1);
+    }
+  });
 });

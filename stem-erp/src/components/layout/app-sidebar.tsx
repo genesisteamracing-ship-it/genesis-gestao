@@ -8,6 +8,7 @@ import {
   CalendarCheck2,
   CalendarClock,
   ChevronDown,
+  FileText,
   Flag,
   FolderGit2,
   Grid3X3,
@@ -101,6 +102,11 @@ export const DOCUMENTS_SUB_ITEMS = [
     href: "/documentos",
     label: "WBS / EAP",
     icon: FolderGit2,
+  },
+  {
+    href: "/documentos/project-charter",
+    label: "Project Charter",
+    icon: FileText,
   },
 ] as const;
 
@@ -435,8 +441,10 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
                   {DOCUMENTS_SUB_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isActive =
-                      pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
+                      item.href === "/documentos"
+                        ? pathname === "/documentos"
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
 
                     return (
                       <Link
