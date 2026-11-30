@@ -14,12 +14,27 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { AttendanceAnalyticsDTO } from "@/types/attendance";
+import type {
+  AttendanceAnalyticsDTO,
+  AttendanceMonthOptionDTO,
+  DailyAttendancePointDTO,
+} from "@/types/attendance";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { attendanceChartCardStyles } from "./attendance-styles";
 
 interface AttendanceChartsProps {
   analytics: AttendanceAnalyticsDTO;
+  monthlyDailySeries: DailyAttendancePointDTO[];
+  selectedMonth: string;
+  availableMonths: AttendanceMonthOptionDTO[];
+  onSelectedMonthChange: (month: string) => void;
 }
 
 const TOOLTIP_STYLE = {
@@ -30,7 +45,13 @@ const TOOLTIP_STYLE = {
   fontSize: "12px",
 };
 
-export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
+export function AttendanceCharts({
+  analytics,
+  monthlyDailySeries,
+  selectedMonth,
+  availableMonths,
+  onSelectedMonthChange,
+}: AttendanceChartsProps) {
   const styles = attendanceChartCardStyles();
 
   const proportionData = React.useMemo(
@@ -43,13 +64,23 @@ export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
           color: "var(--success)",
         },
         {
+          key: "justified",
+          label: "Faltas Justificadas",
+          value: analytics.totalJustifiedAbsences,
+          color: "var(--warning)",
+        },
+        {
           key: "absent",
           label: "Faltas",
           value: analytics.totalAbsences,
           color: "var(--destructive)",
         },
       ].filter((item) => item.value > 0),
-    [analytics.totalAbsences, analytics.totalPresences]
+    [
+      analytics.totalAbsences,
+      analytics.totalJustifiedAbsences,
+      analytics.totalPresences,
+    ]
   );
 
   const memberChartData = React.useMemo(
@@ -57,6 +88,7 @@ export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
       analytics.memberSummaries.map((member) => ({
         name: member.userName.split(" ").slice(0, 2).join(" "),
         Presenças: member.presencesCount,
+        "Faltas Justificadas": member.justifiedAbsencesCount,
         Faltas: member.absencesCount,
       })),
     [analytics.memberSummaries]
@@ -77,19 +109,36 @@ export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
     <section aria-label="Dashboards de Presença nos Treinos" className="space-y-4">
       <div className={styles.row()}>
         <Card className={`${styles.card()} lg:col-span-8`}>
-          <CardHeader className={styles.header()}>
+          <CardHeader className={`${styles.header()} flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between`}>
             <CardTitle className={styles.title()}>
               Presenças e Faltas por Treino
             </CardTitle>
+            <Select value={selectedMonth} onValueChange={onSelectedMonthChange}>
+              <SelectTrigger
+                aria-label="Selecionar mês de Presenças e Faltas por Treino"
+                className="h-8 w-full sm:w-44 rounded-lg border-border bg-card text-xs"
+              >
+                <SelectValue placeholder="Selecione o mês" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableMonths.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </CardHeader>
           <CardContent className={styles.body()}>
-            {analytics.dailySeries.length === 0 ? (
-              <div className={styles.empty()}>Sem treinos para exibir.</div>
+            {monthlyDailySeries.length === 0 ? (
+              <div className={styles.empty()}>
+                Sem treinos registrados neste mês.
+              </div>
             ) : (
               <div className={styles.chartWrap()}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
-                    data={analytics.dailySeries}
+                    data={monthlyDailySeries}
                     margin={{ top: 8, right: 8, left: -16, bottom: 8 }}
                   >
                     <CartesianGrid
@@ -123,6 +172,12 @@ export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
                       dataKey="presences"
                       name="Presenças"
                       fill="var(--success)"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="justifiedAbsences"
+                      name="Faltas Justificadas"
+                      fill="var(--warning)"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
@@ -237,6 +292,12 @@ export function AttendanceCharts({ analytics }: AttendanceChartsProps) {
                       dataKey="Presenças"
                       stackId="a"
                       fill="var(--success)"
+                      radius={[0, 0, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="Faltas Justificadas"
+                      stackId="a"
+                      fill="var(--warning)"
                       radius={[0, 0, 0, 0]}
                     />
                     <Bar

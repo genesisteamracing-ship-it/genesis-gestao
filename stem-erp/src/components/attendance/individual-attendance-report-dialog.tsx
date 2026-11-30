@@ -237,7 +237,7 @@ export function IndividualAttendanceReportDialog({
             </div>
 
             {previewSummary && (
-              <div className="grid grid-cols-4 gap-2 rounded-xl border border-border bg-muted/40 p-3 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-xl border border-border bg-muted/40 p-3 text-center">
                 <div>
                   <div className="text-sm font-bold text-foreground">
                     {previewSummary.totalTrainings}
@@ -255,6 +255,14 @@ export function IndividualAttendanceReportDialog({
                   </div>
                 </div>
                 <div>
+                  <div className="text-sm font-bold text-warning">
+                    {previewSummary.justifiedAbsencesCount}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Justificadas
+                  </div>
+                </div>
+                <div>
                   <div className="text-sm font-bold text-destructive">
                     {previewSummary.absencesCount}
                   </div>
@@ -262,7 +270,7 @@ export function IndividualAttendanceReportDialog({
                     Faltas
                   </div>
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <div className="text-sm font-bold text-primary">
                     {previewSummary.attendanceRate.toFixed(0)}%
                   </div>

@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/table";
 import { AttendancePaginationFooter } from "./attendance-pagination-footer";
 import { AttendanceRowActions } from "./attendance-row-actions";
+import { attendanceStatusBadgeStyles } from "./attendance-styles";
 
 interface AttendanceDailyTableProps {
   records: TrainingAttendanceRecordDTO[];
@@ -46,6 +47,9 @@ interface AttendanceDailyTableProps {
   exportingMemberId: string | null;
   onExportIndividualPdf: (memberId: string) => void;
   onExportIndividualCsv: (memberId: string) => void;
+  canManageJustifiedAbsences?: boolean;
+  onOpenJustifiedDialog?: (record: TrainingAttendanceRecordDTO) => void;
+  onRemoveJustifiedAbsence?: (record: TrainingAttendanceRecordDTO) => void;
 }
 
 export function AttendanceDailyTable({
@@ -55,6 +59,9 @@ export function AttendanceDailyTable({
   exportingMemberId,
   onExportIndividualPdf,
   onExportIndividualCsv,
+  canManageJustifiedAbsences = false,
+  onOpenJustifiedDialog,
+  onRemoveJustifiedAbsence,
 }: AttendanceDailyTableProps) {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selectedDate, setSelectedDate] = React.useState<string>("ALL");
@@ -76,12 +83,18 @@ export function AttendanceDailyTable({
       if (!query) return true;
 
       const sector = getAttendanceSectorLabel(item.deliveryGroup).toLowerCase();
-      const statusText = item.status === "PRESENT" ? "presente" : "falta";
+      const statusText =
+        item.status === "PRESENT"
+          ? "presente"
+          : item.status === "JUSTIFIED_ABSENCE"
+            ? "falta justificada"
+            : "falta";
       return (
         item.userName.toLowerCase().includes(query) ||
         sector.includes(query) ||
         formatIsoDateBR(item.date).includes(query) ||
-        statusText.includes(query)
+        statusText.includes(query) ||
+        (item.notes ?? "").toLowerCase().includes(query)
       );
     });
   }, [records, searchQuery, selectedDate, selectedMemberId, selectedStatus]);
@@ -134,34 +147,81 @@ export function AttendanceDailyTable({
       {
         accessorKey: "status",
         header: "STATUS",
-        cell: ({ row }) =>
-          row.original.status === "PRESENT" ? (
-            <Badge variant="success" className="text-[11px] font-semibold">
-              Presente
-            </Badge>
-          ) : (
+        cell: ({ row }) => {
+          if (row.original.status === "PRESENT") {
+            return (
+              <Badge variant="success" className="text-[11px] font-semibold">
+                Presente
+              </Badge>
+            );
+          }
+          if (row.original.status === "JUSTIFIED_ABSENCE") {
+            return (
+              <div className="space-y-0.5">
+                <span
+                  className={attendanceStatusBadgeStyles({
+                    status: "JUSTIFIED_ABSENCE",
+                  })}
+                >
+                  Falta Justificada
+                </span>
+                {row.original.notes && (
+                  <p className="max-w-[180px] truncate text-[11px] text-muted-foreground">
+                    {row.original.notes}
+                  </p>
+                )}
+              </div>
+            );
+          }
+          return (
             <Badge variant="destructive" className="text-[11px] font-semibold">
               Falta
             </Badge>
-          ),
+          );
+        },
       },
       {
         id: "actions",
         header: () => <span className="block text-right">AÇÕES</span>,
-        cell: ({ row }) => (
-          <div className="flex justify-end">
-            <AttendanceRowActions
-              memberId={row.original.userId}
-              memberName={row.original.userName}
-              isExporting={exportingMemberId === row.original.userId}
-              onExportIndividualPdf={onExportIndividualPdf}
-              onExportIndividualCsv={onExportIndividualCsv}
-            />
-          </div>
-        ),
+        cell: ({ row }) => {
+          const canJustifyRow =
+            canManageJustifiedAbsences && row.original.status !== "PRESENT";
+          const isJustifiedRow = row.original.status === "JUSTIFIED_ABSENCE";
+
+          return (
+            <div className="flex justify-end">
+              <AttendanceRowActions
+                memberId={row.original.userId}
+                memberName={row.original.userName}
+                isExporting={exportingMemberId === row.original.userId}
+                onExportIndividualPdf={onExportIndividualPdf}
+                onExportIndividualCsv={onExportIndividualCsv}
+                canJustifyAbsence={canJustifyRow}
+                isJustifiedAbsence={isJustifiedRow}
+                onJustifyAbsence={
+                  canJustifyRow && onOpenJustifiedDialog
+                    ? () => onOpenJustifiedDialog(row.original)
+                    : undefined
+                }
+                onRemoveJustifiedAbsence={
+                  isJustifiedRow && onRemoveJustifiedAbsence
+                    ? () => onRemoveJustifiedAbsence(row.original)
+                    : undefined
+                }
+              />
+            </div>
+          );
+        },
       },
     ],
-    [exportingMemberId, onExportIndividualCsv, onExportIndividualPdf]
+    [
+      canManageJustifiedAbsences,
+      exportingMemberId,
+      onExportIndividualCsv,
+      onExportIndividualPdf,
+      onOpenJustifiedDialog,
+      onRemoveJustifiedAbsence,
+    ]
   );
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -239,6 +299,7 @@ export function AttendanceDailyTable({
           <SelectContent>
             <SelectItem value="ALL">Todos os status</SelectItem>
             <SelectItem value="PRESENT">Presente</SelectItem>
+            <SelectItem value="JUSTIFIED_ABSENCE">Falta Justificada</SelectItem>
             <SelectItem value="ABSENT">Falta</SelectItem>
           </SelectContent>
         </Select>

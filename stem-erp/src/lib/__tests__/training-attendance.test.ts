@@ -10,11 +10,19 @@ import {
 } from "../attendance-pdf-layout";
 import {
   buildAttendanceAnalytics,
+  buildMonthlyDailyAttendanceSeries,
+  computeNeutralAttendanceRate,
+  formatAttendanceMonthLabel,
   formatIsoDateBR,
   formatWeekdayShortBR,
+  getAvailableAttendanceMonths,
   isIsoDateInPeriod,
 } from "../training-attendance";
-import { individualAttendanceReportSchema } from "../validations/attendance";
+import {
+  individualAttendanceReportSchema,
+  removeJustifiedAbsenceSchema,
+  upsertJustifiedAbsenceSchema,
+} from "../validations/attendance";
 import type { AttendanceTrackedMemberDTO } from "@/types/attendance";
 import type { OfficeAttendanceDTO } from "@/types/office";
 
@@ -240,5 +248,150 @@ describe("training-attendance domain engine", () => {
       format: "CSV",
     });
     assert.equal(invalid.success, false);
+  });
+});
+
+describe("faltas justificadas e filtro mensal por treino", () => {
+  it("contabiliza faltas justificadas separadamente e aplica fórmula neutra na taxa de frequência", () => {
+    const withJustified: OfficeAttendanceDTO[] = [
+      ...ATTENDANCES,
+      {
+        id: "just-1",
+        userId: "u-3",
+        userName: "Isaac Leal",
+        deliveryGroup: "ENGINEERING_CAD",
+        jobTitle: "Engenheiro de Projeto",
+        date: "2026-11-20",
+        status: "JUSTIFIED_ABSENCE",
+        checkedAt: "2026-11-20T18:00:00.000Z",
+        notes: "Atestado médico",
+        justifiedByName: "Geovanna",
+        justifiedAt: "2026-11-20T18:00:00.000Z",
+      },
+      {
+        id: "just-2",
+        userId: "u-2",
+        userName: "Artur",
+        deliveryGroup: "MANUFACTURING_CNC",
+        jobTitle: "Engenheiro Manufatura",
+        date: "2026-11-27",
+        status: "JUSTIFIED_ABSENCE",
+        checkedAt: "2026-11-27T18:00:00.000Z",
+        notes: "Prova escolar",
+        justifiedByName: "Geovanna",
+        justifiedAt: "2026-11-27T18:00:00.000Z",
+      },
+    ];
+
+    const analytics = buildAttendanceAnalytics({
+      members: MEMBERS,
+      attendances: withJustified,
+      period: "ALL",
+      todayIso: "2026-11-28",
+    });
+
+    assert.equal(analytics.totalPresences, 3);
+    assert.equal(analytics.totalJustifiedAbsences, 2);
+    assert.equal(analytics.totalAbsences, 1);
+    // Taxa neutra: 3 / (6 - 2) = 75.0%
+    assert.equal(analytics.overallAttendanceRate, 75);
+
+    const artur = analytics.memberSummaries.find((m) => m.userId === "u-2");
+    assert.ok(artur);
+    assert.equal(artur.presencesCount, 1);
+    assert.equal(artur.justifiedAbsencesCount, 1);
+    assert.equal(artur.absencesCount, 0);
+    // 1 presença, 1 justificada, 0 faltas -> 1 / (2 - 1) = 100%
+    assert.equal(artur.attendanceRate, 100);
+
+    // Fallback: todos os treinos justificados = 100%, nenhum treino = 0%
+    assert.equal(computeNeutralAttendanceRate(0, 2, 0), 100);
+    assert.equal(computeNeutralAttendanceRate(0, 0, 0), 0);
+
+    // CSV individual inclui rótulo "Falta Justificada"
+    const csv = buildIndividualAttendanceCsvData(artur);
+    assert.ok(csv.rows.some((row) => row[5] === "Falta Justificada"));
+  });
+
+  it("filtra a série diária estritamente por mês e gera opções mensais ordenadas", () => {
+    const multiMonthAttendances: OfficeAttendanceDTO[] = [
+      ...ATTENDANCES,
+      {
+        id: "att-oct-1",
+        userId: "u-1",
+        userName: "Geovanna",
+        deliveryGroup: "PROJECT_MANAGEMENT",
+        jobTitle: "Gestora",
+        date: "2026-10-15",
+        status: "PRESENT",
+        checkedAt: "2026-10-15T14:00:00.000Z",
+        notes: null,
+      },
+    ];
+
+    const months = getAvailableAttendanceMonths(
+      multiMonthAttendances.map((a) => a.date),
+      "2026-11-28"
+    );
+    assert.deepEqual(
+      months.map((m) => m.value),
+      ["2026-11", "2026-10"]
+    );
+    assert.equal(formatAttendanceMonthLabel("2026-11"), "Novembro / 2026");
+
+    const octSeries = buildMonthlyDailyAttendanceSeries({
+      members: MEMBERS,
+      attendances: multiMonthAttendances,
+      monthKey: "2026-10",
+    });
+    assert.equal(octSeries.length, 1);
+    assert.equal(octSeries[0]?.date, "2026-10-15");
+
+    const novSeries = buildMonthlyDailyAttendanceSeries({
+      members: MEMBERS,
+      attendances: multiMonthAttendances,
+      monthKey: "2026-11",
+    });
+    assert.equal(novSeries.length, 2);
+    assert.ok(novSeries.every((point) => point.date.startsWith("2026-11")));
+
+    const emptyMonth = buildMonthlyDailyAttendanceSeries({
+      members: MEMBERS,
+      attendances: multiMonthAttendances,
+      monthKey: "2026-09",
+    });
+    assert.equal(emptyMonth.length, 0);
+  });
+
+  it("valida schemas Zod de falta justificada", () => {
+    assert.equal(
+      upsertJustifiedAbsenceSchema.safeParse({
+        userId: "u-2",
+        date: "2026-11-27",
+        notes: "Atestado médico",
+      }).success,
+      true
+    );
+    assert.equal(
+      upsertJustifiedAbsenceSchema.safeParse({
+        userId: "",
+        date: "2026-11-27",
+      }).success,
+      false
+    );
+    assert.equal(
+      upsertJustifiedAbsenceSchema.safeParse({
+        userId: "u-2",
+        date: "2026-02-30",
+      }).success,
+      false
+    );
+    assert.equal(
+      removeJustifiedAbsenceSchema.safeParse({
+        userId: "u-2",
+        date: "2026-11-27",
+      }).success,
+      true
+    );
   });
 });
