@@ -7,11 +7,14 @@ import {
   FileText,
   Loader2,
   RefreshCw,
+  ShieldAlert,
   UserCheck,
 } from "lucide-react";
 import {
   ATTENDANCE_PERIOD_LABELS,
   ATTENDANCE_PERIOD_VALUES,
+  type RemoveJustifiedAbsenceInput,
+  type UpsertJustifiedAbsenceInput,
 } from "@/lib/validations/attendance";
 import type {
   AttendanceAnalyticsDTO,
@@ -36,6 +39,7 @@ import { AttendanceDailyTable } from "./attendance-daily-table";
 import { AttendanceKpis } from "./attendance-kpis";
 import { AttendanceMembersTable } from "./attendance-members-table";
 import { IndividualAttendanceReportDialog } from "./individual-attendance-report-dialog";
+import { JustifiedAbsenceDialog } from "./justified-absence-dialog";
 import {
   useAttendanceView,
   type AttendanceViewTab,
@@ -47,6 +51,7 @@ export interface TrainingAttendanceViewProps {
   todayIso?: string;
   teamName?: string;
   seasonLabel?: string;
+  canManageJustifiedAbsences?: boolean;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -62,6 +67,12 @@ export interface TrainingAttendanceViewProps {
     analytics: AttendanceAnalyticsDTO;
     period: AttendancePeriodFilter;
   }) => Promise<void> | void;
+  onUpsertJustifiedAbsenceOverride?: (
+    input: UpsertJustifiedAbsenceInput
+  ) => Promise<{ success: boolean; error?: string }>;
+  onRemoveJustifiedAbsenceOverride?: (
+    input: RemoveJustifiedAbsenceInput
+  ) => Promise<{ success: boolean; error?: string }>;
 }
 
 export function TrainingAttendanceView({
@@ -70,12 +81,15 @@ export function TrainingAttendanceView({
   todayIso,
   teamName,
   seasonLabel,
+  canManageJustifiedAbsences = false,
   isLoading = false,
   error = null,
   onRetry,
   onExportIndividualPdfOverride,
   onExportIndividualCsvOverride,
   onExportTeamPdfOverride,
+  onUpsertJustifiedAbsenceOverride,
+  onRemoveJustifiedAbsenceOverride,
 }: TrainingAttendanceViewProps) {
   const view = useAttendanceView({
     members,
@@ -86,6 +100,8 @@ export function TrainingAttendanceView({
     onExportIndividualPdfOverride,
     onExportIndividualCsvOverride,
     onExportTeamPdfOverride,
+    onUpsertJustifiedAbsenceOverride,
+    onRemoveJustifiedAbsenceOverride,
   });
 
   if (isLoading) {
@@ -194,6 +210,20 @@ export function TrainingAttendanceView({
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          {canManageJustifiedAbsences && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={view.openCreateJustifiedDialog}
+              disabled={view.allTrainingDates.length === 0}
+              className="h-9 gap-1.5 text-xs font-semibold w-full sm:w-auto border-warning/40 text-warning hover:bg-warning/10 hover:text-warning cursor-pointer"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              <span>Justificar Falta</span>
+            </Button>
+          )}
+
           <Button
             type="button"
             variant="outline"
@@ -235,7 +265,13 @@ export function TrainingAttendanceView({
       <AttendanceKpis analytics={view.analytics} />
 
       {/* Gráficos de Presenças e Faltas */}
-      <AttendanceCharts analytics={view.analytics} />
+      <AttendanceCharts
+        analytics={view.analytics}
+        monthlyDailySeries={view.monthlyDailySeries}
+        selectedMonth={view.selectedChartMonth}
+        availableMonths={view.availableChartMonths}
+        onSelectedMonthChange={view.setSelectedChartMonth}
+      />
 
       {/* Tabelas com Faltas Automáticas e Ações Individuais */}
       <Card className="rounded-2xl border border-border bg-card shadow-xs">
@@ -250,6 +286,7 @@ export function TrainingAttendanceView({
               </CardTitle>
               <p className="text-xs text-muted-foreground">
                 {view.analytics.totalPresences} presenças ·{" "}
+                {view.analytics.totalJustifiedAbsences} justificadas ·{" "}
                 {view.analytics.totalAbsences} faltas no período
               </p>
             </div>
@@ -282,6 +319,14 @@ export function TrainingAttendanceView({
                 onExportIndividualCsv={(memberId) =>
                   void view.reports.handleExportIndividualCsv(memberId)
                 }
+                canManageJustifiedAbsences={canManageJustifiedAbsences}
+                onOpenJustifiedDialog={view.openJustifiedDialogForRecord}
+                onRemoveJustifiedAbsence={(record) =>
+                  void view.handleRemoveJustifiedAbsence({
+                    userId: record.userId,
+                    date: record.date,
+                  })
+                }
               />
             </TabsContent>
 
@@ -312,6 +357,24 @@ export function TrainingAttendanceView({
         isExporting={view.reports.exportingMemberId !== null}
         onSubmitReport={view.handleIndividualDialogSubmit}
       />
+
+      {canManageJustifiedAbsences && (
+        <JustifiedAbsenceDialog
+          key={`${view.justifiedDialog.open}-${view.justifiedDialog.initialMemberId}-${view.justifiedDialog.initialDate}-${view.justifiedDialog.isEditing}`}
+          open={view.justifiedDialog.open}
+          onOpenChange={view.setJustifiedDialogOpen}
+          members={members}
+          trainingDates={view.allTrainingDates}
+          initialMemberId={view.justifiedDialog.initialMemberId}
+          initialDate={view.justifiedDialog.initialDate}
+          initialNotes={view.justifiedDialog.initialNotes}
+          isEditing={view.justifiedDialog.isEditing}
+          isPending={view.isSavingJustification}
+          error={view.justificationError}
+          onSubmit={view.handleUpsertJustifiedAbsence}
+          onRemove={view.handleRemoveJustifiedAbsence}
+        />
+      )}
     </section>
   );
 }

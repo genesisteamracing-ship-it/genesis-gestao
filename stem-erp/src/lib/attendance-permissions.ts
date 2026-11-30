@@ -39,3 +39,14 @@ export function canAccessTrainingAttendance(
 
   return MANAGER_TITLE_REGEX.test(normalizedTitle);
 }
+
+/**
+ * Determina se o usuário autenticado pode registrar, editar ou remover faltas justificadas.
+ * Somente Gestor, Admin ou SuperAdmin possuem permissão de mutação;
+ * alunos/integrantes comuns e auditores (somente leitura) são bloqueados.
+ */
+export function canManageJustifiedAbsences(
+  user: AttendanceAccessActor | null | undefined
+): boolean {
+  return canAccessTrainingAttendance(user);
+}

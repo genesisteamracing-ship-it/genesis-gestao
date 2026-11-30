@@ -29,6 +29,11 @@ export const ATTENDANCE_PDF_BADGE_STYLES: Record<
     border: [5, 150, 105],
     text: [4, 120, 87],
   },
+  JUSTIFIED_ABSENCE: {
+    fill: [254, 252, 232],
+    border: [202, 138, 4],
+    text: [161, 98, 7],
+  },
   ABSENT: {
     fill: [254, 242, 242],
     border: [220, 38, 38],
@@ -41,7 +46,13 @@ export interface IndividualAttendancePdfRow {
   weekdayLabel: string;
   timeLabel: string;
   status: AttendanceStatus;
-  statusLabel: "Presente" | "Falta" | "Present" | "Absent";
+  statusLabel:
+    | "Presente"
+    | "Justificada"
+    | "Falta"
+    | "Present"
+    | "Justified"
+    | "Absent";
   notes: string;
 }
 
@@ -165,15 +176,22 @@ export function buildIndividualAttendancePdfData({
           ? isEn
             ? "Present"
             : "Presente"
-          : isEn
-            ? "Absent"
-            : "Falta",
+          : record.status === "JUSTIFIED_ABSENCE"
+            ? isEn
+              ? "Justified"
+              : "Justificada"
+            : isEn
+              ? "Absent"
+              : "Falta",
       notes:
         record.status === "ABSENT"
           ? isEn
             ? "No check-in recorded"
             : "Sem registro de presença"
-          : record.notes?.trim() || "—",
+          : record.status === "JUSTIFIED_ABSENCE"
+            ? record.notes?.trim() ||
+              (isEn ? "Justified absence" : "Falta justificada")
+            : record.notes?.trim() || "—",
     }));
 
   const rawSector = getAttendanceSectorLabel(memberSummary.deliveryGroup);
@@ -326,7 +344,11 @@ export function buildIndividualAttendanceCsvData(
       memberSummary.userName,
       sector,
       formatTimeBR(record.checkedAt),
-      record.status === "PRESENT" ? "Presente" : "Falta",
+      record.status === "PRESENT"
+        ? "Presente"
+        : record.status === "JUSTIFIED_ABSENCE"
+          ? "Falta Justificada"
+          : "Falta",
       record.status === "ABSENT"
         ? "Sem registro de presença"
         : record.notes?.trim() || "",
@@ -367,7 +389,11 @@ export function buildTeamAttendanceCsvData(
     getAttendanceSectorLabel(record.deliveryGroup),
     record.jobTitle || "Integrante",
     formatTimeBR(record.checkedAt),
-    record.status === "PRESENT" ? "Presente" : "Falta",
+    record.status === "PRESENT"
+      ? "Presente"
+      : record.status === "JUSTIFIED_ABSENCE"
+        ? "Falta Justificada"
+        : "Falta",
     record.status === "ABSENT"
       ? "Sem registro de presença"
       : record.notes?.trim() || "",
