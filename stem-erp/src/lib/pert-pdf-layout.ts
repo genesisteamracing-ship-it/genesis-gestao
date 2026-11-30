@@ -88,8 +88,11 @@ export interface PertPdfLayoutResult {
   hasCycle: boolean;
   cycleMessage: string | null;
   summary: PertSummary;
+  diagramPage: { widthMm: number; heightMm: number };
   banner: { x: number; y: number; width: number; height: number; chamfer: number };
+  tableBanner: { x: number; y: number; width: number; height: number; chamfer: number };
   kpiY: number;
+  tableStartY: number;
   legendY: number;
   canvas: { x: number; y: number; width: number; height: number };
   nodes: PertPdfNodeBox[];
@@ -135,26 +138,25 @@ export function computePertPdfLayout({
   const isEn = locale === "en-US";
   const network: PertNetworkResult = calculatePertNetwork(tasks, edges);
 
-  const pageW = PERT_PDF_PAGE.widthMm;
+  const basePageW = PERT_PDF_PAGE.widthMm;
+  const basePageH = PERT_PDF_PAGE.heightMm;
   const marginX = PERT_PDF_PAGE.marginX;
-  const contentW = pageW - marginX * 2;
+  const baseContentW = basePageW - marginX * 2;
+  const footerReserve = 16;
 
-  const banner = {
+  const tableBanner = {
     x: marginX + 24,
     y: 10,
-    width: contentW - 48,
+    width: baseContentW - 48,
     height: 11.5,
     chamfer: 4.2,
   };
 
-  const kpiY = 26;
-  const legendY = 42;
-  const canvas = {
-    x: marginX,
-    y: 47,
-    width: contentW,
-    height: 147,
-  };
+  // Página 1 é exclusiva do diagrama (KPIs ficam na página 2, acima da lista/tabela)
+  const kpiY = 25;
+  const tableStartY = 41;
+  const legendY = 26.5;
+  const canvasY = 31;
 
   const title = isEn ? "PERT NETWORK & CRITICAL PATH" : "REDE PERT E CAMINHO CRÍTICO";
   const subtitle = teamName?.trim()
@@ -164,16 +166,25 @@ export function computePertPdfLayout({
       : "Análise de Cronograma do Projeto";
 
   if (network.hasCycle || network.nodes.length === 0) {
+    const emptyCanvas = {
+      x: marginX,
+      y: canvasY,
+      width: baseContentW,
+      height: basePageH - canvasY - footerReserve,
+    };
     return {
       title,
       subtitle,
       hasCycle: network.hasCycle,
       cycleMessage: network.cycleMessage,
       summary: network.summary,
-      banner,
+      diagramPage: { widthMm: basePageW, heightMm: basePageH },
+      banner: tableBanner,
+      tableBanner,
       kpiY,
+      tableStartY,
       legendY,
-      canvas,
+      canvas: emptyCanvas,
       nodes: [],
       edges: [],
       tableRows: [],
@@ -191,20 +202,46 @@ export function computePertPdfLayout({
   const colCount = Math.max(1, sortedLevels.length);
   const maxRows = Math.max(1, ...[...levels.values()].map((group) => group.length));
 
-  const padX = 5;
-  const padY = 5;
-  const usableW = canvas.width - padX * 2;
-  const usableH = canvas.height - padY * 2;
+  const padX = 6;
+  const padY = 6;
+  const baseUsableW = baseContentW - padX * 2;
+  const baseUsableH = basePageH - canvasY - footerReserve - padY * 2;
 
-  const gapX = colCount > 1 ? Math.max(6, Math.min(14, usableW * 0.04)) : 0;
-  const gapY = maxRows > 1 ? Math.max(4, Math.min(8, usableH * 0.04)) : 0;
+  const gapX = colCount > 1 ? Math.max(8, Math.min(14, baseUsableW * 0.04)) : 0;
+  const gapY = maxRows > 1 ? Math.max(4.5, Math.min(8, baseUsableH * 0.04)) : 0;
 
-  const rawNodeW = (usableW - gapX * (colCount - 1)) / colCount;
-  const nodeW = Math.max(26, Math.min(54, rawNodeW));
-  const rawNodeH = (usableH - gapY * (maxRows - 1)) / maxRows;
-  const nodeH = Math.max(20, Math.min(34, rawNodeH));
+  const rawNodeW = (baseUsableW - gapX * (colCount - 1)) / colCount;
+  const nodeW = Math.max(44, Math.min(54, rawNodeW));
+  const rawNodeH = (baseUsableH - gapY * (maxRows - 1)) / maxRows;
+  const nodeH = Math.max(22, Math.min(34, rawNodeH));
 
   const totalGraphW = colCount * nodeW + gapX * (colCount - 1);
+  const totalGraphH = maxRows * nodeH + gapY * (maxRows - 1);
+
+  const diagramPageW = Math.max(basePageW, marginX * 2 + padX * 2 + totalGraphW);
+  const diagramPageH = Math.max(
+    basePageH,
+    canvasY + padY * 2 + totalGraphH + footerReserve
+  );
+
+  const diagramContentW = diagramPageW - marginX * 2;
+  const banner = {
+    x: marginX + Math.max(24, (diagramContentW - Math.min(diagramContentW - 48, 240)) / 2),
+    y: 10,
+    width: Math.min(diagramContentW - 48, 240),
+    height: 11.5,
+    chamfer: 4.2,
+  };
+
+  const canvas = {
+    x: marginX,
+    y: canvasY,
+    width: diagramContentW,
+    height: diagramPageH - canvasY - footerReserve,
+  };
+
+  const usableW = canvas.width - padX * 2;
+  const usableH = canvas.height - padY * 2;
   const startGraphX = canvas.x + padX + Math.max(0, (usableW - totalGraphW) / 2);
 
   const nodeMap = new Map<string, PertPdfNodeBox>();
@@ -302,8 +339,11 @@ export function computePertPdfLayout({
     hasCycle: false,
     cycleMessage: null,
     summary: network.summary,
+    diagramPage: { widthMm: diagramPageW, heightMm: diagramPageH },
     banner,
+    tableBanner,
     kpiY,
+    tableStartY,
     legendY,
     canvas,
     nodes: positionedNodes,
