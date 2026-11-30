@@ -79,9 +79,18 @@ export function EditMemberDialog({
       role: member.role,
       deliveryGroup: member.deliveryGroup ?? "PROJECT_MANAGEMENT",
       jobTitle: member.jobTitle ?? "Integrante",
+      birthDate: member.role === "SUPER_ADMIN" ? null : member.birthDate ?? "",
       isActive: member.isActive,
     },
   });
+
+  const selectedRole = form.watch("role");
+
+  React.useEffect(() => {
+    if (selectedRole === "SUPER_ADMIN") {
+      form.setValue("birthDate", null);
+    }
+  }, [selectedRole, form]);
 
   React.useEffect(() => {
     if (open) {
@@ -93,6 +102,7 @@ export function EditMemberDialog({
         role: member.role,
         deliveryGroup: member.deliveryGroup ?? "PROJECT_MANAGEMENT",
         jobTitle: member.jobTitle ?? "Integrante",
+        birthDate: member.role === "SUPER_ADMIN" ? null : member.birthDate ?? "",
         isActive: member.isActive,
       });
     }
@@ -248,6 +258,26 @@ export function EditMemberDialog({
                 </FormItem>
               )}
             />
+
+            {selectedRole !== "SUPER_ADMIN" && (
+              <FormField
+                control={form.control}
+                name="birthDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Data de Aniversário *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        value={field.value ?? ""}
+                        onChange={(e) => field.onChange(e.target.value)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}

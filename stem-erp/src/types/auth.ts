@@ -1,6 +1,14 @@
 import type { AuthEventType, DeliveryGroup, UserRole } from "@prisma/client";
 
-export type SystemModuleKey = "finance" | "roi" | "communication" | "team" | "documents" | "tasks" | "risks";
+export type SystemModuleKey =
+  | "finance"
+  | "roi"
+  | "communication"
+  | "team"
+  | "documents"
+  | "tasks"
+  | "risks"
+  | "postSchedule";
 
 export interface UserModulePermissionsDTO {
   finance: boolean;       // Módulo Financeiro (/dashboard, /planejamento, /lancamentos)
@@ -10,6 +18,7 @@ export interface UserModulePermissionsDTO {
   tasks?: boolean;
   documents?: boolean;    // Módulo Documentos & WBS (/documentos)
   risks?: boolean;        // Módulo Gestão de Riscos (/riscos)
+  postSchedule?: boolean; // Módulo Post Schedule (/post-schedule)
 }
 
 export interface TeamDTO {
@@ -46,6 +55,7 @@ export interface TeamMemberDTO {
   teamName: string | null;
   deliveryGroup: DeliveryGroup | null;
   jobTitle: string | null;
+  birthDate?: string | null;
   isActive: boolean;
   permissions: UserModulePermissionsDTO;
   failedLoginAttempts: number;

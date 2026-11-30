@@ -99,6 +99,8 @@ model Team {
   trainingAttendances TrainingAttendance[]
   ganttMilestones    GanttMilestone[]
   projectCharters    ProjectCharter[]
+  scheduledPosts     ScheduledPost[]
+  customHolidays     CustomHoliday[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -177,6 +179,7 @@ model User {
   team                Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
   deliveryGroup       DeliveryGroup?  // Setor/Área de atuação dentro da equipe
   jobTitle            String?         // Ex: Líder de Manufatura CNC
+  birthDate           DateTime?       @db.Date // Data de aniversário (exceção: SUPER_ADMIN sempre null)
   isActive            Boolean         @default(true)
 
   // Permissões granulares de acesso por módulo (SIM = true / NÃO = false)
@@ -187,6 +190,7 @@ model User {
   canAccessDocuments     Boolean         @default(true)
   canAccessTasks         Boolean         @default(false)
   canAccessRisks         Boolean         @default(true)
+  canAccessPostSchedule  Boolean         @default(true)
 
   failedLoginAttempts Int             @default(0)
   lockedUntil         DateTime?       // Bloqueio automático anti-força bruta
@@ -203,6 +207,9 @@ model User {
   trainingAttendances    TrainingAttendance[] @relation("AttendanceMember")
   justifiedAttendances   TrainingAttendance[] @relation("JustifiedAttendances")
   createdGanttMilestones GanttMilestone[] @relation("GanttMilestoneCreator")
+  assignedPosts          ScheduledPost[]  @relation("PostAssignee")
+  createdPosts           ScheduledPost[]  @relation("PostCreator")
+  createdCustomHolidays  CustomHoliday[]  @relation("CustomHolidayCreator")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -802,4 +809,74 @@ model ProjectCharter {
 
   @@unique([teamId, seasonLabel])
   @@index([teamId])
+}
+
+// ============================================================================
+// MÓDULO: POST SCHEDULE (CALENDÁRIO EDITORIAL, FERIADOS E ANIVERSÁRIOS)
+// ============================================================================
+
+enum PostChannel {
+  INSTAGRAM
+  TIKTOK
+  LINKEDIN
+  YOUTUBE
+  X_TWITTER
+  OTHER
+}
+
+enum PostFormat {
+  CAROUSEL_FEED
+  REELS_SHORT
+  STORIES
+  LONG_VIDEO
+  TEXT_ARTICLE
+}
+
+enum PostStatus {
+  IDEA
+  IN_PRODUCTION
+  IN_REVIEW
+  SCHEDULED
+  PUBLISHED
+}
+
+model ScheduledPost {
+  id            String      @id @default(cuid())
+  teamId        String
+  team          Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  season        String      // Temporada ativa vinculada (ex: "2025/2026")
+  title         String
+  description   String?     @db.Text
+  scheduledDate DateTime    @db.Date
+  scheduledTime String?     // Formato opcional HH:mm
+  channel       PostChannel @default(INSTAGRAM)
+  format        PostFormat  @default(CAROUSEL_FEED)
+  status        PostStatus  @default(IDEA)
+  assigneeId    String?
+  assignee      User?       @relation("PostAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  referenceUrl  String?
+  createdById   String?
+  createdBy     User?       @relation("PostCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([teamId, season, scheduledDate])
+  @@index([teamId, season, status])
+  @@index([teamId, assigneeId])
+}
+
+model CustomHoliday {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name        String
+  date        DateTime @db.Date
+  isRecurring Boolean  @default(true)
+  notes       String?  @db.Text
+  createdById String?
+  createdBy   User?    @relation("CustomHolidayCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([teamId, date])
 }
