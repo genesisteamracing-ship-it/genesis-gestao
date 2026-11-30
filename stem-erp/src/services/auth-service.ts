@@ -5,6 +5,10 @@ import { AuthEventType, DeliveryGroup, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseSeasonDate } from "@/lib/season";
 import {
+  formatDateToIsoCalendar,
+  parseIsoDateToUtcNoon,
+} from "@/lib/post-schedule-utils";
+import {
   ACTIVE_TEAM_COOKIE_NAME,
   SESSION_COOKIE_NAME,
   SESSION_DURATION_SECONDS,
@@ -379,6 +383,7 @@ export async function getCurrentUserFromSession(): Promise<AuthenticatedUserDTO 
         tasks: session.user.role === UserRole.SUPER_ADMIN || session.user.canAccessTasks,
         documents: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessDocuments,
         risks: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessRisks,
+        postSchedule: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessPostSchedule,
       },
     };
   } catch {
@@ -490,6 +495,10 @@ export async function createTeamMemberService(
   const passwordHash = await bcrypt.hash(input.password, 12);
   const { ipAddress, userAgent } = await getRequestMetadata();
   const defaultPermissions = getDefaultModulePermissionsByRole(input.role);
+  const resolvedBirthDate =
+    input.role === UserRole.SUPER_ADMIN || !input.birthDate
+      ? null
+      : parseIsoDateToUtcNoon(input.birthDate);
 
   return prisma.$transaction(async (tx) => {
     const createdUser = await tx.user.create({
@@ -501,6 +510,7 @@ export async function createTeamMemberService(
         role: input.role,
         deliveryGroup: input.deliveryGroup,
         jobTitle: input.jobTitle,
+        birthDate: resolvedBirthDate,
         isActive: true,
         canAccessFinance: defaultPermissions.finance,
         canAccessRoi: defaultPermissions.roi,
@@ -509,6 +519,7 @@ export async function createTeamMemberService(
         canAccessDocuments: defaultPermissions.documents,
         canAccessTasks: defaultPermissions.tasks,
         canAccessRisks: defaultPermissions.risks ?? true,
+        canAccessPostSchedule: defaultPermissions.postSchedule ?? true,
         createdById: superAdmin.id,
       },
     });
@@ -580,6 +591,10 @@ export async function updateTeamMemberAccessService(
   }
 
   const { ipAddress, userAgent } = await getRequestMetadata();
+  const resolvedBirthDate =
+    input.role === UserRole.SUPER_ADMIN || !input.birthDate
+      ? null
+      : parseIsoDateToUtcNoon(input.birthDate);
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.user.update({
@@ -591,6 +606,7 @@ export async function updateTeamMemberAccessService(
         role: input.role,
         deliveryGroup: input.deliveryGroup,
         jobTitle: input.jobTitle.trim(),
+        birthDate: resolvedBirthDate,
         isActive: input.isActive,
       },
     });
@@ -793,6 +809,10 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
     teamName: u.team?.name ?? null,
     deliveryGroup: u.deliveryGroup,
     jobTitle: u.jobTitle,
+    birthDate:
+      u.role === UserRole.SUPER_ADMIN || !u.birthDate
+        ? null
+        : formatDateToIsoCalendar(u.birthDate),
     isActive: u.isActive,
     permissions: {
       finance: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessFinance,
@@ -802,6 +822,7 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
       tasks: u.role === UserRole.SUPER_ADMIN || u.canAccessTasks,
       documents: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessDocuments,
       risks: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessRisks,
+      postSchedule: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessPostSchedule,
     },
     failedLoginAttempts: u.failedLoginAttempts,
     lockedUntil: u.lockedUntil ? u.lockedUntil.toISOString() : null,
@@ -1030,6 +1051,7 @@ export async function toggleUserModulePermissionService(
     documents: "canAccessDocuments",
     tasks: "canAccessTasks",
     risks: "canAccessRisks",
+    postSchedule: "canAccessPostSchedule",
   };
 
   if (input.moduleKey === "tasks") {
@@ -1072,6 +1094,7 @@ export async function toggleUserModulePermissionService(
     tasks: updatedUser.role === UserRole.SUPER_ADMIN || updatedUser.canAccessTasks,
     documents: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessDocuments,
     risks: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRisks,
+    postSchedule: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessPostSchedule,
   };
 }
 
@@ -1118,6 +1141,7 @@ export async function updateAllUserPermissionsService(
         canAccessDocuments: input.documents ?? true,
         canAccessTasks: input.tasks,
         canAccessRisks: input.risks ?? true,
+        canAccessPostSchedule: input.postSchedule ?? true,
       },
     });
 
@@ -1143,5 +1167,6 @@ export async function updateAllUserPermissionsService(
     tasks: updatedUser.role === UserRole.SUPER_ADMIN || updatedUser.canAccessTasks,
     documents: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessDocuments,
     risks: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRisks,
+    postSchedule: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessPostSchedule,
   };
 }

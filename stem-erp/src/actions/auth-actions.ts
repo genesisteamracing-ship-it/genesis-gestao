@@ -163,6 +163,7 @@ export async function switchSuperAdminTeamAction(
   revalidatePath("/planejamento");
   revalidatePath("/lancamentos");
   revalidatePath("/equipe");
+  revalidatePath("/post-schedule");
 
   return {
     success: true,
@@ -190,6 +191,7 @@ export async function createTeamMemberAction(
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
     revalidatePath("/dashboard");
+    revalidatePath("/post-schedule");
 
     return {
       success: true,
@@ -227,6 +229,7 @@ export async function updateTeamMemberAccessAction(
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
     revalidatePath("/dashboard");
+    revalidatePath("/post-schedule");
 
     return {
       success: true,
@@ -327,6 +330,7 @@ export async function deleteTeamMemberAction(
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
     revalidatePath("/dashboard");
+    revalidatePath("/post-schedule");
 
     return {
       success: true,
@@ -362,6 +366,7 @@ export async function resetMemberPasswordAction(
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
     revalidatePath("/dashboard");
+    revalidatePath("/post-schedule");
 
     return {
       success: true,

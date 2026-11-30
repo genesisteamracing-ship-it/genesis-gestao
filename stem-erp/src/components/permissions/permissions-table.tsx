@@ -135,6 +135,7 @@ export function PermissionsTable({
                     <TableHead className="text-center w-[130px]">ROI</TableHead>
                     <TableHead className="text-center w-[130px]">Comunicação</TableHead>
                     <TableHead className="text-center w-[140px]">Tarefas</TableHead>
+                    <TableHead className="text-center w-[140px]">Post Schedule</TableHead>
                     <TableHead className="text-center w-[140px]">Equipe & Acessos</TableHead>
                     <TableHead className="text-right w-[80px]">Ações</TableHead>
                   </TableRow>
@@ -219,6 +220,18 @@ export function PermissionsTable({
                             allowed={Boolean(member.permissions.tasks)}
                             isLoading={Boolean(loadingMap[`${member.id}-tasks`])}
                             onToggle={(next) => handleTogglePermission(member, "tasks", next)}
+                          />
+                        </TableCell>
+
+                        <TableCell className="text-center">
+                          <ModulePermissionToggle
+                            moduleLabel="Post Schedule"
+                            userName={member.name}
+                            allowed={member.permissions.postSchedule !== false}
+                            isLoading={Boolean(loadingMap[`${member.id}-postSchedule`])}
+                            onToggle={(next) =>
+                              handleTogglePermission(member, "postSchedule", next)
+                            }
                           />
                         </TableCell>
 
@@ -341,6 +354,19 @@ export function PermissionsTable({
                           allowed={Boolean(member.permissions.tasks)}
                           isLoading={Boolean(loadingMap[`${member.id}-tasks`])}
                           onToggle={(next) => handleTogglePermission(member, "tasks", next)}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between p-2 rounded-lg border border-border bg-muted/30">
+                        <span className="text-xs font-semibold text-foreground">Post Schedule</span>
+                        <ModulePermissionToggle
+                          moduleLabel="Post Schedule"
+                          userName={member.name}
+                          allowed={member.permissions.postSchedule !== false}
+                          isLoading={Boolean(loadingMap[`${member.id}-postSchedule`])}
+                          onToggle={(next) =>
+                            handleTogglePermission(member, "postSchedule", next)
+                          }
                         />
                       </div>
 

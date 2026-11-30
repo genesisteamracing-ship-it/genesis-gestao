@@ -51,6 +51,12 @@ export const SYSTEM_MODULES_META: Record<SystemModuleKey, SystemModuleMetadata> 
     description: "Registro de riscos e oportunidades, matriz cartesiana, planos e revisões",
     defaultRoute: "/riscos",
   },
+  postSchedule: {
+    key: "postSchedule",
+    label: "Post Schedule",
+    description: "Calendário editorial de posts, feriados e aniversários da equipe",
+    defaultRoute: "/post-schedule",
+  },
 };
 
 export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
@@ -60,6 +66,7 @@ export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
   "documents",
   "tasks",
   "risks",
+  "postSchedule",
   "team",
 ];
 
@@ -75,6 +82,7 @@ export function getDefaultModulePermissionsByRole(
       documents: true,
       tasks: true,
       risks: true,
+      postSchedule: true,
     };
   }
 
@@ -86,6 +94,7 @@ export function getDefaultModulePermissionsByRole(
     documents: true,
     tasks: false,
     risks: true,
+    postSchedule: true,
   };
 }
 
@@ -125,6 +134,7 @@ export function getFirstAllowedRoute(
   if (permissions.tasks) return "/tarefas";
   if (permissions.team) return "/equipe";
   if (permissions.risks !== false) return "/riscos";
+  if (permissions.postSchedule !== false) return "/post-schedule";
 
   return "/dashboard";
 }
@@ -134,7 +144,10 @@ export function hasModuleAccess(
   moduleKey: SystemModuleKey
 ): boolean {
   if (!permissions) return false;
-  if (moduleKey === "risks" && permissions.risks === undefined) {
+  if (
+    (moduleKey === "risks" && permissions.risks === undefined) ||
+    (moduleKey === "postSchedule" && permissions.postSchedule === undefined)
+  ) {
     return true;
   }
   return Boolean(permissions[moduleKey]);
