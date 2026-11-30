@@ -199,7 +199,8 @@ model User {
   ownedRisks          RiskItem[]      @relation("RiskOwner")
   createdRisks        RiskItem[]      @relation("RiskCreator")
   riskReviews         RiskReview[]
-  trainingAttendances TrainingAttendance[]
+  trainingAttendances    TrainingAttendance[] @relation("AttendanceMember")
+  justifiedAttendances   TrainingAttendance[] @relation("JustifiedAttendances")
   createdGanttMilestones GanttMilestone[] @relation("GanttMilestoneCreator")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
@@ -752,16 +753,25 @@ model RiskReview {
 // MÓDULO: ESCRITÓRIO VIRTUAL — PRESENÇA NOS TREINOS
 // ============================================================================
 
+enum TrainingAttendanceStatus {
+  PRESENT
+  JUSTIFIED_ABSENCE
+}
+
 model TrainingAttendance {
-  id        String   @id @default(cuid())
-  teamId    String
-  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  date      DateTime @db.Date // Data do treino (YYYY-MM-DD)
-  checkedAt DateTime @default(now()) // Horário exato da marcação de presença
-  notes     String?  // Observação opcional do treino
-  createdAt DateTime @default(now())
+  id            String                   @id @default(cuid())
+  teamId        String
+  team          Team                     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User                     @relation("AttendanceMember", fields: [userId], references: [id], onDelete: Cascade)
+  date          DateTime                 @db.Date // Data do treino (YYYY-MM-DD)
+  status        TrainingAttendanceStatus @default(PRESENT)
+  checkedAt     DateTime                 @default(now()) // Horário exato da marcação de presença ou registro
+  notes         String?                  // Observação opcional do treino ou motivo da falta justificada
+  justifiedById String?
+  justifiedBy   User?                    @relation("JustifiedAttendances", fields: [justifiedById], references: [id], onDelete: SetNull)
+  justifiedAt   DateTime?
+  createdAt     DateTime                 @default(now())
 
   @@unique([teamId, userId, date])
   @@index([teamId, date])

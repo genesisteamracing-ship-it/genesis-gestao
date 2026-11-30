@@ -2,7 +2,9 @@ import type { DeliveryGroup } from "@prisma/client";
 import { DELIVERY_GROUP_SHORT_LABELS } from "@/lib/constants";
 import type {
   AttendanceAnalyticsDTO,
+  AttendanceMonthOptionDTO,
   AttendancePeriodFilter,
+  AttendanceStatus,
   AttendanceTrackedMemberDTO,
   DailyAttendancePointDTO,
   MemberAttendanceSummaryDTO,
@@ -129,8 +131,98 @@ export function isIsoDateInPeriod(
   return true;
 }
 
+const MONTH_NAMES_PT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+] as const;
+
+const STATUS_SORT_ORDER: Record<AttendanceStatus, number> = {
+  PRESENT: 0,
+  JUSTIFIED_ABSENCE: 1,
+  ABSENT: 2,
+};
+
 function roundOneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+export function computeNeutralAttendanceRate(
+  presences: number,
+  justifiedAbsences: number,
+  absences: number
+): number {
+  const total = presences + justifiedAbsences + absences;
+  if (total <= 0) return 0;
+  const effective = total - justifiedAbsences;
+  if (effective <= 0) return 100;
+  return roundOneDecimal((presences / effective) * 100);
+}
+
+export function formatAttendanceMonthLabel(monthKey: string): string {
+  const [yearRaw, monthRaw] = monthKey.split("-");
+  const year = Number(yearRaw);
+  const month = Number(monthRaw);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+    return monthKey;
+  }
+  const monthName = MONTH_NAMES_PT[month - 1];
+  return `${monthName} / ${year}`;
+}
+
+export function getAvailableAttendanceMonths(
+  trainingDates: string[],
+  referenceIso?: string
+): AttendanceMonthOptionDTO[] {
+  const monthKeys = new Set<string>();
+  const resolvedRef =
+    referenceIso && parseIsoDateToUtcMs(referenceIso) !== null
+      ? referenceIso
+      : getTodayUtcIso();
+  monthKeys.add(resolvedRef.slice(0, 7));
+
+  for (const isoDate of trainingDates) {
+    if (parseIsoDateToUtcMs(isoDate) !== null) {
+      monthKeys.add(isoDate.slice(0, 7));
+    }
+  }
+
+  return Array.from(monthKeys)
+    .sort((a, b) => b.localeCompare(a))
+    .map((value) => ({
+      value,
+      label: formatAttendanceMonthLabel(value),
+    }));
+}
+
+export function buildMonthlyDailyAttendanceSeries({
+  members,
+  attendances,
+  monthKey,
+}: {
+  members?: AttendanceTrackedMemberDTO[];
+  attendances: OfficeAttendanceDTO[];
+  monthKey: string;
+}): DailyAttendancePointDTO[] {
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) return [];
+  const monthAttendances = attendances.filter(
+    (item) => item.date.slice(0, 7) === monthKey
+  );
+  if (monthAttendances.length === 0) return [];
+  return buildAttendanceAnalytics({
+    members,
+    attendances: monthAttendances,
+    period: "ALL",
+  }).dailySeries;
 }
 
 function resolveMandatoryMembers(
@@ -207,38 +299,47 @@ export function buildAttendanceAnalytics({
   const records: TrainingAttendanceRecordDTO[] = [];
   const dailyMap = new Map<
     string,
-    { presences: number; absences: number }
+    { presences: number; justifiedAbsences: number; absences: number }
   >();
 
   for (const date of trainingDates) {
-    const presentByUser = new Map<string, OfficeAttendanceDTO>();
+    const entryByUser = new Map<string, OfficeAttendanceDTO>();
     for (const item of filteredAttendances) {
       if (item.date !== date) continue;
-      if (!presentByUser.has(item.userId)) {
-        presentByUser.set(item.userId, item);
+      if (!entryByUser.has(item.userId)) {
+        entryByUser.set(item.userId, item);
       }
     }
 
     let dayPresences = 0;
+    let dayJustifiedAbsences = 0;
     let dayAbsences = 0;
 
-    for (const present of presentByUser.values()) {
-      dayPresences += 1;
+    for (const entry of entryByUser.values()) {
+      const status: AttendanceStatus =
+        entry.status === "JUSTIFIED_ABSENCE" ? "JUSTIFIED_ABSENCE" : "PRESENT";
+      if (status === "JUSTIFIED_ABSENCE") {
+        dayJustifiedAbsences += 1;
+      } else {
+        dayPresences += 1;
+      }
       records.push({
-        id: present.id,
-        userId: present.userId,
-        userName: present.userName,
-        deliveryGroup: present.deliveryGroup,
-        jobTitle: present.jobTitle,
-        date: present.date,
-        checkedAt: present.checkedAt,
-        status: "PRESENT",
-        notes: present.notes,
+        id: entry.id,
+        userId: entry.userId,
+        userName: entry.userName,
+        deliveryGroup: entry.deliveryGroup,
+        jobTitle: entry.jobTitle,
+        date: entry.date,
+        checkedAt: status === "PRESENT" ? entry.checkedAt : null,
+        status,
+        notes: entry.notes,
+        justifiedByName: entry.justifiedByName ?? null,
+        justifiedAt: entry.justifiedAt ?? null,
       });
     }
 
     for (const member of mandatoryMembers) {
-      if (presentByUser.has(member.id)) continue;
+      if (entryByUser.has(member.id)) continue;
       dayAbsences += 1;
       records.push({
         id: `absent:${date}:${member.id}`,
@@ -250,17 +351,23 @@ export function buildAttendanceAnalytics({
         checkedAt: null,
         status: "ABSENT",
         notes: null,
+        justifiedByName: null,
+        justifiedAt: null,
       });
     }
 
-    dailyMap.set(date, { presences: dayPresences, absences: dayAbsences });
+    dailyMap.set(date, {
+      presences: dayPresences,
+      justifiedAbsences: dayJustifiedAbsences,
+      absences: dayAbsences,
+    });
   }
 
   records.sort((a, b) => {
     const dateDiff = b.date.localeCompare(a.date);
     if (dateDiff !== 0) return dateDiff;
     if (a.status !== b.status) {
-      return a.status === "PRESENT" ? -1 : 1;
+      return STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status];
     }
     return a.userName.localeCompare(b.userName, "pt-BR");
   });
@@ -285,14 +392,18 @@ export function buildAttendanceAnalytics({
     const presencesCount = chronological.filter(
       (r) => r.status === "PRESENT"
     ).length;
+    const justifiedAbsencesCount = chronological.filter(
+      (r) => r.status === "JUSTIFIED_ABSENCE"
+    ).length;
     const absencesCount = chronological.filter(
       (r) => r.status === "ABSENT"
     ).length;
     const totalTrainings = chronological.length;
-    const attendanceRate =
-      totalTrainings > 0
-        ? roundOneDecimal((presencesCount / totalTrainings) * 100)
-        : 0;
+    const attendanceRate = computeNeutralAttendanceRate(
+      presencesCount,
+      justifiedAbsencesCount,
+      absencesCount
+    );
 
     let lastPresenceDate: string | null = null;
     let lastAbsenceDate: string | null = null;
@@ -311,6 +422,7 @@ export function buildAttendanceAnalytics({
       jobTitle: memberMeta?.jobTitle ?? firstRecord?.jobTitle ?? null,
       totalTrainings,
       presencesCount,
+      justifiedAbsencesCount,
       absencesCount,
       attendanceRate,
       lastPresenceDate,
@@ -332,25 +444,37 @@ export function buildAttendanceAnalytics({
   const dailySeries: DailyAttendancePointDTO[] = [...trainingDates]
     .reverse()
     .map((date) => {
-      const counts = dailyMap.get(date) ?? { presences: 0, absences: 0 };
-      const totalMembers = counts.presences + counts.absences;
+      const counts = dailyMap.get(date) ?? {
+        presences: 0,
+        justifiedAbsences: 0,
+        absences: 0,
+      };
+      const totalMembers =
+        counts.presences + counts.justifiedAbsences + counts.absences;
       return {
         date,
         dateLabel: formatShortDateBR(date),
         fullDateLabel: formatIsoDateBR(date),
         presences: counts.presences,
+        justifiedAbsences: counts.justifiedAbsences,
         absences: counts.absences,
         totalMembers,
-        attendanceRate:
-          totalMembers > 0
-            ? roundOneDecimal((counts.presences / totalMembers) * 100)
-            : 0,
+        attendanceRate: computeNeutralAttendanceRate(
+          counts.presences,
+          counts.justifiedAbsences,
+          counts.absences
+        ),
       };
     });
 
   const sectorAccumulator = new Map<
     DeliveryGroup | "GENERAL",
-    { membersCount: number; presences: number; absences: number }
+    {
+      membersCount: number;
+      presences: number;
+      justifiedAbsences: number;
+      absences: number;
+    }
   >();
 
   for (const summary of memberSummaries) {
@@ -358,10 +482,12 @@ export function buildAttendanceAnalytics({
     const current = sectorAccumulator.get(key) ?? {
       membersCount: 0,
       presences: 0,
+      justifiedAbsences: 0,
       absences: 0,
     };
     current.membersCount += 1;
     current.presences += summary.presencesCount;
+    current.justifiedAbsences += summary.justifiedAbsencesCount;
     current.absences += summary.absencesCount;
     sectorAccumulator.set(key, current);
   }
@@ -369,18 +495,19 @@ export function buildAttendanceAnalytics({
   const sectorBreakdown: SectorAttendanceSummaryDTO[] = Array.from(
     sectorAccumulator.entries()
   )
-    .map(([sectorKey, counts]) => {
-      const total = counts.presences + counts.absences;
-      return {
-        sectorKey,
-        sectorLabel: getAttendanceSectorLabel(sectorKey),
-        membersCount: counts.membersCount,
-        presences: counts.presences,
-        absences: counts.absences,
-        attendanceRate:
-          total > 0 ? roundOneDecimal((counts.presences / total) * 100) : 0,
-      };
-    })
+    .map(([sectorKey, counts]) => ({
+      sectorKey,
+      sectorLabel: getAttendanceSectorLabel(sectorKey),
+      membersCount: counts.membersCount,
+      presences: counts.presences,
+      justifiedAbsences: counts.justifiedAbsences,
+      absences: counts.absences,
+      attendanceRate: computeNeutralAttendanceRate(
+        counts.presences,
+        counts.justifiedAbsences,
+        counts.absences
+      ),
+    }))
     .sort((a, b) => {
       if (b.attendanceRate !== a.attendanceRate) {
         return b.attendanceRate - a.attendanceRate;
@@ -389,12 +516,16 @@ export function buildAttendanceAnalytics({
     });
 
   const totalPresences = records.filter((r) => r.status === "PRESENT").length;
+  const totalJustifiedAbsences = records.filter(
+    (r) => r.status === "JUSTIFIED_ABSENCE"
+  ).length;
   const totalAbsences = records.filter((r) => r.status === "ABSENT").length;
   const totalRecords = records.length;
-  const overallAttendanceRate =
-    totalRecords > 0
-      ? roundOneDecimal((totalPresences / totalRecords) * 100)
-      : 0;
+  const overallAttendanceRate = computeNeutralAttendanceRate(
+    totalPresences,
+    totalJustifiedAbsences,
+    totalAbsences
+  );
 
   const latestTrainingDate = trainingDates[0] ?? null;
   const latestDailyPoint =
@@ -415,10 +546,12 @@ export function buildAttendanceAnalytics({
     totalTrackedMembers: mandatoryMembers.length,
     totalRecords,
     totalPresences,
+    totalJustifiedAbsences,
     totalAbsences,
     overallAttendanceRate,
     latestTrainingDate,
     latestTrainingPresences: latestDailyPoint?.presences ?? 0,
+    latestTrainingJustifiedAbsences: latestDailyPoint?.justifiedAbsences ?? 0,
     latestTrainingAbsences: latestDailyPoint?.absences ?? 0,
     membersWithAbsencesCount,
     perfectAttendanceMembersCount,

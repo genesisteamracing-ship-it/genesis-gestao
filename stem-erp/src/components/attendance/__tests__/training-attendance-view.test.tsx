@@ -350,3 +350,74 @@ test("TrainingAttendanceView pagina em blocos fixos de 10 com 4 controles de nav
   assert.ok(screen.getByText("Mostrando 11-12 de 12 registros"));
   assert.ok(screen.getByText("Página 2 de 2"));
 });
+
+test("TrainingAttendanceView oculta controles de falta justificada para não-gestores e exibe para gestores/admins", async () => {
+  // Sem permissão: botão não existe
+  render(
+    React.createElement(TrainingAttendanceView, {
+      members: SAMPLE_MEMBERS,
+      attendances: SAMPLE_ATTENDANCES,
+      todayIso: "2026-11-28",
+      canManageJustifiedAbsences: false,
+    })
+  );
+
+  assert.equal(
+    screen.queryByRole("button", { name: /Justificar Falta/i }),
+    null
+  );
+  // Seletor mensal de "Presenças e Faltas por Treino" sempre visível
+  assert.ok(
+    screen.getByLabelText("Selecionar mês de Presenças e Faltas por Treino")
+  );
+
+  cleanup();
+
+  // Com permissão: botão aparece e exibe falta justificada já registrada
+  const withJustified: OfficeAttendanceDTO[] = [
+    ...SAMPLE_ATTENDANCES,
+    {
+      id: "just-1",
+      userId: "u-3",
+      userName: "Isaac Leal",
+      deliveryGroup: "ENGINEERING_CAD",
+      jobTitle: "Engenheiro de Projeto",
+      date: "2026-11-26",
+      status: "JUSTIFIED_ABSENCE",
+      checkedAt: "2026-11-26T18:00:00.000Z",
+      notes: "Atestado médico",
+    },
+  ];
+
+  render(
+    React.createElement(TrainingAttendanceView, {
+      members: SAMPLE_MEMBERS,
+      attendances: withJustified,
+      todayIso: "2026-11-28",
+      canManageJustifiedAbsences: true,
+    })
+  );
+
+  const justifyBtn = screen.getByRole("button", { name: /Justificar Falta/i });
+  assert.ok(justifyBtn);
+  assert.ok(screen.getAllByText("Falta Justificada").length >= 1);
+  assert.ok(screen.getByText("Atestado médico"));
+
+  // Abre modal de falta justificada
+  fireEvent.click(justifyBtn);
+  await waitFor(() => {
+    assert.ok(screen.getByText("Registrar Falta Justificada"));
+  });
+});
+
+test("TrainingAttendanceView exibe estado vazio no gráfico mensal quando o mês atual não possui treinos", () => {
+  render(
+    React.createElement(TrainingAttendanceView, {
+      members: SAMPLE_MEMBERS,
+      attendances: SAMPLE_ATTENDANCES, // treinos apenas em 2026-11
+      todayIso: "2026-12-05", // mês atual sem treinos
+    })
+  );
+
+  assert.ok(screen.getByText("Sem treinos registrados neste mês."));
+});

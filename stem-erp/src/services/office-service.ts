@@ -95,8 +95,15 @@ export async function getOfficeSnapshotService(
         id: true,
         userId: true,
         date: true,
+        status: true,
         checkedAt: true,
         notes: true,
+        justifiedAt: true,
+        justifiedBy: {
+          select: {
+            name: true,
+          },
+        },
         user: {
           select: {
             name: true,
@@ -210,12 +217,18 @@ export async function getOfficeSnapshotService(
     deliveryGroup: item.user.deliveryGroup,
     jobTitle: item.user.jobTitle,
     date: item.date.toISOString().slice(0, 10),
+    status: item.status,
     checkedAt: item.checkedAt.toISOString(),
     notes: item.notes,
+    justifiedByName: item.justifiedBy?.name ?? null,
+    justifiedAt: item.justifiedAt ? item.justifiedAt.toISOString() : null,
   }));
 
   const hasMarkedAttendanceToday = attendances.some(
-    (entry) => entry.userId === user.id && entry.date === todayIso
+    (entry) =>
+      entry.userId === user.id &&
+      entry.date === todayIso &&
+      entry.status !== "JUSTIFIED_ABSENCE"
   );
 
   const workingCount = members.filter(
@@ -272,10 +285,23 @@ export async function markTrainingAttendanceService(
         date: dateOnly,
       },
     },
-    select: { id: true },
+    select: { id: true, status: true },
   });
 
   if (existing) {
+    if (existing.status === "JUSTIFIED_ABSENCE") {
+      await prisma.trainingAttendance.update({
+        where: { id: existing.id },
+        data: {
+          status: "PRESENT",
+          checkedAt: new Date(),
+          notes: cleanNotes,
+          justifiedById: null,
+          justifiedAt: null,
+        },
+      });
+      return { alreadyMarked: false };
+    }
     return { alreadyMarked: true };
   }
 
@@ -284,6 +310,7 @@ export async function markTrainingAttendanceService(
       teamId,
       userId: user.id,
       date: dateOnly,
+      status: "PRESENT",
       notes: cleanNotes,
     },
   });

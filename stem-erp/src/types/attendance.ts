@@ -1,6 +1,11 @@
 import type { DeliveryGroup, UserRole } from "@prisma/client";
 
-export type AttendanceStatus = "PRESENT" | "ABSENT";
+export type AttendanceStatus = "PRESENT" | "JUSTIFIED_ABSENCE" | "ABSENT";
+
+export interface AttendanceMonthOptionDTO {
+  value: string; // YYYY-MM
+  label: string; // Ex.: Novembro / 2026
+}
 
 export type AttendancePeriodFilter =
   | "ALL"
@@ -29,6 +34,8 @@ export interface TrainingAttendanceRecordDTO {
   checkedAt: string | null; // ISO timestamp ou null quando falta automática
   status: AttendanceStatus;
   notes: string | null;
+  justifiedByName: string | null;
+  justifiedAt: string | null;
 }
 
 export interface MemberAttendanceSummaryDTO {
@@ -39,6 +46,7 @@ export interface MemberAttendanceSummaryDTO {
   jobTitle: string | null;
   totalTrainings: number;
   presencesCount: number;
+  justifiedAbsencesCount: number;
   absencesCount: number;
   attendanceRate: number;
   lastPresenceDate: string | null;
@@ -51,6 +59,7 @@ export interface DailyAttendancePointDTO {
   dateLabel: string;
   fullDateLabel: string;
   presences: number;
+  justifiedAbsences: number;
   absences: number;
   totalMembers: number;
   attendanceRate: number;
@@ -61,6 +70,7 @@ export interface SectorAttendanceSummaryDTO {
   sectorLabel: string;
   membersCount: number;
   presences: number;
+  justifiedAbsences: number;
   absences: number;
   attendanceRate: number;
 }
@@ -70,10 +80,12 @@ export interface AttendanceAnalyticsDTO {
   totalTrackedMembers: number;
   totalRecords: number;
   totalPresences: number;
+  totalJustifiedAbsences: number;
   totalAbsences: number;
   overallAttendanceRate: number;
   latestTrainingDate: string | null;
   latestTrainingPresences: number;
+  latestTrainingJustifiedAbsences: number;
   latestTrainingAbsences: number;
   membersWithAbsencesCount: number;
   perfectAttendanceMembersCount: number;

@@ -1,5 +1,6 @@
 import { TrainingAttendanceView } from "@/components/attendance/training-attendance-view";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { canManageJustifiedAbsences } from "@/lib/attendance-permissions";
 import { requireTrainingAttendanceAccess } from "@/services/auth-service";
 import {
   getSeasonMonthsFromTeam,
@@ -37,6 +38,7 @@ export default async function PresencaTreinosPage() {
         todayIso={snapshot.todayIso}
         teamName={activeTeam.name}
         seasonLabel={activeTeam.season?.label}
+        canManageJustifiedAbsences={canManageJustifiedAbsences(user)}
       />
     </DashboardShell>
   );
