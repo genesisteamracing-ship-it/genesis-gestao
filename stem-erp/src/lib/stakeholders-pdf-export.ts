@@ -484,15 +484,32 @@ export async function exportStakeholdersToPdf({
   let translationFallback = false;
 
   if (isEn) {
-    const roles = stakeholders.map((item) => item.roleOrJobTitle);
-    const translated = await translatePdfTexts(roles, {
+    const dynamicTexts = stakeholders.flatMap((item) => [
+      item.name,
+      item.organization,
+      item.roleOrJobTitle,
+    ]);
+    const translated = await translatePdfTexts(dynamicTexts, {
       locale: resolvedLocale,
-      context: "Stakeholders Power x Interest Matrix PDF (job titles and roles)",
+      context:
+        "Stakeholders Power x Interest Matrix PDF (stakeholder names, organizations, and job titles — keep people and company proper names unchanged, translate generic group nouns like Familiares -> Family Members and Família -> Family)",
     });
     translationFallback = translated.usedFallback;
 
     localizedStakeholders = stakeholders.map((item) => ({
       ...item,
+      name: resolveTranslatedPdfText(
+        item.name,
+        translated.translations,
+        resolvedLocale
+      ),
+      organization: item.organization
+        ? resolveTranslatedPdfText(
+            item.organization,
+            translated.translations,
+            resolvedLocale
+          )
+        : item.organization,
       roleOrJobTitle: item.roleOrJobTitle
         ? resolveTranslatedPdfText(
             item.roleOrJobTitle,
