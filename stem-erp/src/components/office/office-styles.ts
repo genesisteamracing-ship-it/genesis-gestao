@@ -30,16 +30,25 @@ export const officeRoomStyles = tv({
       SOCIAL_PROJECT: {
         signAccentDot: "bg-peach",
       },
-      BRIEFING_ROOM: {
-        signAccentDot: "bg-amber",
+      WARDROBE_ROOM: {
+        signAccentDot: "bg-primary",
       },
       LOUNGE_CAFE: {
         signAccentDot: "bg-chart-4",
       },
     },
+    interactive: {
+      true: {
+        container:
+          "cursor-pointer transition-all duration-150 hover:ring-2 hover:ring-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        sign: "border-primary/70 text-foreground shadow-md",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
-    zone: "BRIEFING_ROOM",
+    zone: "WARDROBE_ROOM",
+    interactive: false,
   },
 });
 

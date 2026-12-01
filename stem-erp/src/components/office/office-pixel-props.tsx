@@ -479,3 +479,88 @@ export function PixelPitCarPedestal({ className }: { className?: string }) {
     </svg>
   );
 }
+
+export function PixelWardrobeDecor({
+  canEdit = true,
+}: {
+  canEdit?: boolean;
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-x-4 bottom-3 top-14 flex flex-col items-center justify-between">
+      {/* Armários de vestiário + Espelho central */}
+      <div className="flex w-full items-start justify-between px-1">
+        {/* Armário esquerdo */}
+        <svg
+          width="72"
+          height="56"
+          viewBox="0 0 18 14"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+        >
+          <rect x="0" y="0" width="18" height="14" fill={INK} />
+          <rect x="1" y="1" width="7" height="12" fill="var(--primary)" opacity="0.85" />
+          <rect x="10" y="1" width="7" height="12" fill="var(--chart-4)" opacity="0.85" />
+          <rect x="2" y="2" width="5" height="1" fill="var(--card)" opacity="0.7" />
+          <rect x="11" y="2" width="5" height="1" fill="var(--card)" opacity="0.7" />
+          <rect x="6" y="6" width="1" height="2" fill="var(--amber)" />
+          <rect x="15" y="6" width="1" height="2" fill="var(--amber)" />
+        </svg>
+
+        {/* Espelho de corpo inteiro com moldura iluminada */}
+        <svg
+          width="44"
+          height="58"
+          viewBox="0 0 11 15"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+        >
+          <rect x="1" y="0" width="9" height="14" fill={INK} />
+          <rect x="2" y="1" width="7" height="12" fill="var(--secondary)" />
+          <rect x="3" y="2" width="5" height="10" fill="color-mix(in srgb, var(--primary) 26%, var(--card))" />
+          <rect x="4" y="3" width="1" height="4" fill="var(--card)" opacity="0.85" />
+          <rect x="5" y="4" width="1" height="3" fill="var(--card)" opacity="0.6" />
+          <rect x="0" y="13" width="11" height="2" fill={WOOD_DARK} />
+        </svg>
+
+        {/* Arara de uniformes e capacetes */}
+        <svg
+          width="72"
+          height="56"
+          viewBox="0 0 18 14"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+        >
+          <rect x="1" y="2" width="16" height="1" fill={INK} />
+          <rect x="1" y="2" width="1" height="11" fill={INK} />
+          <rect x="16" y="2" width="1" height="11" fill={INK} />
+          <rect x="0" y="12" width="18" height="2" fill={WOOD_DARK} />
+          {/* Uniformes pendurados */}
+          <rect x="3" y="4" width="4" height="6" fill="var(--success)" />
+          <rect x="8" y="4" width="4" height="6" fill="var(--warning)" />
+          <rect x="13" y="4" width="2" height="5" fill="var(--purple)" />
+        </svg>
+      </div>
+
+      {/* Banco central do vestiário + indicação discreta de clique */}
+      <div className="flex flex-col items-center gap-1.5">
+        <svg
+          width="116"
+          height="28"
+          viewBox="0 0 29 7"
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+        >
+          <rect x="1" y="1" width="27" height="4" fill={INK} />
+          <rect x="2" y="2" width="25" height="2" fill={WOOD_LIGHT} />
+          <rect x="3" y="5" width="3" height="2" fill={INK} />
+          <rect x="23" y="5" width="3" height="2" fill={INK} />
+        </svg>
+        {canEdit && (
+          <span className="rounded-full border border-primary/40 bg-popover/95 px-2.5 py-0.5 text-[10px] font-bold text-primary shadow-xs">
+            Clique para personalizar
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

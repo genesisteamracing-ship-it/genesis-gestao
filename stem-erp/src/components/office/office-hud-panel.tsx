@@ -51,6 +51,8 @@ interface OfficeHudPanelProps {
   members: OfficeMemberDTO[];
   selectedMember: OfficeMemberDTO | null;
   canAccessTasks: boolean;
+  canEditWardrobe?: boolean;
+  onOpenWardrobe?: () => void;
   search: string;
   onSearchChange: (value: string) => void;
   sectorFilter: DeliveryGroup | "ALL";
@@ -73,6 +75,8 @@ export function OfficeHudPanel({
   members,
   selectedMember,
   canAccessTasks,
+  canEditWardrobe = false,
+  onOpenWardrobe,
   search,
   onSearchChange,
   sectorFilter,
@@ -194,6 +198,8 @@ export function OfficeHudPanel({
                     seed={selectedMember.id}
                     deliveryGroup={selectedMember.deliveryGroup}
                     status={selectedMember.status}
+                    customConfig={selectedMember.avatarConfig ?? null}
+                    isWeeklyHighlight={Boolean(selectedMember.isWeeklyHighlight)}
                     size={36}
                   />
                 </div>
@@ -214,6 +220,18 @@ export function OfficeHudPanel({
                 {STATUS_LABELS[selectedMember.status]}
               </span>
             </div>
+
+            {selectedMember.isCurrentUser && canEditWardrobe && onOpenWardrobe && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onOpenWardrobe}
+                className="h-8 w-full text-xs font-semibold cursor-pointer"
+              >
+                Abrir Vestiário
+              </Button>
+            )}
 
             {/* Tarefas do integrante (apenas Responsável R) */}
             <div className="space-y-1.5">

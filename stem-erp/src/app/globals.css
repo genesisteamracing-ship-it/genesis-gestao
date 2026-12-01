@@ -45,6 +45,16 @@
   --flag-us-red: #b22234;
   --flag-us-blue: #3c3b6e;
   --flag-us-white: #ffffff;
+  --avatar-skin-1: #fde4d2;
+  --avatar-skin-2: #f5caa6;
+  --avatar-skin-3: #dfa477;
+  --avatar-skin-4: #b97a4f;
+  --avatar-skin-5: #8c5230;
+  --avatar-skin-6: #5c3420;
+  --avatar-hair-black: #23252c;
+  --avatar-hair-brown: #6b442a;
+  --avatar-hair-blonde: #e0b354;
+  --avatar-hair-ginger: #c65d2e;
 }
 
 .dark {
@@ -89,6 +99,16 @@
   --flag-us-red: #b22234;
   --flag-us-blue: #3c3b6e;
   --flag-us-white: #ffffff;
+  --avatar-skin-1: #fde4d2;
+  --avatar-skin-2: #f5caa6;
+  --avatar-skin-3: #dfa477;
+  --avatar-skin-4: #b97a4f;
+  --avatar-skin-5: #8c5230;
+  --avatar-skin-6: #5c3420;
+  --avatar-hair-black: #23252c;
+  --avatar-hair-brown: #6b442a;
+  --avatar-hair-blonde: #e0b354;
+  --avatar-hair-ginger: #c65d2e;
 }
 
 @theme inline {

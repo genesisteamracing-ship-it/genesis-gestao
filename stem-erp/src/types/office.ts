@@ -4,6 +4,86 @@ export type OfficeMemberStatus = "WORKING" | "OVERDUE" | "IDLE";
 
 export type OfficeTaskRole = "A" | "R" | "C" | "I";
 
+export type PixelSkinTone =
+  | "skin_1"
+  | "skin_2"
+  | "skin_3"
+  | "skin_4"
+  | "skin_5"
+  | "skin_6";
+
+export type PixelAvatarHairStyle =
+  | "short"
+  | "spiky"
+  | "bob"
+  | "ponytail"
+  | "curly"
+  | "bald";
+
+export type PixelAvatarHairTone =
+  | "black"
+  | "brown"
+  | "blonde"
+  | "ginger"
+  | "primary"
+  | "purple"
+  | "magenta"
+  | "success";
+
+export type PixelAvatarOutfitTone =
+  | "primary"
+  | "success"
+  | "warning"
+  | "purple"
+  | "magenta"
+  | "peach"
+  | "chart-4";
+
+export type PixelEyewearId = "none" | "safety_shades";
+
+export type PixelHeadgearId =
+  | "none"
+  | "team_cap"
+  | "pit_headset"
+  | "racing_helmet";
+
+export type PixelUniformId =
+  | "standard"
+  | "engineering_shirt"
+  | "team_hoodie"
+  | "pilot_suit";
+
+export type PixelWeeklyHighlightId = "none" | "crown" | "star";
+
+export type RareWardrobeItemId = "racing_helmet" | "pilot_suit";
+
+export interface AvatarCustomizationDTO {
+  skinTone: PixelSkinTone;
+  hairStyle: PixelAvatarHairStyle;
+  hairTone: PixelAvatarHairTone;
+  eyewear: PixelEyewearId;
+  headgear: PixelHeadgearId;
+  uniform: PixelUniformId;
+  outfitTone: PixelAvatarOutfitTone;
+  weeklyHighlight: PixelWeeklyHighlightId;
+}
+
+export interface WardrobeProgressDTO {
+  seasonYear: number;
+  totalEarnedPoints: number;
+  spentPoints: number;
+  availablePoints: number;
+  level: number;
+  nextLevelPoints: number | null;
+  doneTasksCount: number;
+  onTimeTasksCount: number;
+  attendanceCount: number;
+  weeklyPoints: number;
+  isWeeklyHighlight: boolean;
+  unlockedItemIds: string[];
+  purchasedItemIds: RareWardrobeItemId[];
+}
+
 export interface OfficeTaskItemDTO {
   id: string;
   title: string;
@@ -35,6 +115,8 @@ export interface OfficeMemberDTO {
   isCurrentUser: boolean;
   streakDays?: number;
   recentlyCompletedAt?: string | null;
+  avatarConfig?: AvatarCustomizationDTO | null;
+  isWeeklyHighlight?: boolean;
 }
 
 export interface OfficeSummaryDTO {
@@ -74,4 +156,7 @@ export interface OfficeSnapshotDTO {
   generatedAt: string;
   members: OfficeMemberDTO[];
   summary: OfficeSummaryDTO;
+  currentUserWardrobe?: WardrobeProgressDTO | null;
+  canEditWardrobe?: boolean;
+  weeklyHighlightMemberId?: string | null;
 }

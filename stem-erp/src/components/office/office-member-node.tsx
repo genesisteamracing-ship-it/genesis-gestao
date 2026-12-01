@@ -97,6 +97,8 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
             deliveryGroup={member.deliveryGroup}
             status={member.status}
             isCelebrating={isCelebrating}
+            customConfig={member.avatarConfig ?? null}
+            isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
             size={48}
           />
         </div>

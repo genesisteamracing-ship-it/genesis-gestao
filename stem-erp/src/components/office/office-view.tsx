@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DELIVERY_GROUP_SHORT_LABELS } from "@/lib/constants";
 import type { OfficeSnapshotDTO } from "@/types/office";
+import { AvatarWardrobeDialog } from "./avatar-wardrobe-dialog";
 import { OfficeCanvas } from "./office-canvas";
 import { OfficeHudPanel } from "./office-hud-panel";
 import { PixelStreakFlame } from "./office-pixel-props";
@@ -67,6 +68,25 @@ export function OfficeView({
     pollIntervalMs,
     celebrationDurationMs,
   });
+
+  const [isWardrobeOpen, setIsWardrobeOpen] = React.useState(false);
+
+  const currentUserMember = React.useMemo(
+    () =>
+      office.snapshot?.members.find((member) => member.isCurrentUser) ?? null,
+    [office.snapshot]
+  );
+
+  const canEditWardrobe = Boolean(
+    office.snapshot?.canEditWardrobe &&
+      office.snapshot?.currentUserWardrobe &&
+      currentUserMember
+  );
+
+  const handleOpenWardrobe = React.useCallback(() => {
+    if (!canEditWardrobe) return;
+    setIsWardrobeOpen(true);
+  }, [canEditWardrobe]);
 
   if (office.isLoading) {
     return (
@@ -244,6 +264,8 @@ export function OfficeView({
               teamName={office.snapshot.teamName}
               activeCount={activeCount}
               totalMembers={office.snapshot.summary.totalMembers}
+              canEditWardrobe={canEditWardrobe}
+              onOpenWardrobe={canEditWardrobe ? handleOpenWardrobe : undefined}
               onSelectMember={(memberId) => office.selectMember(memberId, false)}
             />
           ) : (
@@ -268,6 +290,8 @@ export function OfficeView({
                         deliveryGroup={member.deliveryGroup}
                         status={member.status}
                         isCelebrating={isCelebrating}
+                        customConfig={member.avatarConfig ?? null}
+                        isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
                         size={40}
                       />
                     </div>
@@ -313,6 +337,8 @@ export function OfficeView({
           members={office.filteredMembers}
           selectedMember={office.selectedMember}
           canAccessTasks={office.snapshot.canAccessTasks}
+          canEditWardrobe={canEditWardrobe}
+          onOpenWardrobe={canEditWardrobe ? handleOpenWardrobe : undefined}
           search={office.search}
           onSearchChange={office.setSearch}
           sectorFilter={office.sectorFilter}
@@ -324,6 +350,14 @@ export function OfficeView({
           onSelectMember={office.selectMember}
         />
       </div>
+
+      <AvatarWardrobeDialog
+        open={isWardrobeOpen}
+        onOpenChange={setIsWardrobeOpen}
+        member={currentUserMember}
+        progress={office.snapshot.currentUserWardrobe ?? null}
+        onSnapshotUpdated={office.applySnapshot}
+      />
     </section>
   );
 }
