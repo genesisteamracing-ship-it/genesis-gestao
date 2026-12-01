@@ -232,6 +232,8 @@ test("PixelAvatar aplica micro-animações corretas para WORKING, IDLE, OVERDUE 
   assert.equal(workingSvg?.getAttribute("data-avatar-state"), "WORKING");
   assert.ok(working.container.querySelector(".office-anim-type-left"));
   assert.ok(working.container.querySelector(".office-anim-type-right"));
+  assert.ok(working.container.querySelector('[data-avatar-face-glow="blue"]'));
+  assert.ok(working.container.querySelector(".office-anim-face-glow"));
   assert.equal(Boolean(working.container.querySelector(".office-anim-sweat")), false);
   cleanup();
 
@@ -246,6 +248,10 @@ test("PixelAvatar aplica micro-animações corretas para WORKING, IDLE, OVERDUE 
   assert.equal(idleSvg?.getAttribute("data-avatar-state"), "IDLE");
   assert.ok(idle.container.querySelector(".office-anim-blink"));
   assert.ok(idle.container.querySelector(".office-anim-steam"));
+  assert.equal(
+    Boolean(idle.container.querySelector('[data-avatar-face-glow="blue"]')),
+    false
+  );
   cleanup();
 
   const overdue = render(
@@ -277,7 +283,7 @@ test("PixelAvatar aplica micro-animações corretas para WORKING, IDLE, OVERDUE 
   assert.ok(celebrating.container.querySelector(".office-anim-sparkle"));
 });
 
-test("PixelWorkstationDesk anima tela do monitor apenas quando ativo ou comemorando", () => {
+test("PixelWorkstationDesk renderiza verso estático do monitor sem animação na tela", () => {
   const activeDesk = render(
     createElement(PixelWorkstationDesk, {
       isActive: true,
@@ -288,8 +294,14 @@ test("PixelWorkstationDesk anima tela do monitor apenas quando ativo ou comemora
     activeDesk.container.querySelector("svg")?.getAttribute("data-desk-screen"),
     "active"
   );
-  assert.ok(activeDesk.container.querySelector(".office-anim-screen-glow"));
-  assert.ok(activeDesk.container.querySelector(".office-anim-screen-bar"));
+  assert.equal(
+    Boolean(activeDesk.container.querySelector(".office-anim-screen-glow")),
+    false
+  );
+  assert.equal(
+    Boolean(activeDesk.container.querySelector(".office-anim-screen-bar")),
+    false
+  );
   cleanup();
 
   const idleDesk = render(

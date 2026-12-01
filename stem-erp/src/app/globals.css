@@ -377,6 +377,15 @@ div[role="dialog"][data-state="closed"] {
   }
 }
 
+@keyframes officeFaceBlueGlow {
+  0%, 100% {
+    opacity: 0.13;
+  }
+  50% {
+    opacity: 0.23;
+  }
+}
+
 .office-anim-type-left {
   animation: officeTypeLeft 0.56s steps(2, end) infinite;
   animation-delay: var(--avatar-delay, 0ms);
@@ -432,11 +441,17 @@ div[role="dialog"][data-state="closed"] {
   animation: officeFlameFlicker 1.3s ease-in-out infinite;
 }
 
+.office-anim-face-glow {
+  animation: officeFaceBlueGlow 2.8s ease-in-out infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-anim-type-left,
   .office-anim-type-right,
   .office-anim-screen-glow,
   .office-anim-screen-bar,
+  .office-anim-face-glow,
   .office-anim-blink,
   .office-anim-steam,
   .office-anim-sweat,

@@ -279,6 +279,16 @@ export function PixelAvatar({
           <rect x="15" y="11" width="2" height="1" fill="var(--peach)" opacity="0.45" />
         </>
       )}
+      {/* Reflexo suave de luz azul do monitor no rosto quando em atividade */}
+      {!isCelebrating && isActive && !hasFullHelmet && (
+        <g
+          data-avatar-face-glow="blue"
+          className="office-anim-face-glow"
+        >
+          <rect x="7" y="8" width="10" height="5" fill="var(--primary)" opacity="0.65" />
+          <rect x="9" y="9" width="6" height="3" fill="var(--primary)" opacity="0.85" />
+        </g>
+      )}
 
       {/* Cabelo frontal (quando não coberto por capacete) */}
       {effectiveHairStyle === "short" && (

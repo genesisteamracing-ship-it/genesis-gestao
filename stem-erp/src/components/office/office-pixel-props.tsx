@@ -193,14 +193,12 @@ export function PixelWorkstationDesk({
   animationDelayMs?: number;
   className?: string;
 }) {
-  const screenFill = isCelebrating
+  const showSoftLed = (isActive || isCelebrating) && !unoccupied;
+  const ledFill = isCelebrating
     ? "var(--success)"
     : isOverdue
       ? "var(--destructive)"
-      : isActive
-        ? "var(--primary)"
-        : "var(--muted-foreground)";
-  const showAnimatedScreen = (isActive || isCelebrating) && !unoccupied;
+      : "var(--primary)";
 
   return (
     <svg
@@ -241,38 +239,12 @@ export function PixelWorkstationDesk({
       <rect x="2" y="9" width="2" height="2" fill={INK} />
       <rect x="25" y="9" width="2" height="2" fill={INK} />
 
-      {/* Monitor widescreen na bancada */}
+      {/* Verso do monitor voltado para o personagem (sem animação na carcaça) */}
       <rect x="9" y="1" width="11" height="5" fill={INK} />
-      <rect
-        x="10"
-        y="2"
-        width="9"
-        height="3"
-        fill={screenFill}
-        opacity={showAnimatedScreen ? "0.95" : "0.35"}
-        className={showAnimatedScreen ? "office-anim-screen-glow" : undefined}
-      />
-      {showAnimatedScreen && (
-        <>
-          <rect
-            x="11"
-            y="2"
-            width="4"
-            height="1"
-            fill="var(--card)"
-            opacity="0.85"
-            className="office-anim-screen-bar"
-          />
-          <rect
-            x="11"
-            y="4"
-            width="6"
-            height="1"
-            fill="var(--amber)"
-            opacity="0.9"
-            className="office-anim-screen-bar"
-          />
-        </>
+      <rect x="10" y="2" width="9" height="3" fill="var(--secondary)" />
+      <rect x="11" y="3" width="7" height="1" fill="var(--muted-foreground)" opacity="0.25" />
+      {showSoftLed && (
+        <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.7" />
       )}
       <rect x="13" y="6" width="3" height="1" fill={INK} />
 
