@@ -61,7 +61,10 @@ function RiskPathCanvasInner({ layout }: RiskPathCanvasProps) {
         source: edge.sourceId,
         target: edge.targetId,
         type: "smoothstep",
-        pathOptions: { borderRadius: 2 },
+        pathOptions: {
+          borderRadius: 8,
+          offset: 20 + (edge.laneIndex % 6) * 16,
+        },
         markerEnd: {
           type: MarkerType.ArrowClosed,
           width: 16,
