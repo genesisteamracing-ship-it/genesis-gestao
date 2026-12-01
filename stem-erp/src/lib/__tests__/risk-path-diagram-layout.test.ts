@@ -177,6 +177,52 @@ describe("risk-path-diagram-layout", () => {
     }
   });
 
+  it("separa trilhas verticais no mesmo corredor e usa bypass superior para saltos de coluna", () => {
+    const tasks: TaskRecord[] = [
+      makeTask({ id: "t1", title: "Raiz 1" }),
+      makeTask({ id: "t2", title: "Raiz 2" }),
+      makeTask({ id: "t3", title: "Meio 1" }),
+      makeTask({ id: "t4", title: "Meio 2" }),
+      makeTask({ id: "t5", title: "Final" }),
+    ];
+    const edges: TaskEdge[] = [
+      { predecessorId: "t1", successorId: "t3" },
+      { predecessorId: "t1", successorId: "t4" },
+      { predecessorId: "t2", successorId: "t3" },
+      { predecessorId: "t2", successorId: "t4" },
+      { predecessorId: "t3", successorId: "t5" },
+      { predecessorId: "t4", successorId: "t5" },
+      { predecessorId: "t1", successorId: "t5" }, // salto de coluna (col 1 -> col 3)
+    ];
+
+    const layout = computeRiskPathDiagramLayout({
+      tasks,
+      edges,
+      selectedRisk: null,
+      teamName: "Gênesis Racing",
+    });
+
+    const e13 = layout.edges.find((e) => e.id === "t1->t3")!;
+    const e14 = layout.edges.find((e) => e.id === "t1->t4")!;
+    const e23 = layout.edges.find((e) => e.id === "t2->t3")!;
+    const e24 = layout.edges.find((e) => e.id === "t2->t4")!;
+    const e15 = layout.edges.find((e) => e.id === "t1->t5")!;
+
+    // Portas de saída de t1 devem ter Y separados
+    assert.notEqual(e13.startY, e14.startY);
+
+    // Todas as arestas verticais no mesmo corredor (col 1 -> col 2) devem ter midX exclusivos
+    const corridorMidXs = [e13, e14, e23, e24]
+      .filter((e) => e.points.length === 4)
+      .map((e) => e.points[1].x);
+    assert.equal(new Set(corridorMidXs).size, corridorMidXs.length, "Cada seta vertical deve ter sua própria trilha midX");
+
+    // Salto t1 -> t5 deve usar 6 pontos passando acima da grade de nós (sem atravessar caixas)
+    assert.equal(e15.points.length, 6);
+    const minNodeY = Math.min(...layout.nodes.map((n) => n.y));
+    assert.ok(e15.points[2].y < minNodeY, "Canal de bypass deve passar acima dos nós");
+  });
+
   it("sinaliza ciclo quando há dependência circular", () => {
     const tasks: TaskRecord[] = [
       makeTask({ id: "a", title: "A" }),

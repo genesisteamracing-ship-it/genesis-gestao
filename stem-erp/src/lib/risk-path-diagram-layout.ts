@@ -33,6 +33,8 @@ export interface RiskPathDiagramEdge {
   startY: number;
   endX: number;
   endY: number;
+  points: { x: number; y: number }[];
+  laneIndex: number;
   isHighlighted: boolean;
 }
 
@@ -195,17 +197,59 @@ export function computeRiskPathDiagramLayout({
     ...[...levels.values()].map((group) => group.length)
   );
 
-  const padX = 8;
-  const padY = 8;
+  const padX = 10;
+  const padY = 10;
   const startNodeW = 34;
   const nodeW = 46;
   const nodeH = 19;
-  const gapX = 14;
-  const gapY = 6;
+  const gapY = 8;
+  const baseGapX = 24;
+  const laneStepMm = 3.0;
+  const bypassStepMm = 3.8;
 
-  const totalGraphW =
-    startNodeW + gapX + totalTaskCols * nodeW + gapX * Math.max(0, totalTaskCols - 1);
-  const totalGraphH = maxRows * nodeH + gapY * Math.max(0, maxRows - 1);
+  // Mapeia nível de coluna (1..totalTaskCols) por tarefa para estimar densidade de cada corredor
+  const colIndexByLevelKey = new Map<number, number>();
+  sortedLevels.forEach((levelKey, idx) => colIndexByLevelKey.set(levelKey, idx + 1));
+
+  const taskColById = new Map<string, number>();
+  for (const node of network.nodes) {
+    taskColById.set(node.task.id, colIndexByLevelKey.get(node.level) ?? 1);
+  }
+
+  const firstLevelKey = sortedLevels[0];
+  const rootCount = (levels.get(firstLevelKey) ?? []).length;
+
+  // Conta arestas por corredor (0 = START -> col 1, c = col c -> col c+1) e saltos de coluna
+  const corridorEdgeCounts = new Map<number, number>();
+  corridorEdgeCounts.set(0, rootCount);
+  let longJumpCount = 0;
+
+  for (const edge of network.edges) {
+    const srcCol = taskColById.get(edge.predecessorId) ?? 1;
+    const tgtCol = taskColById.get(edge.successorId) ?? srcCol + 1;
+    if (tgtCol - srcCol === 1) {
+      corridorEdgeCounts.set(srcCol, (corridorEdgeCounts.get(srcCol) ?? 0) + 1);
+    } else if (tgtCol - srcCol > 1) {
+      longJumpCount += 1;
+      corridorEdgeCounts.set(srcCol, (corridorEdgeCounts.get(srcCol) ?? 0) + 1);
+      corridorEdgeCounts.set(tgtCol - 1, (corridorEdgeCounts.get(tgtCol - 1) ?? 0) + 1);
+    }
+  }
+
+  // Largura dedicada por corredor proporcional à quantidade de setas (nunca empilha linhas)
+  const corridorGapX: number[] = [];
+  for (let c = 0; c < totalTaskCols; c++) {
+    const count = corridorEdgeCounts.get(c) ?? 0;
+    const needed = count * laneStepMm + 12;
+    corridorGapX.push(Math.max(baseGapX, Math.min(108, needed)));
+  }
+
+  const topBypassReserve =
+    longJumpCount > 0 ? Math.min(longJumpCount, 10) * bypassStepMm + 8 : 0;
+
+  const totalGapsW = corridorGapX.reduce((acc, g) => acc + g, 0);
+  const totalGraphW = startNodeW + totalTaskCols * nodeW + totalGapsW;
+  const totalGraphH = topBypassReserve + maxRows * nodeH + gapY * Math.max(0, maxRows - 1);
 
   const pageWidthMm = Math.max(basePageW, marginX * 2 + padX * 2 + totalGraphW);
   const pageHeightMm = Math.max(
@@ -221,10 +265,11 @@ export function computeRiskPathDiagramLayout({
   };
 
   const usableW = canvas.width - padX * 2;
-  const usableH = canvas.height - padY * 2;
+  const usableH = canvas.height - padY * 2 - topBypassReserve;
   const startGraphX = canvas.x + padX + Math.max(0, (usableW - totalGraphW) / 2);
+  const gridTopY = canvas.y + padY + topBypassReserve;
 
-  const startNodeY = canvas.y + padY + (usableH - nodeH) / 2;
+  const startNodeY = gridTopY + (usableH - nodeH) / 2;
   const startNode: RiskPathDiagramNode = {
     id: RISK_PATH_START_NODE_ID,
     kind: "start",
@@ -243,28 +288,50 @@ export function computeRiskPathDiagramLayout({
   const nodeMap = new Map<string, RiskPathDiagramNode>();
   nodeMap.set(startNode.id, startNode);
   const positionedNodes: RiskPathDiagramNode[] = [startNode];
+  const nodeYById = new Map<string, number>();
 
-  const firstLevelKey = sortedLevels[0];
   const rootTaskIds: string[] = [];
+
+  // Pré-calcula X de cada coluna somando os corredores dinâmicos anteriores
+  const colXPositions: number[] = [];
+  let cursorX = startGraphX + startNodeW;
+  for (let colIndex = 0; colIndex < totalTaskCols; colIndex++) {
+    cursorX += corridorGapX[colIndex];
+    colXPositions.push(cursorX);
+    cursorX += nodeW;
+  }
+
+  const getPredBarycenter = (item: PertTaskMetrics): number => {
+    const ys = item.predecessorIds
+      .map((id) => nodeYById.get(id))
+      .filter((y): y is number => y !== undefined);
+    if (ys.length === 0) return Number.POSITIVE_INFINITY;
+    return ys.reduce((acc, y) => acc + y, 0) / ys.length;
+  };
 
   sortedLevels.forEach((levelKey, colIndex) => {
     const group = [...(levels.get(levelKey) ?? [])].sort((a, b) => {
       const aHi = highlightedNodeIds.has(a.task.id);
       const bHi = highlightedNodeIds.has(b.task.id);
       if (aHi !== bHi) return aHi ? -1 : 1;
+      const baryA = getPredBarycenter(a);
+      const baryB = getPredBarycenter(b);
+      if (baryA !== baryB) return baryA - baryB;
       if (a.earlyStart !== b.earlyStart) return a.earlyStart - b.earlyStart;
       return a.task.title.localeCompare(b.task.title, "pt-BR");
     });
 
     const colHeight = group.length * nodeH + gapY * Math.max(0, group.length - 1);
-    const startColY = canvas.y + padY + Math.max(0, (usableH - colHeight) / 2);
-    const colX = startGraphX + startNodeW + gapX + colIndex * (nodeW + gapX);
+    const startColY = gridTopY + Math.max(0, (usableH - colHeight) / 2);
+    const colX = colXPositions[colIndex];
 
     group.forEach((metrics, rowIndex) => {
       if (levelKey === firstLevelKey) {
         rootTaskIds.push(metrics.task.id);
       }
       const durationDays = Math.max(0.5, metrics.expectedDuration);
+      const y = startColY + rowIndex * (nodeH + gapY);
+      nodeYById.set(metrics.task.id, y);
       const box: RiskPathDiagramNode = {
         id: metrics.task.id,
         kind: "task",
@@ -275,7 +342,7 @@ export function computeRiskPathDiagramLayout({
         row: rowIndex,
         isHighlighted: highlightedNodeIds.has(metrics.task.id),
         x: colX,
-        y: startColY + rowIndex * (nodeH + gapY),
+        y,
         width: nodeW,
         height: nodeH,
       };
@@ -285,7 +352,17 @@ export function computeRiskPathDiagramLayout({
   });
 
   const firstRiskTaskId = riskSequence[0] ?? null;
-  const positionedEdges: RiskPathDiagramEdge[] = [];
+
+  interface RawEdge {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    source: RiskPathDiagramNode;
+    target: RiskPathDiagramNode;
+    isHighlighted: boolean;
+  }
+
+  const rawEdges: RawEdge[] = [];
 
   for (const rootId of rootTaskIds) {
     const target = nodeMap.get(rootId);
@@ -295,14 +372,12 @@ export function computeRiskPathDiagramLayout({
         ? rootId === firstRiskTaskId
         : highlightedNodeIds.has(rootId);
 
-    positionedEdges.push({
+    rawEdges.push({
       id: `${RISK_PATH_START_NODE_ID}->${rootId}`,
       sourceId: RISK_PATH_START_NODE_ID,
       targetId: rootId,
-      startX: startNode.x + startNode.width,
-      startY: startNode.y + startNode.height / 2,
-      endX: target.x,
-      endY: target.y + target.height / 2,
+      source: startNode,
+      target,
       isHighlighted: isStartEdgeHighlighted,
     });
   }
@@ -312,17 +387,161 @@ export function computeRiskPathDiagramLayout({
     const target = nodeMap.get(edge.successorId);
     if (!source || !target) continue;
     const pairKey = `${edge.predecessorId}->${edge.successorId}`;
-    positionedEdges.push({
+    rawEdges.push({
       id: pairKey,
       sourceId: edge.predecessorId,
       targetId: edge.successorId,
-      startX: source.x + source.width,
-      startY: source.y + source.height / 2,
-      endX: target.x,
-      endY: target.y + target.height / 2,
+      source,
+      target,
       isHighlighted: highlightedEdgePairs.has(pairKey),
     });
   }
+
+  // Distribui portas de saída e entrada por nó, ordenadas pelo Y do nó conectado (zero cruzamento na borda)
+  const outgoingByNode = new Map<string, RawEdge[]>();
+  const incomingByNode = new Map<string, RawEdge[]>();
+  for (const edge of rawEdges) {
+    const outList = outgoingByNode.get(edge.sourceId) ?? [];
+    outList.push(edge);
+    outgoingByNode.set(edge.sourceId, outList);
+
+    const inList = incomingByNode.get(edge.targetId) ?? [];
+    inList.push(edge);
+    incomingByNode.set(edge.targetId, inList);
+  }
+  for (const list of outgoingByNode.values()) {
+    list.sort((a, b) => a.target.y - b.target.y);
+  }
+  for (const list of incomingByNode.values()) {
+    list.sort((a, b) => a.source.y - b.source.y);
+  }
+
+  const distributePortY = (node: RiskPathDiagramNode, slot: number, total: number): number => {
+    if (total <= 1) return Number((node.y + node.height / 2).toFixed(2));
+    const maxSpan = node.height - 5.2;
+    const span = Math.min(maxSpan, (total - 1) * 2.6);
+    const step = span / (total - 1);
+    return Number((node.y + node.height / 2 - span / 2 + slot * step).toFixed(2));
+  };
+
+  // Agrupa arestas por corredor para atribuir trilhas verticais `midX` 100% exclusivas
+  const adjacentByCorridor = new Map<number, RawEdge[]>();
+  const longJumps: RawEdge[] = [];
+
+  for (const edge of rawEdges) {
+    const levelDiff = edge.target.level - edge.source.level;
+    if (levelDiff <= 1) {
+      const corridorIdx = edge.source.level;
+      const list = adjacentByCorridor.get(corridorIdx) ?? [];
+      list.push(edge);
+      adjacentByCorridor.set(corridorIdx, list);
+    } else {
+      longJumps.push(edge);
+    }
+  }
+
+  // Ordena trilhas dentro de cada corredor (channel routing) para minimizar cruzamentos entre segmentos
+  const laneByEdgeId = new Map<string, { laneIndex: number; totalLanes: number; midX: number }>();
+
+  for (const [corridorIdx, list] of adjacentByCorridor.entries()) {
+    const verticalEdges = list.filter((e) => {
+      const outList = outgoingByNode.get(e.sourceId) ?? [e];
+      const inList = incomingByNode.get(e.targetId) ?? [e];
+      const sy = distributePortY(e.source, Math.max(0, outList.indexOf(e)), outList.length);
+      const ey = distributePortY(e.target, Math.max(0, inList.indexOf(e)), inList.length);
+      return Math.abs(sy - ey) >= 0.5;
+    });
+
+    // Arestas descendo ficam ordenadas da esquerda para direita por origem mais baixa primeiro;
+    // arestas subindo ficam ordenadas por origem mais alta primeiro.
+    const goingDown = verticalEdges
+      .filter((e) => e.target.y >= e.source.y)
+      .sort((a, b) => b.source.y - a.source.y || a.target.y - b.target.y);
+    const goingUp = verticalEdges
+      .filter((e) => e.target.y < e.source.y)
+      .sort((a, b) => a.source.y - b.source.y || b.target.y - a.target.y);
+    const ordered = [...goingDown, ...goingUp];
+
+    const gapWidth = corridorGapX[corridorIdx] ?? baseGapX;
+    const corridorLeftX =
+      corridorIdx === 0
+        ? startNode.x + startNode.width
+        : colXPositions[corridorIdx - 1] + nodeW;
+    const sidePad = 4.5;
+    const usableGap = Math.max(4, gapWidth - sidePad * 2);
+    const total = ordered.length;
+
+    ordered.forEach((e, idx) => {
+      const midX =
+        total === 1
+          ? Number((corridorLeftX + gapWidth / 2).toFixed(2))
+          : Number((corridorLeftX + sidePad + (idx / (total - 1)) * usableGap).toFixed(2));
+      laneByEdgeId.set(e.id, { laneIndex: idx, totalLanes: total, midX });
+    });
+  }
+
+  const bypassIndexById = new Map<string, number>();
+  longJumps
+    .sort((a, b) => a.source.level - b.source.level || a.source.y - b.source.y)
+    .forEach((e, idx) => bypassIndexById.set(e.id, idx));
+
+  const positionedEdges: RiskPathDiagramEdge[] = rawEdges.map((edge) => {
+    const outList = outgoingByNode.get(edge.sourceId) ?? [edge];
+    const inList = incomingByNode.get(edge.targetId) ?? [edge];
+    const startX = Number((edge.source.x + edge.source.width).toFixed(2));
+    const startY = distributePortY(edge.source, Math.max(0, outList.indexOf(edge)), outList.length);
+    const endX = Number(edge.target.x.toFixed(2));
+    const endY = distributePortY(edge.target, Math.max(0, inList.indexOf(edge)), inList.length);
+
+    const levelDiff = edge.target.level - edge.source.level;
+    let points: { x: number; y: number }[];
+    let laneIndex = 0;
+
+    if (levelDiff > 1) {
+      const bIdx = bypassIndexById.get(edge.id) ?? 0;
+      const slot = bIdx % 10;
+      laneIndex = slot;
+      const outX = Number((startX + 3.6 + (slot % 4) * 2.2).toFixed(2));
+      const inX = Number((endX - (3.6 + (slot % 4) * 2.2)).toFixed(2));
+      const bypassY = Number((gridTopY - 4.2 - slot * bypassStepMm).toFixed(2));
+      points = [
+        { x: startX, y: startY },
+        { x: outX, y: startY },
+        { x: outX, y: bypassY },
+        { x: inX, y: bypassY },
+        { x: inX, y: endY },
+        { x: endX, y: endY },
+      ];
+    } else if (Math.abs(startY - endY) < 0.5) {
+      points = [
+        { x: startX, y: startY },
+        { x: endX, y: endY },
+      ];
+    } else {
+      const laneInfo = laneByEdgeId.get(edge.id);
+      laneIndex = laneInfo?.laneIndex ?? 0;
+      const midX = laneInfo?.midX ?? Number(((startX + endX) / 2).toFixed(2));
+      points = [
+        { x: startX, y: startY },
+        { x: midX, y: startY },
+        { x: midX, y: endY },
+        { x: endX, y: endY },
+      ];
+    }
+
+    return {
+      id: edge.id,
+      sourceId: edge.sourceId,
+      targetId: edge.targetId,
+      startX,
+      startY,
+      endX,
+      endY,
+      points,
+      laneIndex,
+      isHighlighted: edge.isHighlighted,
+    };
+  });
 
   const totalPathDays = riskSequence.reduce((sum, id) => {
     const node = nodeMap.get(id);

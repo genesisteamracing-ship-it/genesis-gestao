@@ -118,24 +118,54 @@ function drawOrthogonalEdge(
 ): void {
   const C = RISK_PATH_PDF_COLORS;
   const color = edge.isHighlighted ? C.brandNavy : C.textSecondary;
+  const points =
+    edge.points && edge.points.length >= 2
+      ? edge.points
+      : [
+          { x: edge.startX, y: edge.startY },
+          { x: edge.startX + (edge.endX - edge.startX) * 0.5, y: edge.startY },
+          { x: edge.startX + (edge.endX - edge.startX) * 0.5, y: edge.endY },
+          { x: edge.endX, y: edge.endY },
+        ];
+
+  const strokeWidth = edge.isHighlighted ? 0.72 : 0.36;
+  const arrow = edge.isHighlighted ? 1.65 : 1.3;
+  const lastIdx = points.length - 1;
+
+  // Halo branco sutil por baixo de cada segmento para dar leitura nítida em cruzamentos perpendiculares
+  doc.setDrawColor(...C.white);
+  doc.setLineWidth(strokeWidth + 0.72);
+  for (let i = 0; i < lastIdx; i++) {
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const endX = i === lastIdx - 1 ? p2.x - arrow * 1.15 : p2.x;
+    doc.line(p1.x, p1.y, endX, p2.y);
+  }
 
   doc.setDrawColor(...color);
   doc.setFillColor(...color);
-  doc.setLineWidth(edge.isHighlighted ? 0.65 : 0.35);
+  doc.setLineWidth(strokeWidth);
 
-  const midX = edge.startX + (edge.endX - edge.startX) * 0.5;
-  doc.line(edge.startX, edge.startY, midX, edge.startY);
-  doc.line(midX, edge.startY, midX, edge.endY);
-  doc.line(midX, edge.endY, edge.endX - 1.5, edge.endY);
+  for (let i = 0; i < lastIdx; i++) {
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const endX = i === lastIdx - 1 ? p2.x - arrow * 1.15 : p2.x;
+    doc.line(p1.x, p1.y, endX, p2.y);
+  }
 
-  const arrow = edge.isHighlighted ? 1.55 : 1.25;
+  // Ponto de origem na borda do nó antecessor para identificar claramente de onde a seta sai
+  const origin = points[0];
+  doc.circle(origin.x, origin.y, edge.isHighlighted ? 0.72 : 0.48, "F");
+
+  // Ponta de seta na borda esquerda do nó sucessor
+  const tip = points[lastIdx];
   doc.triangle(
-    edge.endX,
-    edge.endY,
-    edge.endX - arrow * 1.4,
-    edge.endY - arrow * 0.72,
-    edge.endX - arrow * 1.4,
-    edge.endY + arrow * 0.72,
+    tip.x,
+    tip.y,
+    tip.x - arrow * 1.45,
+    tip.y - arrow * 0.75,
+    tip.x - arrow * 1.45,
+    tip.y + arrow * 0.75,
     "F"
   );
 }
