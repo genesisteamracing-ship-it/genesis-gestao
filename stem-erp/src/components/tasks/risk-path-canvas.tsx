@@ -26,12 +26,13 @@ const nodeTypes = {
 
 interface RiskPathCanvasProps {
   layout: RiskPathDiagramLayout;
+  sectorLabel?: string;
 }
 
 const SCALE_X = 4.9;
 const SCALE_Y = 4.4;
 
-function RiskPathCanvasInner({ layout }: RiskPathCanvasProps) {
+function RiskPathCanvasInner({ layout, sectorLabel }: RiskPathCanvasProps) {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
 
   const flowNodes = React.useMemo<RiskPathFlowNode[]>(
@@ -85,7 +86,7 @@ function RiskPathCanvasInner({ layout }: RiskPathCanvasProps) {
       void fitView({ padding: 0.16, duration: 200 });
     }, 30);
     return () => window.clearTimeout(timer);
-  }, [fitView, layout.pathName, layout.nodes.length]);
+  }, [fitView, layout.pathName, layout.nodes.length, sectorLabel]);
 
   return (
     <div className="relative overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
@@ -97,6 +98,11 @@ function RiskPathCanvasInner({ layout }: RiskPathCanvasProps) {
               {layout.pathName}
             </span>
           </div>
+          {sectorLabel && (
+            <span className="text-xs font-medium text-muted-foreground">
+              Setor: {sectorLabel}
+            </span>
+          )}
           <span className="text-xs font-medium text-muted-foreground">
             {layout.totalPathDaysLabel}
           </span>
@@ -174,10 +180,10 @@ function RiskPathCanvasInner({ layout }: RiskPathCanvasProps) {
   );
 }
 
-export function RiskPathCanvas({ layout }: RiskPathCanvasProps) {
+export function RiskPathCanvas({ layout, sectorLabel }: RiskPathCanvasProps) {
   return (
     <ReactFlowProvider>
-      <RiskPathCanvasInner layout={layout} />
+      <RiskPathCanvasInner layout={layout} sectorLabel={sectorLabel} />
     </ReactFlowProvider>
   );
 }

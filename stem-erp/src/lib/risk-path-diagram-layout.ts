@@ -1,3 +1,4 @@
+import type { DeliveryGroup } from "@prisma/client";
 import type { AppLocale } from "@/lib/i18n/locale-types";
 import {
   calculatePertNetwork,
@@ -75,11 +76,91 @@ export function formatDurationDaysLabel(
   return `${formatted} ${isSingular ? "dia" : "dias"}`;
 }
 
+export interface FilteredRiskPathData {
+  tasks: TaskRecord[];
+  edges: TaskEdge[];
+  selectedRisk: TaskRisk | null;
+  eligibleTaskIds: Set<string>;
+}
+
+/**
+ * Filtra tarefas, dependências e o caminho de risco selecionado por setor.
+ * Mantém elegíveis as tarefas do setor que já participavam de alguma dependência
+ * no grafo original ou do caminho salvo, mesmo quando suas ligações cruzavam setores.
+ */
+export function filterRiskPathBySector({
+  tasks,
+  edges,
+  selectedRisk,
+  sector,
+}: {
+  tasks: readonly TaskRecord[];
+  edges: readonly TaskEdge[];
+  selectedRisk: TaskRisk | null;
+  sector: DeliveryGroup | "all";
+}): FilteredRiskPathData {
+  const originalConnectedIds = new Set<string>();
+  for (const edge of edges) {
+    originalConnectedIds.add(edge.predecessorId);
+    originalConnectedIds.add(edge.successorId);
+  }
+  for (const id of selectedRisk?.taskIds ?? []) {
+    originalConnectedIds.add(id);
+  }
+
+  if (sector === "all") {
+    return {
+      tasks: [...tasks],
+      edges: [...edges],
+      selectedRisk,
+      eligibleTaskIds: originalConnectedIds,
+    };
+  }
+
+  const sectorTasks = tasks.filter(
+    (task) => task.status !== "CANCELLED" && task.deliveryGroup === sector
+  );
+  const sectorTaskIds = new Set(sectorTasks.map((task) => task.id));
+
+  const sectorEdges = edges.filter(
+    (edge) =>
+      sectorTaskIds.has(edge.predecessorId) &&
+      sectorTaskIds.has(edge.successorId)
+  );
+
+  const eligibleTaskIds = new Set<string>();
+  for (const task of sectorTasks) {
+    if (originalConnectedIds.has(task.id)) {
+      eligibleTaskIds.add(task.id);
+    }
+  }
+
+  const filteredRisk: TaskRisk | null = selectedRisk
+    ? {
+        ...selectedRisk,
+        taskIds: selectedRisk.taskIds.filter((id) => sectorTaskIds.has(id)),
+        missing: selectedRisk.missing.filter(
+          (edge) =>
+            sectorTaskIds.has(edge.predecessorId) &&
+            sectorTaskIds.has(edge.successorId)
+        ),
+      }
+    : null;
+
+  return {
+    tasks: sectorTasks,
+    edges: sectorEdges,
+    selectedRisk: filteredRisk,
+    eligibleTaskIds,
+  };
+}
+
 export function buildRiskPathPdfFilename(
   teamName?: string,
   pathName?: string,
   date = new Date(),
-  locale: AppLocale = "pt-BR"
+  locale: AppLocale = "pt-BR",
+  sectorLabel?: string
 ): string {
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -87,7 +168,10 @@ export function buildRiskPathPdfFilename(
   const prefix = locale === "en-US" ? "risk-path" : "caminho-de-risco";
   const teamSlug = slugify(teamName, "equipe");
   const pathSlug = pathName?.trim() ? `-${slugify(pathName, "fluxo")}` : "";
-  return `${prefix}-${teamSlug}${pathSlug}-${yyyy}-${mm}-${dd}.pdf`;
+  const sectorSlug = sectorLabel?.trim()
+    ? `-${slugify(sectorLabel, "setor")}`
+    : "";
+  return `${prefix}-${teamSlug}${pathSlug}${sectorSlug}-${yyyy}-${mm}-${dd}.pdf`;
 }
 
 export function computeRiskPathDiagramLayout({
@@ -95,12 +179,16 @@ export function computeRiskPathDiagramLayout({
   edges,
   selectedRisk,
   teamName,
+  sectorLabel,
+  includeTaskIds,
   locale = "pt-BR",
 }: {
   tasks: readonly TaskRecord[];
   edges: readonly TaskEdge[];
   selectedRisk: TaskRisk | null;
   teamName?: string;
+  sectorLabel?: string;
+  includeTaskIds?: ReadonlySet<string>;
   locale?: AppLocale;
 }): RiskPathDiagramLayout {
   const isEn = locale === "en-US";
@@ -117,13 +205,22 @@ export function computeRiskPathDiagramLayout({
   const title = isEn
     ? `RISK PATH — ${pathName.toUpperCase()}`
     : `CAMINHO DE RISCO — ${pathName.toUpperCase()}`;
-  const subtitle = teamName?.trim()
-    ? `${isEn ? "Team" : "Equipe"}: ${teamName.trim()}`
-    : isEn
-      ? "Portfolio Risk Path"
-      : "Caminho de Risco para Portfólio";
 
-  const connectedTaskIds = new Set<string>();
+  const subtitleParts: string[] = [];
+  if (teamName?.trim()) {
+    subtitleParts.push(`${isEn ? "Team" : "Equipe"}: ${teamName.trim()}`);
+  }
+  if (sectorLabel?.trim()) {
+    subtitleParts.push(`${isEn ? "Sector" : "Setor"}: ${sectorLabel.trim()}`);
+  }
+  const subtitle =
+    subtitleParts.length > 0
+      ? subtitleParts.join("  •  ")
+      : isEn
+        ? "Portfolio Risk Path"
+        : "Caminho de Risco para Portfólio";
+
+  const connectedTaskIds = new Set<string>(includeTaskIds ?? []);
   for (const edge of edges) {
     connectedTaskIds.add(edge.predecessorId);
     connectedTaskIds.add(edge.successorId);

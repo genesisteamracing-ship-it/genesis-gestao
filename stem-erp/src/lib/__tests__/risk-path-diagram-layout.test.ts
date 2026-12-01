@@ -4,6 +4,7 @@ import type { TaskEdge, TaskRecord, TaskRisk } from "@/types/tasks";
 import {
   buildRiskPathPdfFilename,
   computeRiskPathDiagramLayout,
+  filterRiskPathBySector,
   RISK_PATH_START_NODE_ID,
 } from "../risk-path-diagram-layout";
 
@@ -240,5 +241,118 @@ describe("risk-path-diagram-layout", () => {
     });
     assert.equal(layout.hasCycle, true);
     assert.equal(layout.nodes.length, 0);
+  });
+
+  it("filtra tarefas, arestas, caminho destacado, subtítulo e nome do PDF por setor", () => {
+    const tasks: TaskRecord[] = [
+      makeTask({
+        id: "eng-1",
+        title: "Chassi CAD",
+        deliveryGroup: "ENGINEERING_CAD",
+        optimisticDays: 4,
+        mostLikelyDays: 4,
+        pessimisticDays: 4,
+      }),
+      makeTask({
+        id: "eng-2",
+        title: "Simulação CFD",
+        deliveryGroup: "ENGINEERING_CAD",
+        optimisticDays: 3,
+        mostLikelyDays: 3,
+        pessimisticDays: 3,
+      }),
+      makeTask({
+        id: "mkt-1",
+        title: "Identidade Visual",
+        deliveryGroup: "MARKETING_SPONSOR",
+        optimisticDays: 5,
+        mostLikelyDays: 5,
+        pessimisticDays: 5,
+      }),
+    ];
+    const edges: TaskEdge[] = [
+      { predecessorId: "eng-1", successorId: "eng-2" },
+      { predecessorId: "eng-2", successorId: "mkt-1" },
+    ];
+    const selectedRisk: TaskRisk = {
+      id: "risk-sector",
+      name: "Entrega Geral",
+      reason: "Dependência entre áreas",
+      taskIds: ["eng-1", "eng-2", "mkt-1"],
+      missing: [],
+      revision: 0,
+    };
+
+    // Filtro por Engenharia / CAD
+    const engFiltered = filterRiskPathBySector({
+      tasks,
+      edges,
+      selectedRisk,
+      sector: "ENGINEERING_CAD",
+    });
+    assert.deepEqual(
+      engFiltered.tasks.map((t) => t.id),
+      ["eng-1", "eng-2"]
+    );
+    assert.deepEqual(
+      engFiltered.edges.map((e) => `${e.predecessorId}->${e.successorId}`),
+      ["eng-1->eng-2"]
+    );
+    assert.deepEqual(engFiltered.selectedRisk?.taskIds, ["eng-1", "eng-2"]);
+
+    const engLayout = computeRiskPathDiagramLayout({
+      tasks: engFiltered.tasks,
+      edges: engFiltered.edges,
+      selectedRisk: engFiltered.selectedRisk,
+      teamName: "Equipe Gênesis",
+      sectorLabel: "Engenharia / CAD",
+      includeTaskIds: engFiltered.eligibleTaskIds,
+      locale: "pt-BR",
+    });
+    assert.equal(engLayout.nodes.length, 3); // START + eng-1 + eng-2
+    assert.equal(engLayout.totalPathDaysLabel, "7 dias");
+    assert.ok(engLayout.subtitle.includes("Setor: Engenharia / CAD"));
+
+    // Filtro por Marketing (tarefa ligada apenas a outro setor continua visível no diagrama)
+    const mktFiltered = filterRiskPathBySector({
+      tasks,
+      edges,
+      selectedRisk,
+      sector: "MARKETING_SPONSOR",
+    });
+    const mktLayout = computeRiskPathDiagramLayout({
+      tasks: mktFiltered.tasks,
+      edges: mktFiltered.edges,
+      selectedRisk: mktFiltered.selectedRisk,
+      teamName: "Equipe Gênesis",
+      sectorLabel: "Marketing & Patrocínio",
+      includeTaskIds: mktFiltered.eligibleTaskIds,
+      locale: "pt-BR",
+    });
+    assert.equal(mktLayout.nodes.length, 2); // START + mkt-1
+    assert.equal(mktLayout.totalPathDaysLabel, "5 dias");
+
+    // Nome do PDF inclui slug do setor quando filtrado
+    const fixedDate = new Date(2026, 11, 1);
+    assert.equal(
+      buildRiskPathPdfFilename(
+        "Equipe Gênesis",
+        "Entrega Geral",
+        fixedDate,
+        "pt-BR",
+        "Engenharia / CAD"
+      ),
+      "caminho-de-risco-equipe-genesis-entrega-geral-engenharia-cad-2026-12-01.pdf"
+    );
+    assert.equal(
+      buildRiskPathPdfFilename(
+        "Equipe Gênesis",
+        "General Delivery",
+        fixedDate,
+        "en-US",
+        "Engineering / CAD"
+      ),
+      "risk-path-equipe-genesis-general-delivery-engineering-cad-2026-12-01.pdf"
+    );
   });
 });
