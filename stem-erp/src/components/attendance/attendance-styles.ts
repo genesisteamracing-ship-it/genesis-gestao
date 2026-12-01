@@ -25,6 +25,10 @@ export const attendanceKpiStyles = tv({
         value: "text-destructive",
         iconWrap: "bg-destructive/15 text-destructive",
       },
+      warning: {
+        value: "text-warning",
+        iconWrap: "bg-warning/15 text-warning",
+      },
       chart4: {
         value: "text-foreground",
         iconWrap: "bg-chart-4/15 text-chart-4",
@@ -70,5 +74,19 @@ export const attendanceRateBarStyles = tv({
   },
   defaultVariants: {
     level: "high",
+  },
+});
+
+export const attendanceStatusBadgeStyles = tv({
+  base: "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+  variants: {
+    status: {
+      PRESENT: "border-success/30 bg-success/15 text-success",
+      JUSTIFIED_ABSENCE: "border-warning/30 bg-warning/15 text-warning",
+      ABSENT: "border-destructive/30 bg-destructive/15 text-destructive",
+    },
+  },
+  defaultVariants: {
+    status: "PRESENT",
   },
 });

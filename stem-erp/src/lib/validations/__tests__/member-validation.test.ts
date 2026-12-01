@@ -16,6 +16,7 @@ describe("Member Management & Password Reset Validations (Zod)", () => {
         role: "TEAM_LEAD",
         deliveryGroup: "MANUFACTURING_CNC",
         jobTitle: "Líder de Fabricação CNC",
+        birthDate: "2006-08-14",
         isActive: true,
       };
 

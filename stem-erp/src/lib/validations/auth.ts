@@ -4,7 +4,50 @@ import {
   parseSeasonDate,
   validateSeasonRange,
 } from "@/lib/season";
+import {
+  getTodayIsoDate,
+  isValidIsoCalendarDate,
+} from "@/lib/post-schedule-utils";
 import { deliveryGroupValues } from "./financial";
+
+function validateNonSuperAdminBirthDate(
+  role: string,
+  birthDate: string | null | undefined,
+  ctx: z.RefinementCtx
+) {
+  if (role === "SUPER_ADMIN") {
+    return;
+  }
+
+  const normalized = (birthDate ?? "").trim();
+  if (!normalized) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["birthDate"],
+      message: "Informe a data de aniversário do integrante",
+    });
+    return;
+  }
+
+  if (!isValidIsoCalendarDate(normalized)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["birthDate"],
+      message: "Data de aniversário inválida",
+    });
+    return;
+  }
+
+  const year = Number(normalized.slice(0, 4));
+  const todayIso = getTodayIsoDate();
+  if (year < 1920 || normalized > todayIso) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["birthDate"],
+      message: "A data de aniversário não pode estar no futuro",
+    });
+  }
+}
 
 export const userRoleValues = [
   "SUPER_ADMIN",
@@ -62,43 +105,53 @@ export const createTeamSchema = z
     }
   });
 
-export const createMemberSchema = z.object({
-  name: z.string().trim().min(3, "O nome deve ter no mínimo 3 caracteres"),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Informe um e-mail corporativo válido"),
-  password: z
-    .string()
-    .min(8, "A senha deve ter no mínimo 8 caracteres")
-    .regex(/[A-Z]/, "Deve conter ao menos uma letra maiúscula")
-    .regex(/[a-z]/, "Deve conter ao menos uma letra minúscula")
-    .regex(/[0-9]/, "Deve conter ao menos um número"),
-  teamId: z.string().min(1, "Selecione a equipe (ex: Equipe Gênesis)"),
-  role: z.enum(userRoleValues, {
-    required_error: "Selecione a permissão na plataforma",
-  }),
-  deliveryGroup: z.enum(deliveryGroupValues, {
-    required_error: "Selecione o setor interno da equipe",
-  }),
-  jobTitle: z.string().trim().min(2, "Informe o cargo no setor"),
-});
+export const createMemberSchema = z
+  .object({
+    name: z.string().trim().min(3, "O nome deve ter no mínimo 3 caracteres"),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Informe um e-mail corporativo válido"),
+    password: z
+      .string()
+      .min(8, "A senha deve ter no mínimo 8 caracteres")
+      .regex(/[A-Z]/, "Deve conter ao menos uma letra maiúscula")
+      .regex(/[a-z]/, "Deve conter ao menos uma letra minúscula")
+      .regex(/[0-9]/, "Deve conter ao menos um número"),
+    teamId: z.string().min(1, "Selecione a equipe (ex: Equipe Gênesis)"),
+    role: z.enum(userRoleValues, {
+      required_error: "Selecione a permissão na plataforma",
+    }),
+    deliveryGroup: z.enum(deliveryGroupValues, {
+      required_error: "Selecione o setor interno da equipe",
+    }),
+    jobTitle: z.string().trim().min(2, "Informe o cargo no setor"),
+    birthDate: z.string().trim().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    validateNonSuperAdminBirthDate(data.role, data.birthDate, ctx);
+  });
 
-export const updateMemberAccessSchema = z.object({
-  userId: z.string().min(1, "ID do usuário é obrigatório"),
-  name: z.string().trim().min(3, "O nome deve ter no mínimo 3 caracteres"),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Informe um e-mail corporativo válido"),
-  teamId: z.string().min(1, "Selecione a equipe"),
-  role: z.enum(userRoleValues),
-  deliveryGroup: z.enum(deliveryGroupValues),
-  jobTitle: z.string().trim().min(2, "Informe o cargo no setor"),
-  isActive: z.boolean(),
-});
+export const updateMemberAccessSchema = z
+  .object({
+    userId: z.string().min(1, "ID do usuário é obrigatório"),
+    name: z.string().trim().min(3, "O nome deve ter no mínimo 3 caracteres"),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Informe um e-mail corporativo válido"),
+    teamId: z.string().min(1, "Selecione a equipe"),
+    role: z.enum(userRoleValues),
+    deliveryGroup: z.enum(deliveryGroupValues),
+    jobTitle: z.string().trim().min(2, "Informe o cargo no setor"),
+    birthDate: z.string().trim().nullable().optional(),
+    isActive: z.boolean(),
+  })
+  .superRefine((data, ctx) => {
+    validateNonSuperAdminBirthDate(data.role, data.birthDate, ctx);
+  });
 
 export const resetMemberPasswordSchema = z
   .object({
@@ -137,6 +190,7 @@ export const systemModuleKeySchema = z.enum([
   "documents",
   "tasks",
   "risks",
+  "postSchedule",
   "team",
 ]);
 
@@ -155,6 +209,7 @@ export const updateAllUserPermissionsSchema = z.object({
   documents: z.boolean().optional(),
   tasks: z.boolean().optional(),
   risks: z.boolean().optional(),
+  postSchedule: z.boolean().optional(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

@@ -63,8 +63,17 @@ export function CreateMemberDialog({ teams }: CreateMemberDialogProps) {
       role: "TEAM_LEAD",
       deliveryGroup: "MANUFACTURING_CNC",
       jobTitle: "",
+      birthDate: "",
     },
   });
+
+  const selectedRole = form.watch("role");
+
+  React.useEffect(() => {
+    if (selectedRole === "SUPER_ADMIN") {
+      form.setValue("birthDate", null);
+    }
+  }, [selectedRole, form]);
 
   React.useEffect(() => {
     if (!form.getValues("teamId") && teams[0]?.id) {
@@ -90,6 +99,7 @@ export function CreateMemberDialog({ teams }: CreateMemberDialogProps) {
         role: "TEAM_LEAD",
         deliveryGroup: "MANUFACTURING_CNC",
         jobTitle: "",
+        birthDate: "",
       });
       setOpen(false);
     });
@@ -265,6 +275,26 @@ export function CreateMemberDialog({ teams }: CreateMemberDialogProps) {
                 )}
               />
             </div>
+
+            {selectedRole !== "SUPER_ADMIN" && (
+              <FormField
+                control={form.control}
+                name="birthDate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Data de Aniversário *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="date"
+                        value={field.value ?? ""}
+                        onChange={(e) => field.onChange(e.target.value)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             <DialogFooter className="pt-2 flex flex-col-reverse sm:flex-row gap-2">
               <Button

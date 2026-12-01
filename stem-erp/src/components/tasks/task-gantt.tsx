@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, Diamond, Link2, Loader2, Trash2 } from "lucide-react";
+import { Check, Diamond, Flame, Link2, Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { tv } from "tailwind-variants";
@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
+import { calculatePertNetwork } from "@/lib/pert-engine";
 import {
   buildGanttTaskMetricsMap,
   computeGanttSummary,
@@ -65,7 +66,10 @@ export const bar = tv({
       CANCELLED: "border-border bg-muted text-muted-foreground line-through opacity-75",
     },
     critical: {
-      true: "border-destructive bg-destructive text-destructive-foreground",
+      true: "border-destructive bg-destructive text-destructive-foreground ring-1 ring-destructive/30 shadow-xs",
+    },
+    dimmed: {
+      true: "opacity-25 hover:opacity-80",
     },
     highlighted: { true: "border-primary ring-2 ring-primary" },
     isConnectingSource: { true: "border-primary ring-2 ring-primary shadow-sm" },
@@ -205,6 +209,7 @@ export function TaskGantt({
 }) {
   const router = useRouter();
   const [week, setWeek] = useState(false);
+  const [highlightCriticalOnly, setHighlightCriticalOnly] = useState(false);
   const todayIso = useMemo(() => getTodayIsoLocal(), []);
   const milestoneControls = useGanttMilestones({
     teamId,
@@ -329,6 +334,33 @@ export function TaskGantt({
     () => computeGanttSummary(view.rows.map((row) => row.task), currentEdges, todayIso),
     [view.rows, currentEdges, todayIso],
   );
+
+  const pertNetwork = useMemo(
+    () => calculatePertNetwork(view.rows.map((row) => row.task), currentEdges),
+    [view.rows, currentEdges],
+  );
+
+  const pertCriticalTaskIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!pertNetwork.hasCycle) {
+      for (const node of pertNetwork.nodes) {
+        if (node.isCritical) ids.add(node.task.id);
+      }
+    }
+    return ids;
+  }, [pertNetwork]);
+
+  const pertCriticalEdgeKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!pertNetwork.hasCycle) {
+      for (const edge of pertNetwork.edges) {
+        if (edge.isCritical) {
+          keys.add(edgeKey({ predecessorId: edge.predecessorId, successorId: edge.successorId }));
+        }
+      }
+    }
+    return keys;
+  }, [pertNetwork]);
 
   const width = view.span * view.dayWidth;
   const rows = useMemo(() => new Map(view.rows.map((row) => [row.task.id, row])), [view.rows]);
@@ -744,6 +776,19 @@ export function TaskGantt({
               Novo marco
             </Button>
           )}
+          <Button
+            type="button"
+            size="sm"
+            variant={highlightCriticalOnly ? "destructive" : "outline"}
+            onClick={() => setHighlightCriticalOnly((prev) => !prev)}
+            aria-pressed={highlightCriticalOnly}
+            className="gap-1.5"
+          >
+            <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+            {highlightCriticalOnly
+              ? "Mostrando caminhos críticos"
+              : "Destacar caminhos críticos"}
+          </Button>
           {path && <span className="text-sm font-medium text-primary">Caminho em destaque · {path.name}</span>}
         </div>
 
@@ -852,7 +897,9 @@ export function TaskGantt({
               {view.rows.map(({ task, left, width: duration, baseLeft, baseWidth, y }, index) => {
                 const metrics = metricsMap.get(task.id);
                 const signal = metrics?.signal ?? "ON_TRACK";
-                const isCritical = metrics?.isCritical ?? false;
+                const isCritical =
+                  (metrics?.isCritical ?? false) || pertCriticalTaskIds.has(task.id);
+                const isDimmed = highlightCriticalOnly && !isCritical;
                 const shortId = metrics?.shortId ?? String(index + 1);
                 const isSource = connecting?.sourceId === task.id;
                 const isTargetCandidate = Boolean(connecting && !isSource && hoveredCandidate?.id === task.id);
@@ -873,10 +920,11 @@ export function TaskGantt({
                   <div
                     key={task.id}
                     data-critical={isCritical ? "true" : undefined}
-                    className={`flex border-b border-border last:border-b-0 transition-colors ${
-                      isBeingReordered ? "opacity-50" : ""
+                    data-dimmed={isDimmed ? "true" : undefined}
+                    className={`flex border-b border-border last:border-b-0 transition-all ${
+                      isBeingReordered ? "opacity-50" : isDimmed ? "opacity-25 hover:opacity-80" : ""
                     } ${isReorderTarget ? "bg-primary/5 ring-1 ring-inset ring-primary/60" : ""} ${
-                      isCritical ? "bg-destructive/[0.03] ring-2 ring-inset ring-destructive/80" : ""
+                      isCritical ? "bg-destructive/[0.04] ring-1 ring-inset ring-destructive/40" : ""
                     }`}
                     style={{ height: ROW_HEIGHT }}
                   >
@@ -887,7 +935,9 @@ export function TaskGantt({
                       style={{ width: LABEL_WIDTH }}
                     >
                       <span
-                        className="flex h-full shrink-0 items-center justify-center border-r border-border/70 font-bold text-foreground"
+                        className={`flex h-full shrink-0 items-center justify-center border-r border-border/70 font-bold ${
+                          isCritical ? "bg-destructive/10 text-destructive" : "text-foreground"
+                        }`}
                         style={{ width: ID_COLUMN_WIDTH }}
                       >
                         {shortId}
@@ -937,6 +987,7 @@ export function TaskGantt({
                           className={bar({
                             signal,
                             critical: isCritical,
+                            dimmed: isDimmed,
                             highlighted: highlightedTasks.has(task.id),
                             isConnectingSource: isSource,
                             isDropTargetValid: Boolean(isTargetCandidate && isValidTarget),
@@ -1176,6 +1227,8 @@ export function TaskGantt({
                 const x = source.left + source.width;
                 const approach = target.left - 8;
                 const highlight = highlightedEdges.has(key);
+                const isCriticalEdge = pertCriticalEdgeKeys.has(key);
+                const isEdgeDimmed = highlightCriticalOnly && !isCriticalEdge && !highlight;
                 const conflict = scheduleConflict(source.task.endDate, target.task.startDate);
                 const segments =
                   approach >= x + 8
@@ -1184,7 +1237,11 @@ export function TaskGantt({
                 const pathD = ["M", x, source.y, ...segments, "H", target.left].join(" ");
 
                 return (
-                  <g key={key} className="group/edge">
+                  <g
+                    key={key}
+                    className="group/edge"
+                    style={{ opacity: isEdgeDimmed ? 0.18 : 1 }}
+                  >
                     {/* Interactive hit area to select/remove edge */}
                     {canEdit && (
                       <path
@@ -1203,15 +1260,23 @@ export function TaskGantt({
                       className={
                         highlight
                           ? "text-primary"
-                          : conflict
+                          : isCriticalEdge || conflict
                             ? "text-destructive"
                             : "text-muted-foreground group-hover/edge:text-primary transition-colors"
                       }
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth={highlight ? 3 : 1.5}
-                      strokeDasharray={conflict ? "4 3" : undefined}
-                      markerEnd={"url(#" + marker + ")"}
+                      strokeWidth={highlight ? 3 : isCriticalEdge ? 2.5 : 1.5}
+                      strokeDasharray={conflict && !isCriticalEdge ? "4 3" : undefined}
+                      markerEnd={
+                        "url(#" +
+                        (highlight
+                          ? marker + "-primary"
+                          : isCriticalEdge || conflict
+                            ? marker + "-destructive"
+                            : marker) +
+                        ")"
+                      }
                     />
                   </g>
                 );

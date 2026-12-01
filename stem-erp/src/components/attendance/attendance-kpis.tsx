@@ -20,6 +20,10 @@ export function AttendanceKpis({ analytics }: AttendanceKpisProps) {
   const latestLabel = analytics.latestTrainingDate
     ? `${formatIsoDateBR(analytics.latestTrainingDate)} · ${analytics.latestTrainingAbsences} ${
         analytics.latestTrainingAbsences === 1 ? "falta" : "faltas"
+      }${
+        analytics.latestTrainingJustifiedAbsences > 0
+          ? ` · ${analytics.latestTrainingJustifiedAbsences} just.`
+          : ""
       }`
     : "Sem treinos no período";
 
@@ -78,6 +82,9 @@ export function AttendanceKpis({ analytics }: AttendanceKpisProps) {
           </div>
           <p className={absenceStyles.footer()}>
             {analytics.membersWithAbsencesCount} integrante(s) com falta
+            {analytics.totalJustifiedAbsences > 0
+              ? ` · ${analytics.totalJustifiedAbsences} justificada(s)`
+              : ""}
           </p>
         </CardContent>
       </Card>

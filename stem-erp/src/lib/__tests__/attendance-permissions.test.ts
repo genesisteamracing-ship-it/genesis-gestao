@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canAccessTrainingAttendance } from "../attendance-permissions";
+import {
+  canAccessTrainingAttendance,
+  canManageJustifiedAbsences,
+} from "../attendance-permissions";
 
 describe("canAccessTrainingAttendance", () => {
   it("concede acesso para SUPER_ADMIN e para quem tem permissions.team", () => {
@@ -130,5 +133,61 @@ describe("canAccessTrainingAttendance", () => {
 
     assert.equal(canAccessTrainingAttendance(null), false);
     assert.equal(canAccessTrainingAttendance(undefined), false);
+  });
+});
+
+describe("canManageJustifiedAbsences", () => {
+  it("permite apenas Gestor, Admin e SuperAdmin e bloqueia aluno comum e Auditor", () => {
+    assert.equal(
+      canManageJustifiedAbsences({
+        role: "SUPER_ADMIN",
+        deliveryGroup: null,
+        jobTitle: null,
+        permissions: { finance: true, roi: true, communication: true, team: true },
+      }),
+      true
+    );
+
+    assert.equal(
+      canManageJustifiedAbsences({
+        role: "FINANCE_MANAGER",
+        deliveryGroup: "MARKETING_SPONSOR",
+        jobTitle: "Diretor Financeiro",
+        permissions: { finance: true, roi: true, communication: true, team: false },
+      }),
+      true
+    );
+
+    assert.equal(
+      canManageJustifiedAbsences({
+        role: "TEAM_LEAD",
+        deliveryGroup: "PROJECT_MANAGEMENT",
+        jobTitle: "Gestora de Projetos",
+        permissions: { finance: false, roi: false, communication: false, team: false },
+      }),
+      true
+    );
+
+    assert.equal(
+      canManageJustifiedAbsences({
+        role: "TEAM_LEAD",
+        deliveryGroup: "ENGINEERING_CAD",
+        jobTitle: "Integrante CAD",
+        permissions: { finance: false, roi: false, communication: false, team: false },
+      }),
+      false
+    );
+
+    assert.equal(
+      canManageJustifiedAbsences({
+        role: "AUDITOR",
+        deliveryGroup: "PROJECT_MANAGEMENT",
+        jobTitle: "Gestor Auditor",
+        permissions: { finance: true, roi: true, communication: true, team: false },
+      }),
+      false
+    );
+
+    assert.equal(canManageJustifiedAbsences(null), false);
   });
 });

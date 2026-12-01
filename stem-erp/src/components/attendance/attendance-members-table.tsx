@@ -105,6 +105,21 @@ export function AttendanceMembersTable({
         ),
       },
       {
+        accessorKey: "justifiedAbsencesCount",
+        header: "JUSTIFICADAS",
+        cell: ({ row }) => (
+          <span
+            className={`font-mono text-xs font-semibold ${
+              row.original.justifiedAbsencesCount > 0
+                ? "text-warning"
+                : "text-muted-foreground"
+            }`}
+          >
+            {row.original.justifiedAbsencesCount}
+          </span>
+        ),
+      },
+      {
         accessorKey: "absencesCount",
         header: "FALTAS",
         cell: ({ row }) => (

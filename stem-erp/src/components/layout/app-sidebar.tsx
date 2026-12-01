@@ -7,7 +7,9 @@ import {
   Building2,
   CalendarCheck2,
   CalendarClock,
+  CalendarDays,
   ChevronDown,
+  FileText,
   Flag,
   FolderGit2,
   Grid3X3,
@@ -101,6 +103,11 @@ export const DOCUMENTS_SUB_ITEMS = [
     href: "/documentos",
     label: "WBS / EAP",
     icon: FolderGit2,
+  },
+  {
+    href: "/documentos/project-charter",
+    label: "Project Charter",
+    icon: FileText,
   },
 ] as const;
 
@@ -435,8 +442,10 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
                   {DOCUMENTS_SUB_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isActive =
-                      pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
+                      item.href === "/documentos"
+                        ? pathname === "/documentos"
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
 
                     return (
                       <Link
@@ -454,6 +463,30 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Módulo: Post Schedule (/post-schedule) */}
+          {permissions.postSchedule !== false && (
+            <div className="relative px-5">
+              {(pathname === "/post-schedule" ||
+                pathname.startsWith("/post-schedule/")) && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 bottom-0 w-1.5 rounded-r-md bg-primary"
+                />
+              )}
+              <Link
+                href="/post-schedule"
+                className={sidebarItemStyles({
+                  isActive:
+                    pathname === "/post-schedule" ||
+                    pathname.startsWith("/post-schedule/"),
+                })}
+              >
+                <CalendarDays className="h-4 w-4 shrink-0" />
+                <span className="flex-1 text-left">Post Schedule</span>
+              </Link>
             </div>
           )}
 

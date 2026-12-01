@@ -44,6 +44,8 @@ export interface OfficeSummaryDTO {
   totalDoneTasks: number;
 }
 
+export type OfficeAttendanceRecordStatus = "PRESENT" | "JUSTIFIED_ABSENCE";
+
 export interface OfficeAttendanceDTO {
   id: string;
   userId: string;
@@ -51,8 +53,11 @@ export interface OfficeAttendanceDTO {
   deliveryGroup: DeliveryGroup | null;
   jobTitle: string | null;
   date: string; // YYYY-MM-DD
+  status?: OfficeAttendanceRecordStatus;
   checkedAt: string; // ISO
   notes: string | null;
+  justifiedByName?: string | null;
+  justifiedAt?: string | null;
 }
 
 export interface OfficeSnapshotDTO {

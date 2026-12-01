@@ -164,3 +164,14 @@ test("dependencyConnectorStyles oculta a bolinha atrás da tarefa por padrão e 
   assert.ok(suppressed.handle().includes("pointer-events-none"));
   assert.ok(suppressed.stem().includes("scale-x-0"));
 });
+
+test("Gantt bar variants apply PERT critical ring and dimmed styles", () => {
+  const criticalBar = bar({ signal: "ON_TRACK", critical: true, dimmed: false });
+  assert.ok(criticalBar.includes("border-destructive"));
+  assert.ok(criticalBar.includes("ring-destructive/30"));
+  assert.ok(!criticalBar.includes("opacity-25"));
+
+  const dimmedBar = bar({ signal: "ON_TRACK", critical: false, dimmed: true });
+  assert.ok(dimmedBar.includes("opacity-25"));
+  assert.ok(dimmedBar.includes("hover:opacity-80"));
+});

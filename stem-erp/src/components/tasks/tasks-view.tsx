@@ -241,6 +241,7 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
           {viewId === "risks" && (
             <TaskRiskView
               workspace={workspace}
+              teamName={shell.activeTeam?.name}
               selectedId={selectedRisk}
               select={setSelectedRisk}
               edit={editRisk}

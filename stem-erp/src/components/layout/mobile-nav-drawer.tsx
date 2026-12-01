@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
   CalendarCheck2,
+  CalendarDays,
   ChevronDown,
   FolderGit2,
   Layers,
@@ -322,8 +323,10 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
                   {DOCUMENTS_SUB_ITEMS.map((item) => {
                     const Icon = item.icon;
                     const isActive =
-                      pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
+                      item.href === "/documentos"
+                        ? pathname === "/documentos"
+                        : pathname === item.href ||
+                          pathname.startsWith(`${item.href}/`);
 
                     return (
                       <Link
@@ -343,6 +346,22 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
                 </div>
               )}
             </div>
+          )}
+
+          {/* Módulo: Post Schedule */}
+          {permissions.postSchedule !== false && (
+            <Link
+              href="/post-schedule"
+              onClick={() => setIsMobileOpen(false)}
+              className={sidebarItemStyles({
+                isActive:
+                  pathname === "/post-schedule" ||
+                  pathname.startsWith("/post-schedule/"),
+              })}
+            >
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left">Post Schedule</span>
+            </Link>
           )}
 
           {/* Módulo: Gestão de Riscos */}
