@@ -76,7 +76,7 @@ export function computeTaskPertDuration(task: Pick<TaskRecord, "startDate" | "en
   const p = task.pessimisticDays ?? null;
 
   if (o !== null && m !== null && p !== null && o > 0 && o <= m && m <= p) {
-    const expectedDuration = (o + 4 * m + p) / 6;
+    const expectedDuration = (o + m + p) / 3;
     const stdDev = (p - o) / 6;
     return {
       durationSource: "pert",

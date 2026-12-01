@@ -1,8 +1,9 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
-  calculateEndDateFromPertSum,
-  computePertTotalDays,
+  calculateEndDateFromPert,
+  computePertDurationDays,
+  computePertExpectedDays,
   createsCycle,
   missingLinks,
   parseTaskDate,
@@ -26,15 +27,24 @@ test("detects reverse reachability and preserves missing path steps", () => {
   assert.deepEqual(missingLinks(["a", "b", "c"], edges.slice(0, 1)), [edges[1]]);
 });
 
-test("calcula soma PERT (O + M + P) e data de término a partir da data de início", () => {
-  assert.equal(computePertTotalDays(2, 4, 9), 15);
-  assert.equal(computePertTotalDays(null, 4, 9), null);
-  assert.equal(computePertTotalDays(0, 4, 9), null);
-  assert.equal(computePertTotalDays(1.5, 4, 9), null);
+test("calcula média PERT Te = (O + M + P) / 3 e data de término a partir da data de início", () => {
+  assert.equal(computePertExpectedDays(4, 5, 9), 6);
+  assert.equal(computePertExpectedDays(2, 4, 9), 5);
+  assert.equal(computePertExpectedDays(1, 2, 3), 2);
+  assert.equal(computePertExpectedDays(null, 4, 9), null);
+  assert.equal(computePertExpectedDays(0, 4, 9), null);
+  assert.equal(computePertExpectedDays(1.5, 4, 9), null);
+  assert.equal(computePertExpectedDays(5, 4, 9), null);
+  assert.equal(computePertExpectedDays(2, 10, 9), null);
 
-  assert.equal(calculateEndDateFromPertSum("2026-11-28", 2, 4, 9), "2026-12-13");
-  assert.equal(calculateEndDateFromPertSum("2026-12-30", 1, 2, 3), "2027-01-05");
-  assert.equal(calculateEndDateFromPertSum("2024-02-28", 1, 1, 1), "2024-03-02");
-  assert.equal(calculateEndDateFromPertSum("2025-02-29", 1, 2, 3), null);
-  assert.equal(calculateEndDateFromPertSum("2026-11-28", 2, null, 9), null);
+  assert.equal(computePertDurationDays(4, 5, 9), 6);
+  assert.equal(computePertDurationDays(2, 4, 10), 5); // 16/3 = 5.33 -> 5
+  assert.equal(computePertDurationDays(2, 5, 10), 6); // 17/3 = 5.67 -> 6
+
+  assert.equal(calculateEndDateFromPert("2026-05-01", 4, 5, 9), "2026-05-07");
+  assert.equal(calculateEndDateFromPert("2026-11-28", 2, 4, 9), "2026-12-03");
+  assert.equal(calculateEndDateFromPert("2026-12-30", 1, 2, 3), "2027-01-01");
+  assert.equal(calculateEndDateFromPert("2024-02-28", 1, 1, 1), "2024-02-29");
+  assert.equal(calculateEndDateFromPert("2025-02-29", 1, 2, 3), null);
+  assert.equal(calculateEndDateFromPert("2026-11-28", 2, null, 9), null);
 });

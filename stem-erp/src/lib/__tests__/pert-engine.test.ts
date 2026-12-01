@@ -21,7 +21,7 @@ function makeTask(overrides: Partial<TaskRecord> & { id: string; title: string }
   };
 }
 
-test("computeTaskPertDuration uses 3-point formula (O + 4M + P)/6 when provided", () => {
+test("computeTaskPertDuration uses 3-point average formula (O + M + P)/3 when provided", () => {
   const result = computeTaskPertDuration({
     startDate: "2026-05-01",
     endDate: "2026-05-10",
@@ -31,9 +31,19 @@ test("computeTaskPertDuration uses 3-point formula (O + 4M + P)/6 when provided"
   });
 
   assert.equal(result.durationSource, "pert");
-  assert.equal(result.expectedDuration, 6);
+  assert.equal(result.expectedDuration, 7);
   assert.equal(result.stdDev, 2);
   assert.equal(result.variance, 4);
+
+  const sample = computeTaskPertDuration({
+    startDate: "2026-05-01",
+    endDate: "2026-05-07",
+    optimisticDays: 4,
+    mostLikelyDays: 5,
+    pessimisticDays: 9,
+  });
+  assert.equal(sample.durationSource, "pert");
+  assert.equal(sample.expectedDuration, 6);
 });
 
 test("computeTaskPertDuration falls back to schedule dates when 3-point estimates are omitted", () => {
@@ -94,7 +104,7 @@ test("calculatePertNetwork identifies critical path, slack, and parallelism corr
 test("calculatePertNetwork propagates 3-point variance along critical path and ignores cancelled tasks", () => {
   const tasks: TaskRecord[] = [
     makeTask({ id: "T1", title: "Projeto", optimisticDays: 2, mostLikelyDays: 5, pessimisticDays: 8 }), // Te=5, sd=1, var=1
-    makeTask({ id: "T2", title: "Prototipo", optimisticDays: 3, mostLikelyDays: 6, pessimisticDays: 15 }), // Te=7, sd=2, var=4
+    makeTask({ id: "T2", title: "Prototipo", optimisticDays: 3, mostLikelyDays: 6, pessimisticDays: 15 }), // Te=8, sd=2, var=4
     makeTask({ id: "T3", title: "Cancelada", status: "CANCELLED", optimisticDays: 10, mostLikelyDays: 10, pessimisticDays: 10 }),
   ];
   const edges: TaskEdge[] = [
@@ -105,7 +115,7 @@ test("calculatePertNetwork propagates 3-point variance along critical path and i
   const result = calculatePertNetwork(tasks, edges);
 
   assert.equal(result.summary.totalTaskCount, 2);
-  assert.equal(result.summary.projectDuration, 12);
+  assert.equal(result.summary.projectDuration, 13);
   assert.equal(result.summary.hasThreePointEstimates, true);
   assert.equal(result.summary.projectVariance, 5);
   assert.equal(result.summary.projectStdDev, 2.24);

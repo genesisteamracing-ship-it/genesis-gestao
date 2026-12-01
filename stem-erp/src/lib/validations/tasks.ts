@@ -1,6 +1,6 @@
 import { DeliveryGroup, TaskStatus } from "@prisma/client";
 import { z } from "zod";
-import { calculateEndDateFromPertSum, parseTaskDate } from "@/lib/task-schedule";
+import { calculateEndDateFromPert, parseTaskDate } from "@/lib/task-schedule";
 
 const id = z.string().min(1).max(128);
 const revision = z.number().int().nonnegative();
@@ -115,7 +115,7 @@ export const createTaskSchema = taskBase
   })
   .transform((item) => ({
     ...item,
-    endDate: calculateEndDateFromPertSum(
+    endDate: calculateEndDateFromPert(
       item.startDate,
       item.optimisticDays,
       item.mostLikelyDays,
@@ -140,7 +140,7 @@ export const editTaskSchema = taskBase
   .superRefine(validateBaselineRange)
   .superRefine(validatePertEstimates)
   .transform((item) => {
-    const derivedEnd = calculateEndDateFromPertSum(
+    const derivedEnd = calculateEndDateFromPert(
       item.startDate,
       item.optimisticDays,
       item.mostLikelyDays,

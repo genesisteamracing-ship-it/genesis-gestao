@@ -18,7 +18,7 @@ export function dayLabel(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function computePertTotalDays(
+export function computePertExpectedDays(
   optimisticDays?: number | null,
   mostLikelyDays?: number | null,
   pessimisticDays?: number | null,
@@ -32,23 +32,35 @@ export function computePertTotalDays(
     !Number.isInteger(pessimisticDays) ||
     optimisticDays < 1 ||
     mostLikelyDays < 1 ||
-    pessimisticDays < 1
+    pessimisticDays < 1 ||
+    optimisticDays > mostLikelyDays ||
+    mostLikelyDays > pessimisticDays
   ) {
     return null;
   }
-  return optimisticDays + mostLikelyDays + pessimisticDays;
+  return (optimisticDays + mostLikelyDays + pessimisticDays) / 3;
 }
 
-export function calculateEndDateFromPertSum(
+export function computePertDurationDays(
+  optimisticDays?: number | null,
+  mostLikelyDays?: number | null,
+  pessimisticDays?: number | null,
+): number | null {
+  const expectedDays = computePertExpectedDays(optimisticDays, mostLikelyDays, pessimisticDays);
+  if (expectedDays === null) return null;
+  return Math.max(1, Math.round(expectedDays));
+}
+
+export function calculateEndDateFromPert(
   startDate: string,
   optimisticDays?: number | null,
   mostLikelyDays?: number | null,
   pessimisticDays?: number | null,
 ): string | null {
   if (!parseTaskDate(startDate)) return null;
-  const totalDays = computePertTotalDays(optimisticDays, mostLikelyDays, pessimisticDays);
-  if (totalDays === null) return null;
-  return dayLabel(taskDay(startDate) + totalDays);
+  const durationDays = computePertDurationDays(optimisticDays, mostLikelyDays, pessimisticDays);
+  if (durationDays === null) return null;
+  return dayLabel(taskDay(startDate) + durationDays);
 }
 
 export function formatTaskDate(date: string): string {
