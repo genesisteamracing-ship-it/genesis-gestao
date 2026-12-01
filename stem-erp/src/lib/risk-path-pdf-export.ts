@@ -19,6 +19,8 @@ export interface ExportRiskPathPdfParams {
   edges: readonly TaskEdge[];
   selectedRisk: TaskRisk | null;
   teamName?: string;
+  sectorLabel?: string;
+  includeTaskIds?: ReadonlySet<string>;
   locale?: AppLocale;
 }
 
@@ -275,41 +277,65 @@ export async function exportRiskPathToPdf({
   edges,
   selectedRisk,
   teamName,
+  sectorLabel,
+  includeTaskIds,
   locale,
 }: ExportRiskPathPdfParams): Promise<{ filename: string }> {
   const activeLocale = locale ?? getStoredLocale();
-  const layout = computeRiskPathDiagramLayout({
+  const initialLayout = computeRiskPathDiagramLayout({
     tasks,
     edges,
     selectedRisk,
     teamName,
+    sectorLabel,
+    includeTaskIds,
     locale: activeLocale,
   });
 
-  if (layout.hasCycle) {
+  if (initialLayout.hasCycle) {
     throw new Error(
-      layout.cycleMessage ??
+      initialLayout.cycleMessage ??
         "Dependência circular detectada no fluxo de tarefas."
     );
   }
 
-  if (layout.nodes.length === 0) {
+  if (initialLayout.nodes.length === 0) {
     throw new Error(
       "Vincule tarefas e selecione um caminho de risco antes de exportar o PDF."
     );
   }
 
-  const taskTitles = layout.nodes
+  const taskTitles = initialLayout.nodes
     .filter((n) => n.kind === "task")
     .map((n) => n.title);
+  const textsToTranslate = sectorLabel?.trim()
+    ? [...taskTitles, sectorLabel.trim()]
+    : taskTitles;
 
   const { translations } =
-    activeLocale === "en-US" && taskTitles.length > 0
-      ? await translatePdfTexts(taskTitles, {
+    activeLocale === "en-US" && textsToTranslate.length > 0
+      ? await translatePdfTexts(textsToTranslate, {
           locale: activeLocale,
           context: "STEM Racing Risk Path portfolio diagram",
         })
       : { translations: new Map<string, string>() };
+
+  const resolvedSectorLabel = sectorLabel?.trim()
+    ? resolveTranslatedPdfText(sectorLabel.trim(), translations, activeLocale)
+    : undefined;
+
+  const layout =
+    resolvedSectorLabel && resolvedSectorLabel !== sectorLabel?.trim()
+      ? computeRiskPathDiagramLayout({
+          tasks,
+          edges,
+          selectedRisk,
+          teamName,
+          sectorLabel: resolvedSectorLabel,
+          includeTaskIds,
+          locale: activeLocale,
+        })
+      : initialLayout;
 
   const { jsPDF } = await import("jspdf");
   const isLandscape = layout.page.widthMm >= layout.page.heightMm;
@@ -364,7 +390,8 @@ export async function exportRiskPathToPdf({
     teamName,
     selectedRisk?.name,
     now,
-    activeLocale
+    activeLocale,
+    resolvedSectorLabel
   );
   doc.save(filename);
   return { filename };

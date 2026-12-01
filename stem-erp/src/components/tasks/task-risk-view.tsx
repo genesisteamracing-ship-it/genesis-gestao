@@ -1,17 +1,22 @@
 "use client";
 
 import * as React from "react";
+import type { DeliveryGroup } from "@prisma/client";
 import { FileDown, List, Loader2, Network } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
 import { getStoredLocale } from "@/lib/i18n/locale-types";
-import { computeRiskPathDiagramLayout } from "@/lib/risk-path-diagram-layout";
+import {
+  computeRiskPathDiagramLayout,
+  filterRiskPathBySector,
+} from "@/lib/risk-path-diagram-layout";
 import { exportRiskPathToPdf } from "@/lib/risk-path-pdf-export";
 import { edgeKey } from "@/lib/task-schedule";
 import type { TaskRisk, TaskWorkspace } from "@/types/tasks";
 import { RiskPathCanvas } from "./risk-path-canvas";
 import { TaskSelect } from "./task-fields";
+import { sectorOptions } from "./task-form";
 
 interface TaskRiskViewProps {
   workspace: TaskWorkspace;
@@ -31,6 +36,7 @@ export function TaskRiskView({
   highlight,
 }: TaskRiskViewProps) {
   const [viewMode, setViewMode] = React.useState<"canvas" | "list">("canvas");
+  const [sector, setSector] = React.useState<DeliveryGroup | "all">("all");
   const [isExporting, setIsExporting] = React.useState(false);
 
   const risk =
@@ -40,17 +46,31 @@ export function TaskRiskView({
     [workspace.tasks]
   );
   const incomplete = Boolean(risk?.missing.length);
+  const sectorLabel = sector === "all" ? undefined : DELIVERY_GROUP_LABELS[sector];
+
+  const filtered = React.useMemo(
+    () =>
+      filterRiskPathBySector({
+        tasks: workspace.tasks,
+        edges: workspace.edges,
+        selectedRisk: risk,
+        sector,
+      }),
+    [workspace.tasks, workspace.edges, risk, sector]
+  );
 
   const layout = React.useMemo(
     () =>
       computeRiskPathDiagramLayout({
-        tasks: workspace.tasks,
-        edges: workspace.edges,
-        selectedRisk: risk,
+        tasks: filtered.tasks,
+        edges: filtered.edges,
+        selectedRisk: filtered.selectedRisk,
         teamName,
+        sectorLabel,
+        includeTaskIds: filtered.eligibleTaskIds,
         locale: getStoredLocale(),
       }),
-    [workspace.tasks, workspace.edges, risk, teamName]
+    [filtered, teamName, sectorLabel]
   );
 
   const canExportPdf = !layout.hasCycle && layout.nodes.length > 0;
@@ -60,10 +80,12 @@ export function TaskRiskView({
     setIsExporting(true);
     try {
       const { filename } = await exportRiskPathToPdf({
-        tasks: workspace.tasks,
-        edges: workspace.edges,
-        selectedRisk: risk,
+        tasks: filtered.tasks,
+        edges: filtered.edges,
+        selectedRisk: filtered.selectedRisk,
         teamName,
+        sectorLabel,
+        includeTaskIds: filtered.eligibleTaskIds,
       });
       toast.success(`PDF do Caminho de Risco exportado: ${filename}`);
     } catch (error) {
@@ -75,7 +97,9 @@ export function TaskRiskView({
     } finally {
       setIsExporting(false);
     }
-  }, [canExportPdf, isExporting, risk, teamName, workspace.edges, workspace.tasks]);
+  }, [canExportPdf, isExporting, filtered, teamName, sectorLabel]);
+
+  const listTaskIds = filtered.selectedRisk?.taskIds ?? [];
 
   return (
     <section aria-label="Caminhos de risco" className="min-w-0 space-y-4">
@@ -94,6 +118,18 @@ export function TaskRiskView({
               />
             </div>
           )}
+
+          <div className="min-w-44 flex-1 sm:max-w-64">
+            <TaskSelect
+              label="Filtrar por setor"
+              value={sector}
+              onChange={(value) => setSector(value as DeliveryGroup | "all")}
+              options={[
+                { value: "all", label: "Todos os setores" },
+                ...sectorOptions,
+              ]}
+            />
+          </div>
 
           {workspace.canEdit && (
             <Button
@@ -169,11 +205,13 @@ export function TaskRiskView({
         </div>
       </div>
 
-      {!risk && !canExportPdf && (
+      {!canExportPdf && !layout.hasCycle && (
         <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
-          {workspace.edges.length
-            ? "Nenhum caminho salvo."
-            : "Vincule pelo menos duas tarefas para montar o primeiro caminho."}
+          {sector !== "all"
+            ? `Nenhuma tarefa vinculada encontrada para o setor ${sectorLabel}.`
+            : workspace.edges.length
+              ? "Nenhum caminho salvo."
+              : "Vincule pelo menos duas tarefas para montar o primeiro caminho."}
         </div>
       )}
 
@@ -209,26 +247,32 @@ export function TaskRiskView({
       )}
 
       {viewMode === "canvas" && canExportPdf && (
-        <RiskPathCanvas layout={layout} />
+        <RiskPathCanvas layout={layout} sectorLabel={sectorLabel} />
       )}
 
       {viewMode === "list" && risk && (
-        <ol
-          aria-label="Sequência do caminho"
-          className="list-decimal space-y-2 rounded-xl border border-border bg-card p-4 pl-8 text-sm"
-        >
-          {risk.taskIds.map((id, index) => {
-            const task = byId.get(id);
-            return (
-              task && (
-                <li key={id}>
-                  {task.title} · {DELIVERY_GROUP_LABELS[task.deliveryGroup]}
-                  {index === 0 && " · Origem"}
-                </li>
-              )
-            );
-          })}
-        </ol>
+        listTaskIds.length > 0 ? (
+          <ol
+            aria-label="Sequência do caminho"
+            className="list-decimal space-y-2 rounded-xl border border-border bg-card p-4 pl-8 text-sm"
+          >
+            {listTaskIds.map((id, index) => {
+              const task = byId.get(id);
+              return (
+                task && (
+                  <li key={id}>
+                    {task.title} · {DELIVERY_GROUP_LABELS[task.deliveryGroup]}
+                    {index === 0 && " · Origem"}
+                  </li>
+                )
+              );
+            })}
+          </ol>
+        ) : (
+          <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            Nenhuma atividade deste caminho pertence ao setor {sectorLabel}.
+          </div>
+        )
       )}
     </section>
   );
