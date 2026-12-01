@@ -567,7 +567,7 @@ export const PT_TO_EN_DICTIONARY: Readonly<Record<string, string>> = {
   "Data de Fim": "End Date",
   "Início planejado": "Planned start",
   "Término planejado": "Planned finish",
-  "Automático (O + M + P)": "Automatic (O + M + P)",
+  "Automático (Te)": "Automatic (Te)",
   "Estimativa PERT (dias)": "PERT Estimate (days)",
   "Estimativa PERT (O / M / P)": "PERT Estimate (O / M / P)",
   "Duração calculada": "Calculated duration",

@@ -8,8 +8,8 @@ import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
 import { formatPertDays } from "@/lib/pert-engine";
 import { getTodayIsoLocal } from "@/lib/task-gantt-metrics";
 import {
-  calculateEndDateFromPertSum,
-  computePertTotalDays,
+  calculateEndDateFromPert,
+  computePertExpectedDays,
 } from "@/lib/task-schedule";
 import { TASK_STATUS_LABELS, type TaskPerson, type TaskRecord } from "@/types/tasks";
 import { TaskDatePicker } from "./task-date-picker";
@@ -68,8 +68,8 @@ export function TaskForm({
   const parsedO = parsePositiveInt(optimisticDays);
   const parsedM = parsePositiveInt(mostLikelyDays);
   const parsedP = parsePositiveInt(pessimisticDays);
-  const totalPertDays = computePertTotalDays(parsedO, parsedM, parsedP);
-  const calculatedEndDate = calculateEndDateFromPertSum(startDate, parsedO, parsedM, parsedP);
+  const expectedPertDays = computePertExpectedDays(parsedO, parsedM, parsedP);
+  const calculatedEndDate = calculateEndDateFromPert(startDate, parsedO, parsedM, parsedP);
   const effectiveEndDate = calculatedEndDate ?? (task?.endDate ?? "");
 
   const people = new Map(members.map((person) => [person.key, person]));
@@ -249,7 +249,7 @@ export function TaskForm({
               value={effectiveEndDate}
               onChange={() => {}}
               disabled
-              placeholder="Automático (O + M + P)"
+              placeholder="Automático (Te)"
             />
           </div>
         </div>
@@ -318,16 +318,9 @@ export function TaskForm({
       <div className="space-y-2 rounded-lg border border-border/80 bg-muted/20 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">Estimativa PERT (dias)</span>
-          {totalPertDays !== null && (
+          {expectedPertDays !== null && (
             <span className="text-xs font-medium text-primary">
-              Total: {totalPertDays} d
-              {parsedO !== null &&
-                parsedM !== null &&
-                parsedP !== null &&
-                parsedO <= parsedM &&
-                parsedM <= parsedP && (
-                  <> · Te: {formatPertDays((parsedO + 4 * parsedM + parsedP) / 6)} d</>
-                )}
+              Te: {formatPertDays(expectedPertDays)} d
             </span>
           )}
         </div>

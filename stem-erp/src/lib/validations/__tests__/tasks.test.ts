@@ -13,11 +13,11 @@ const valid = {
   assignments: [],
 };
 
-test("calculates endDate from O+M+P and rejects caller-supplied A or extra keys", () => {
+test("calculates endDate from Te = (O+M+P)/3 and rejects caller-supplied A or extra keys", () => {
   const parsed = createTaskSchema.safeParse(valid);
   assert.equal(parsed.success, true);
   if (parsed.success) {
-    assert.equal(parsed.data.endDate, "2026-11-15");
+    assert.equal(parsed.data.endDate, "2026-11-11");
   }
   assert.equal(createTaskSchema.safeParse({ ...valid, assignments: [{ memberKey: "a", role: "A" }] }).success, false);
   assert.equal(createTaskSchema.safeParse({ ...valid, creatorKey: "a" }).success, false);

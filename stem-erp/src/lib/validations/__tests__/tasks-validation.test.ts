@@ -19,10 +19,10 @@ const baseEditInput = {
 };
 
 describe("validations/tasks (linha de base, PERT obrigatório e flags de cronograma)", () => {
-  it("aceita createTaskSchema com isAtRisk/isCritical e calcula endDate por O+M+P", () => {
+  it("aceita createTaskSchema com isAtRisk/isCritical e calcula endDate por Te = (O+M+P)/3", () => {
     const parsed = createTaskSchema.safeParse({
       ...baseCreateInput,
-      endDate: "2026-11-02", // ignorado em favor de 2026-11-01 + (2+3+4 = 9 dias)
+      endDate: "2026-11-02", // ignorado em favor de 2026-11-01 + Te((2+3+4)/3 = 3 dias)
       isAtRisk: true,
       isCritical: true,
     });
@@ -30,7 +30,7 @@ describe("validations/tasks (linha de base, PERT obrigatório e flags de cronogr
     if (parsed.success) {
       assert.equal(parsed.data.isAtRisk, true);
       assert.equal(parsed.data.isCritical, true);
-      assert.equal(parsed.data.endDate, "2026-11-10");
+      assert.equal(parsed.data.endDate, "2026-11-04");
     }
   });
 
@@ -73,7 +73,7 @@ describe("validations/tasks (linha de base, PERT obrigatório e flags de cronogr
     });
     assert.equal(parsed.success, true);
     if (parsed.success) {
-      assert.equal(parsed.data.endDate, "2026-11-10");
+      assert.equal(parsed.data.endDate, "2026-11-04");
     }
   });
 
