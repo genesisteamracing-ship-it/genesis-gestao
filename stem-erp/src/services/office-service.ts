@@ -1,7 +1,9 @@
 import { TaskStatus, UserRole } from "@prisma/client";
 import {
+  computeAttendanceStreakDays,
   deriveMemberStatus,
   isTaskOverdueForMember,
+  isWithinRecentCompletionWindow,
   pickPrimaryActiveTask,
 } from "@/lib/office-layout";
 import { prisma } from "@/lib/prisma";
@@ -77,6 +79,7 @@ export async function getOfficeSnapshotService(
         endDate: true,
         status: true,
         revision: true,
+        updatedAt: true,
         creatorUserId: true,
         creatorKey: true,
         assignments: {
@@ -116,14 +119,26 @@ export async function getOfficeSnapshotService(
     }),
   ]);
 
+  const generatedAt = new Date().toISOString();
   const tasksByMemberId = new Map<string, Map<string, OfficeTaskItemDTO>>();
+  const recentDoneByMemberId = new Map<string, string>();
+  const attendanceDatesByMemberId = new Map<string, string[]>();
   for (const member of users) {
     tasksByMemberId.set(member.id, new Map());
+    attendanceDatesByMemberId.set(member.id, []);
+  }
+
+  for (const entry of rawAttendances) {
+    const dates = attendanceDatesByMemberId.get(entry.userId);
+    if (dates) {
+      dates.push(entry.date.toISOString().slice(0, 10));
+    }
   }
 
   for (const task of tasks) {
     const startDate = task.startDate.toISOString().slice(0, 10);
     const endDate = task.endDate.toISOString().slice(0, 10);
+    const updatedAtIso = task.updatedAt.toISOString();
     const isTaskPastDue =
       (task.status === TaskStatus.IN_PROGRESS ||
         task.status === TaskStatus.TODO) &&
@@ -132,6 +147,15 @@ export async function getOfficeSnapshotService(
     const addTaskForMember = (memberId: string, role: OfficeTaskRole) => {
       const bucket = tasksByMemberId.get(memberId);
       if (!bucket) return;
+      if (
+        task.status === TaskStatus.DONE &&
+        isWithinRecentCompletionWindow(updatedAtIso, generatedAt)
+      ) {
+        const previousRecent = recentDoneByMemberId.get(memberId);
+        if (!previousRecent || updatedAtIso > previousRecent) {
+          recentDoneByMemberId.set(memberId, updatedAtIso);
+        }
+      }
       const existing = bucket.get(task.id);
       if (existing && ROLE_PRIORITY[existing.role] <= ROLE_PRIORITY[role]) {
         return;
@@ -207,6 +231,11 @@ export async function getOfficeSnapshotService(
       tasks: sortedTasks,
       lastLoginAt: member.lastLoginAt ? member.lastLoginAt.toISOString() : null,
       isCurrentUser: member.id === user.id,
+      streakDays: computeAttendanceStreakDays(
+        attendanceDatesByMemberId.get(member.id) ?? [],
+        todayIso
+      ),
+      recentlyCompletedAt: recentDoneByMemberId.get(member.id) ?? null,
     };
   });
 
@@ -255,7 +284,7 @@ export async function getOfficeSnapshotService(
     hasMarkedAttendanceToday,
     todayIso,
     attendances,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     members,
     summary: {
       totalMembers: members.length,

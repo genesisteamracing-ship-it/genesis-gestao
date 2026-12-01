@@ -9,7 +9,9 @@ import {
 } from "@/actions/office-actions";
 import {
   buildOfficeFloorplan,
+  CELEBRATION_DURATION_MS,
   filterOfficeMembers,
+  isWithinRecentCompletionWindow,
   type OfficeFloorplanLayout,
 } from "@/lib/office-layout";
 import type {
@@ -37,6 +39,7 @@ interface UseOfficeOptions {
     error?: string;
   }>;
   pollIntervalMs?: number;
+  celebrationDurationMs?: number;
 }
 
 export function useOffice({
@@ -46,6 +49,7 @@ export function useOffice({
   onRefresh,
   onMarkAttendance,
   pollIntervalMs = 30000,
+  celebrationDurationMs = CELEBRATION_DURATION_MS,
 }: UseOfficeOptions) {
   const [snapshot, setSnapshot] = React.useState<OfficeSnapshotDTO | null>(
     initialSnapshot
@@ -72,6 +76,131 @@ export function useOffice({
   );
   const [focusRequestId, setFocusRequestId] = React.useState<number>(0);
 
+  const initialRecentCelebrations = React.useMemo(() => {
+    if (!initialSnapshot) return [] as Array<{ memberId: string; key: string }>;
+    const list: Array<{ memberId: string; key: string }> = [];
+    for (const member of initialSnapshot.members) {
+      if (
+        member.recentlyCompletedAt &&
+        isWithinRecentCompletionWindow(
+          member.recentlyCompletedAt,
+          initialSnapshot.generatedAt
+        )
+      ) {
+        list.push({
+          memberId: member.id,
+          key: `${member.id}:${member.recentlyCompletedAt}`,
+        });
+      }
+    }
+    return list;
+  }, [initialSnapshot]);
+
+  const [celebratingMemberIds, setCelebratingMemberIds] = React.useState<
+    Set<string>
+  >(() => new Set(initialRecentCelebrations.map((item) => item.memberId)));
+
+  const prevDoneCountRef = React.useRef<Map<string, number>>(
+    new Map(
+      (initialSnapshot?.members ?? []).map((member) => [
+        member.id,
+        member.doneTasksCount,
+      ])
+    )
+  );
+  const seenRecentCompletionsRef = React.useRef<Set<string>>(
+    new Set(initialRecentCelebrations.map((item) => item.key))
+  );
+  const celebrationTimersRef = React.useRef<
+    Map<string, ReturnType<typeof setTimeout>>
+  >(new Map());
+
+  const scheduleCelebrationExpiration = React.useCallback(
+    (memberId: string) => {
+      const existingTimer = celebrationTimersRef.current.get(memberId);
+      if (existingTimer) {
+        clearTimeout(existingTimer);
+      }
+
+      const timer = setTimeout(() => {
+        celebrationTimersRef.current.delete(memberId);
+        setCelebratingMemberIds((prev) => {
+          if (!prev.has(memberId)) return prev;
+          const next = new Set(prev);
+          next.delete(memberId);
+          return next;
+        });
+      }, celebrationDurationMs);
+
+      celebrationTimersRef.current.set(memberId, timer);
+    },
+    [celebrationDurationMs]
+  );
+
+  const triggerCelebration = React.useCallback(
+    (memberId: string) => {
+      setCelebratingMemberIds((prev) => {
+        if (prev.has(memberId)) return prev;
+        const next = new Set(prev);
+        next.add(memberId);
+        return next;
+      });
+      scheduleCelebrationExpiration(memberId);
+    },
+    [scheduleCelebrationExpiration]
+  );
+
+  // Agenda a expiração das celebrações detectadas no carregamento inicial
+  React.useEffect(() => {
+    for (const item of initialRecentCelebrations) {
+      scheduleCelebrationExpiration(item.memberId);
+    }
+  }, [initialRecentCelebrations, scheduleCelebrationExpiration]);
+
+  React.useEffect(() => {
+    const timers = celebrationTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const applySnapshot = React.useCallback(
+    (nextSnapshot: OfficeSnapshotDTO) => {
+      const toCelebrate: string[] = [];
+
+      for (const member of nextSnapshot.members) {
+        const previousDone = prevDoneCountRef.current.get(member.id);
+        if (previousDone !== undefined && member.doneTasksCount > previousDone) {
+          toCelebrate.push(member.id);
+        }
+        prevDoneCountRef.current.set(member.id, member.doneTasksCount);
+
+        if (
+          member.recentlyCompletedAt &&
+          isWithinRecentCompletionWindow(
+            member.recentlyCompletedAt,
+            nextSnapshot.generatedAt
+          )
+        ) {
+          const key = `${member.id}:${member.recentlyCompletedAt}`;
+          if (!seenRecentCompletionsRef.current.has(key)) {
+            seenRecentCompletionsRef.current.add(key);
+            toCelebrate.push(member.id);
+          }
+        }
+      }
+
+      setSnapshot(nextSnapshot);
+      for (const memberId of new Set(toCelebrate)) {
+        triggerCelebration(memberId);
+      }
+    },
+    [triggerCelebration]
+  );
+
   const fetcher = onRefresh ?? getOfficeSnapshotAction;
   const attendanceHandler = onMarkAttendance ?? markTrainingAttendanceAction;
 
@@ -80,7 +209,7 @@ export function useOffice({
     try {
       const result = await attendanceHandler();
       if (result.success && result.data) {
-        setSnapshot(result.data);
+        applySnapshot(result.data);
         setError(null);
         toast.success(
           result.message ?? "Presença marcada com sucesso no treino de hoje!"
@@ -95,14 +224,14 @@ export function useOffice({
     } finally {
       setIsMarkingAttendance(false);
     }
-  }, [attendanceHandler]);
+  }, [applySnapshot, attendanceHandler]);
 
   const refresh = React.useCallback(async () => {
     setIsRefreshing(true);
     try {
       const result = await fetcher();
       if (result.success && result.data) {
-        setSnapshot(result.data);
+        applySnapshot(result.data);
         setError(null);
       } else {
         setError(
@@ -115,7 +244,7 @@ export function useOffice({
       setIsRefreshing(false);
       setIsLoading(false);
     }
-  }, [fetcher]);
+  }, [applySnapshot, fetcher]);
 
   React.useEffect(() => {
     if (!pollIntervalMs || pollIntervalMs <= 0) return;
@@ -204,5 +333,6 @@ export function useOffice({
     selectedMemberId,
     selectMember,
     focusRequestId,
+    celebratingMemberIds,
   };
 }

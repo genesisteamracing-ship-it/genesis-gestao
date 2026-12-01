@@ -14,6 +14,87 @@ const ROLE_PRIORITY: Record<OfficeTaskRole, number> = {
   I: 3,
 };
 
+export const MIN_ACTIVE_STREAK_DAYS = 2;
+export const RECENT_COMPLETION_WINDOW_MS = 120_000;
+export const CELEBRATION_DURATION_MS = 6_000;
+
+function parseIsoDayUtc(isoDate: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utcMs = Date.UTC(year, month - 1, day);
+  if (Number.isNaN(utcMs)) return null;
+  return Math.floor(utcMs / 86_400_000);
+}
+
+/**
+ * Calcula a sequência ativa (streak) de dias consecutivos de presença
+ * ancorada na data de referência (hoje) ou no dia imediatamente anterior (ontem).
+ */
+export function computeAttendanceStreakDays(
+  dates: readonly string[],
+  referenceIsoDate: string
+): number {
+  const referenceDay = parseIsoDayUtc(referenceIsoDate);
+  if (referenceDay === null || dates.length === 0) return 0;
+
+  const uniqueDays = Array.from(
+    new Set(
+      dates
+        .map((date) => parseIsoDayUtc(date))
+        .filter((day): day is number => day !== null && day <= referenceDay)
+    )
+  ).sort((a, b) => b - a);
+
+  if (uniqueDays.length === 0) return 0;
+
+  const latestDay = uniqueDays[0];
+  if (referenceDay - latestDay > 1) return 0;
+
+  let streak = 1;
+  for (let i = 1; i < uniqueDays.length; i += 1) {
+    if (uniqueDays[i - 1] - uniqueDays[i] === 1) {
+      streak += 1;
+    } else {
+      break;
+    }
+  }
+
+  return streak;
+}
+
+/**
+ * Gera um atraso negativo determinístico (entre -2800ms e 0ms) por integrante
+ * para evitar sincronismo artificial das micro-animações sem hydration mismatch.
+ */
+export function getAvatarAnimationDelayMs(seed: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const offset = (hash >>> 0) % 2801;
+  return -offset;
+}
+
+/**
+ * Verifica se um timestamp ISO de conclusão está dentro da janela recente.
+ */
+export function isWithinRecentCompletionWindow(
+  completedAtIso: string | null | undefined,
+  referenceIso: string,
+  windowMs: number = RECENT_COMPLETION_WINDOW_MS
+): boolean {
+  if (!completedAtIso) return false;
+  const completedMs = Date.parse(completedAtIso);
+  const referenceMs = Date.parse(referenceIso);
+  if (Number.isNaN(completedMs) || Number.isNaN(referenceMs)) return false;
+  const elapsed = referenceMs - completedMs;
+  return elapsed >= 0 && elapsed <= windowMs;
+}
+
 export function isTaskOverdueForMember(task: OfficeTaskItemDTO): boolean {
   return task.isOverdue && task.role === "R";
 }

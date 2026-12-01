@@ -18,6 +18,7 @@ import { DELIVERY_GROUP_SHORT_LABELS } from "@/lib/constants";
 import type { OfficeSnapshotDTO } from "@/types/office";
 import { OfficeCanvas } from "./office-canvas";
 import { OfficeHudPanel } from "./office-hud-panel";
+import { PixelStreakFlame } from "./office-pixel-props";
 import { officeStatusBadgeStyles } from "./office-styles";
 import { PixelAvatar } from "./pixel-avatar";
 import { useOffice } from "./use-office";
@@ -45,6 +46,7 @@ export interface OfficeViewProps {
     error?: string;
   }>;
   pollIntervalMs?: number;
+  celebrationDurationMs?: number;
 }
 
 export function OfficeView({
@@ -54,6 +56,7 @@ export function OfficeView({
   onRefresh,
   onMarkAttendance,
   pollIntervalMs = 30000,
+  celebrationDurationMs,
 }: OfficeViewProps) {
   const office = useOffice({
     initialSnapshot,
@@ -62,6 +65,7 @@ export function OfficeView({
     onRefresh,
     onMarkAttendance,
     pollIntervalMs,
+    celebrationDurationMs,
   });
 
   if (office.isLoading) {
@@ -233,6 +237,7 @@ export function OfficeView({
             <OfficeCanvas
               floorplan={office.floorplan}
               filteredMemberIds={office.filteredMemberIds}
+              celebratingMemberIds={office.celebratingMemberIds}
               hasActiveFilters={office.hasActiveFilters}
               selectedMemberId={office.selectedMemberId}
               focusRequestId={office.focusRequestId}
@@ -245,6 +250,7 @@ export function OfficeView({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {office.filteredMembers.map((member) => {
                 const isSelected = office.selectedMemberId === member.id;
+                const isCelebrating = office.celebratingMemberIds.has(member.id);
                 return (
                   <button
                     key={member.id}
@@ -261,20 +267,26 @@ export function OfficeView({
                         seed={member.id}
                         deliveryGroup={member.deliveryGroup}
                         status={member.status}
+                        isCelebrating={isCelebrating}
                         size={40}
                       />
                     </div>
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-foreground truncate">
-                          {member.name}
-                        </p>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="text-sm font-bold text-foreground truncate">
+                            {member.name}
+                          </p>
+                          <PixelStreakFlame streakDays={member.streakDays ?? 0} />
+                        </div>
                         <span
                           className={officeStatusBadgeStyles({
                             status: member.status,
                           })}
                         >
-                          {STATUS_LABELS[member.status]}
+                          {isCelebrating
+                            ? "Concluída! +20 pts"
+                            : STATUS_LABELS[member.status]}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">

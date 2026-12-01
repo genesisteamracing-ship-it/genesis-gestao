@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import type { Node, NodeProps } from "@xyflow/react";
-import { AlertTriangle, Coffee, Pencil } from "lucide-react";
+import { AlertTriangle, Coffee, Pencil, Sparkles } from "lucide-react";
+import { getAvatarAnimationDelayMs } from "@/lib/office-layout";
 import type { OfficeMemberDTO } from "@/types/office";
-import { PixelWorkstationDesk } from "./office-pixel-props";
+import { PixelStreakFlame, PixelWorkstationDesk } from "./office-pixel-props";
 import { officeDeskNodeStyles, officeRaciBadgeStyles } from "./office-styles";
 import { PixelAvatar } from "./pixel-avatar";
 
@@ -12,6 +13,7 @@ export type OfficeMemberNodeData = {
   member: OfficeMemberDTO;
   isSelected: boolean;
   isDimmed: boolean;
+  isCelebrating?: boolean;
   onSelect: (memberId: string) => void;
 };
 
@@ -20,43 +22,51 @@ export type OfficeMemberNodeType = Node<OfficeMemberNodeData, "officeMember">;
 export const OfficeMemberNode = React.memo(function OfficeMemberNode({
   data,
 }: NodeProps<OfficeMemberNodeType>) {
-  const { member, isSelected, isDimmed, onSelect } = data;
+  const { member, isSelected, isDimmed, isCelebrating = false, onSelect } = data;
   const styles = officeDeskNodeStyles({
     status: member.status,
     selected: isSelected,
     dimmed: isDimmed,
+    celebrating: isCelebrating,
   });
 
   const isActive = member.status === "WORKING" || member.status === "OVERDUE";
   const isOverdue = member.status === "OVERDUE";
+  const animationDelayMs = React.useMemo(
+    () => getAvatarAnimationDelayMs(member.id),
+    [member.id]
+  );
 
   const firstName = member.name.split(" ")[0] ?? member.name;
   const activeRole = member.activeTask?.role ?? member.tasks[0]?.role ?? null;
-  const taskLabel = member.activeTask
+  const regularTaskLabel = member.activeTask
     ? member.activeTask.title
     : member.todoTasksCount > 0
       ? `${member.todoTasksCount} na fila`
       : "Disponível";
+  const bubbleLabel = isCelebrating ? "Concluída! +20 pts" : regularTaskLabel;
 
   return (
     <button
       type="button"
       onClick={() => onSelect(member.id)}
       className={styles.card()}
-      aria-label={`${member.name} — ${taskLabel}`}
+      aria-label={`${member.name} — ${bubbleLabel}`}
       aria-pressed={isSelected}
     >
       {/* Balão de fala/alerta estilo quadrinhos acima da cabeça */}
-      <div className={styles.speechBubble()} title={taskLabel}>
-        {isOverdue ? (
+      <div className={styles.speechBubble()} title={bubbleLabel}>
+        {isCelebrating ? (
+          <Sparkles className="h-3 w-3 shrink-0" />
+        ) : isOverdue ? (
           <AlertTriangle className="h-3 w-3 shrink-0" />
         ) : isActive ? (
           <Pencil className="h-2.5 w-2.5 shrink-0 text-warning" />
         ) : (
           <Coffee className="h-2.5 w-2.5 shrink-0" />
         )}
-        <span className="truncate max-w-[122px]">{taskLabel}</span>
-        {member.activeTasksCount > 1 && (
+        <span className="truncate max-w-[122px]">{bubbleLabel}</span>
+        {!isCelebrating && member.activeTasksCount > 1 && (
           <span className="shrink-0 rounded bg-primary/20 px-1 text-[9px] font-black text-primary">
             +{member.activeTasksCount - 1}
           </span>
@@ -86,6 +96,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
             seed={member.id}
             deliveryGroup={member.deliveryGroup}
             status={member.status}
+            isCelebrating={isCelebrating}
             size={48}
           />
         </div>
@@ -93,11 +104,13 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
         <PixelWorkstationDesk
           isActive={isActive}
           isOverdue={isOverdue}
+          isCelebrating={isCelebrating}
+          animationDelayMs={animationDelayMs}
           className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20"
         />
       </div>
 
-      {/* Plaqueta estilo RPG nos pés com papel RACI + Nome */}
+      {/* Plaqueta estilo RPG nos pés com papel RACI + Nome + Streak */}
       <div className={styles.nameTag()}>
         {activeRole ? (
           <span className={officeRaciBadgeStyles({ role: activeRole })}>
@@ -107,6 +120,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           <span className={styles.statusDot()} />
         )}
         <span className="truncate">{firstName}</span>
+        <PixelStreakFlame streakDays={member.streakDays ?? 0} />
         {member.isCurrentUser && (
           <span className="text-[8px] font-black uppercase text-primary">
             VOCÊ

@@ -99,11 +99,22 @@ export const officeDeskNodeStyles = tv({
       },
       false: {},
     },
+    celebrating: {
+      true: {
+        speechBubble:
+          "border-success bg-success text-success-foreground shadow-md opacity-100",
+        speechTail: "border-success bg-success",
+        selectionRing: "border-success/75 bg-success/10 opacity-100",
+        statusDot: "bg-success",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
     status: "IDLE",
     selected: false,
     dimmed: false,
+    celebrating: false,
   },
 });
 

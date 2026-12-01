@@ -3,6 +3,7 @@
 import * as React from "react";
 import type { DeliveryGroup } from "@prisma/client";
 import {
+  getAvatarAnimationDelayMs,
   getAvatarTraits,
   type PixelSemanticTone,
 } from "@/lib/office-layout";
@@ -12,6 +13,7 @@ interface PixelAvatarProps {
   seed: string;
   deliveryGroup: DeliveryGroup | null;
   status: OfficeMemberStatus;
+  isCelebrating?: boolean;
   size?: number;
   className?: string;
 }
@@ -30,12 +32,17 @@ export function PixelAvatar({
   seed,
   deliveryGroup,
   status,
+  isCelebrating = false,
   size = 48,
   className,
 }: PixelAvatarProps) {
   const traits = React.useMemo(
     () => getAvatarTraits(seed, deliveryGroup),
     [seed, deliveryGroup]
+  );
+  const animationDelayMs = React.useMemo(
+    () => getAvatarAnimationDelayMs(seed),
+    [seed]
   );
 
   const hairFill = TONE_VAR_MAP[traits.hairTone];
@@ -47,6 +54,7 @@ export function PixelAvatar({
   const ink = "var(--pixel-ink, var(--foreground))";
   const eyeWhite = "var(--card)";
   const isActive = status === "WORKING" || status === "OVERDUE";
+  const avatarState = isCelebrating ? "CELEBRATING" : status;
 
   return (
     <svg
@@ -55,7 +63,11 @@ export function PixelAvatar({
       viewBox="0 0 24 24"
       shapeRendering="crispEdges"
       aria-hidden="true"
-      className={`[--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)] ${className ?? ""}`}
+      data-avatar-state={avatarState}
+      style={{ "--avatar-delay": `${animationDelayMs}ms` } as React.CSSProperties}
+      className={`[--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)] ${
+        isCelebrating ? "office-anim-celebrate " : ""
+      }${className ?? ""}`}
     >
       {/* Sombra ovalada no piso */}
       <rect x="6" y="21" width="12" height="2" fill={ink} opacity="0.28" />
@@ -92,10 +104,41 @@ export function PixelAvatar({
       )}
 
       {/* Braços / Mãos */}
-      {isActive ? (
+      {isCelebrating ? (
+        <g data-avatar-pose="celebrating-arms">
+          {/* Braços erguidos comemorando */}
+          <rect x="2" y="10" width="3" height="6" fill={ink} />
+          <rect x="3" y="11" width="2" height="4" fill={outfitFill} />
+          <rect x="3" y="9" width="2" height="2" fill={skinBase} />
+          <rect x="19" y="10" width="3" height="6" fill={ink} />
+          <rect x="19" y="11" width="2" height="4" fill={outfitFill} />
+          <rect x="19" y="9" width="2" height="2" fill={skinBase} />
+          {/* Faíscas festivas */}
+          <rect
+            x="2"
+            y="4"
+            width="2"
+            height="2"
+            fill="var(--amber)"
+            className="office-anim-sparkle"
+          />
+          <rect
+            x="20"
+            y="3"
+            width="2"
+            height="2"
+            fill="var(--success)"
+            className="office-anim-sparkle"
+          />
+        </g>
+      ) : isActive ? (
         <>
-          <rect x="5" y="18" width="3" height="2" fill={skinBase} />
-          <rect x="16" y="18" width="3" height="2" fill={skinBase} />
+          <g className={status === "WORKING" ? "office-anim-type-left" : undefined}>
+            <rect x="5" y="18" width="3" height="2" fill={skinBase} />
+          </g>
+          <g className={status === "WORKING" ? "office-anim-type-right" : undefined}>
+            <rect x="16" y="18" width="3" height="2" fill={skinBase} />
+          </g>
         </>
       ) : (
         <>
@@ -173,11 +216,13 @@ export function PixelAvatar({
         </>
       )}
 
-      {/* Olhos estilo RPG 16-bit com brilho */}
-      <rect x="8" y="9" width="2" height="2" fill={ink} />
-      <rect x="14" y="9" width="2" height="2" fill={ink} />
-      <rect x="8" y="9" width="1" height="1" fill={eyeWhite} />
-      <rect x="14" y="9" width="1" height="1" fill={eyeWhite} />
+      {/* Olhos estilo RPG 16-bit com brilho e piscar em IDLE */}
+      <g className={!isCelebrating && status === "IDLE" ? "office-anim-blink" : undefined}>
+        <rect x="8" y="9" width="2" height="2" fill={ink} />
+        <rect x="14" y="9" width="2" height="2" fill={ink} />
+        <rect x="8" y="9" width="1" height="1" fill={eyeWhite} />
+        <rect x="14" y="9" width="1" height="1" fill={eyeWhite} />
+      </g>
 
       {/* Óculos pixelados */}
       {traits.hasGlasses && (
@@ -197,11 +242,21 @@ export function PixelAvatar({
       )}
 
       {/* Boca / Expressão */}
-      {status === "OVERDUE" ? (
+      {isCelebrating ? (
+        <>
+          <rect x="9" y="11" width="1" height="1" fill={ink} />
+          <rect x="10" y="12" width="4" height="1" fill={ink} />
+          <rect x="14" y="11" width="1" height="1" fill={ink} />
+          <rect x="11" y="11" width="2" height="1" fill="var(--success)" />
+        </>
+      ) : status === "OVERDUE" ? (
         <>
           <rect x="10" y="12" width="4" height="1" fill="var(--destructive)" />
-          {/* Gotinha de suor pixelada */}
-          <rect x="16" y="7" width="1" height="2" fill="var(--primary)" />
+          {/* Gotinha de suor pixelada animada (tom bem-humorado) */}
+          <g className="office-anim-sweat">
+            <rect x="16" y="7" width="2" height="3" fill="var(--primary)" />
+            <rect x="16" y="7" width="1" height="1" fill={eyeWhite} opacity="0.85" />
+          </g>
         </>
       ) : status === "WORKING" ? (
         <rect x="11" y="12" width="2" height="1" fill={ink} opacity="0.75" />
@@ -214,11 +269,14 @@ export function PixelAvatar({
       )}
 
       {/* Caneca de café na mão quando disponível (IDLE) */}
-      {status === "IDLE" && (
+      {!isCelebrating && status === "IDLE" && (
         <>
           <rect x="18" y="16" width="4" height="4" fill={ink} />
           <rect x="19" y="17" width="2" height="2" fill="var(--amber)" />
-          <rect x="19" y="14" width="1" height="2" fill={eyeWhite} opacity="0.55" />
+          <g className="office-anim-steam">
+            <rect x="19" y="14" width="1" height="2" fill={eyeWhite} opacity="0.7" />
+            <rect x="20" y="13" width="1" height="1" fill={eyeWhite} opacity="0.55" />
+          </g>
         </>
       )}
     </svg>
