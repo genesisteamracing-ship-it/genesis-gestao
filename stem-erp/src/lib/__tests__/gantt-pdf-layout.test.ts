@@ -74,16 +74,44 @@ describe("Gantt PDF Layout Engine (computeGanttPdfLayout)", () => {
     assert.equal(layout.pageCount, 1);
     assert.equal(layout.rows.length, 3);
     assert.equal(layout.connectors.length, 2);
+    assert.ok(layout.criticalPathSummary?.includes("Caminho crítico:"));
 
     const [r1, r2, r3] = layout.rows;
+    assert.equal(r1.shortId, "A");
+    assert.equal(r2.shortId, "B");
+    assert.equal(r3.shortId, "C");
     assert.ok(r2.barX > r1.barX, "Tarefa posterior deve iniciar mais à direita");
     assert.ok(r2.rowY > r1.rowY, "Linhas devem crescer verticalmente");
     assert.equal(r1.cornerRadius, GANTT_PDF_PAGE.barCornerRadius);
     assert.equal(r3.hasConflict, true, "Deve sinalizar conflito de datas na sucessora");
-    assert.equal(layout.connectors[0].conflict, false);
-    assert.equal(layout.connectors[1].conflict, true);
+    const c12 = layout.connectors.find((c) => c.predecessorId === "t1" && c.successorId === "t2")!;
+    const c23 = layout.connectors.find((c) => c.predecessorId === "t2" && c.successorId === "t3")!;
+    assert.equal(c12.conflict, false);
+    assert.equal(c23.conflict, true);
+    assert.equal(c12.isCritical, true);
+    assert.equal(c23.isCritical, true);
     assert.ok(layout.months.length >= 1);
     assert.ok(layout.ticks.length >= 1);
+  });
+
+  it("deve separar pontos de saída e canais quando uma tarefa possui múltiplas dependências", () => {
+    const tasks: TaskRecord[] = [
+      makeTask("t1", "Base", "2026-03-01", "2026-03-04", "DONE"),
+      makeTask("t2", "Frente 1", "2026-03-08", "2026-03-14", "IN_PROGRESS"),
+      makeTask("t3", "Frente 2", "2026-03-08", "2026-03-11", "TODO"),
+    ];
+    const edges: TaskEdge[] = [
+      { predecessorId: "t1", successorId: "t2" },
+      { predecessorId: "t1", successorId: "t3" },
+    ];
+
+    const layout = computeGanttPdfLayout({ tasks, edges, teamName: "Equipe Gênesis" });
+    const c1 = layout.connectors.find((c) => c.successorId === "t2")!;
+    const c2 = layout.connectors.find((c) => c.successorId === "t3")!;
+
+    assert.notEqual(c1.points[0].y, c2.points[0].y, "Pontos de saída na mesma barra devem ser separados");
+    assert.equal(c1.isCritical, true, "Ramo mais longo deve ser crítico");
+    assert.equal(c2.isCritical, false, "Ramo paralelo mais curto não deve ser crítico");
   });
 
   it("deve manter página única expandindo largura horizontal e altura vertical para cronogramas extensos", () => {

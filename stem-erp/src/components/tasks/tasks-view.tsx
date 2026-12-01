@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { exportGanttToPdf } from "@/lib/gantt-pdf-export";
+import { exportPertToPdf } from "@/lib/pert-pdf-export";
 import { getTaskView, type TaskViewId } from "@/lib/task-navigation";
 import type { ComponentProps } from "react";
 import type { TaskRecord, TaskRisk, TaskWorkspace } from "@/types/tasks";
@@ -74,6 +75,31 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
     }
   }
 
+  async function handleExportPertPdf() {
+    if (!workspace || visible.length === 0) {
+      toast.error("Não há atividades na Rede PERT para exportar.");
+      return;
+    }
+
+    try {
+      setIsExportingPdf(true);
+      const { filename } = await exportPertToPdf({
+        tasks: visible,
+        edges: workspace.edges,
+        teamName: shell.activeTeam?.name,
+      });
+      toast.success(`PDF da Rede PERT exportado: ${filename}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o PDF da Rede PERT.",
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   const saved = () => {
     if (panel?.type === "task" && !panel.id) {
       setSector("all");
@@ -113,16 +139,16 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
       title={title}
       subtitle={subtitle}
       headerAction={
-        (viewId === "gantt" || workspace?.canEdit) && (
+        (viewId === "gantt" || viewId === "pert" || workspace?.canEdit) && (
           <div className="flex flex-wrap items-center gap-2">
-            {viewId === "gantt" && (
+            {(viewId === "gantt" || viewId === "pert") && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={handleExportGanttPdf}
+                onClick={viewId === "pert" ? handleExportPertPdf : handleExportGanttPdf}
                 disabled={isExportingPdf || !workspace || visible.length === 0}
                 className="w-full sm:w-auto gap-2 text-xs font-semibold cursor-pointer shrink-0 shadow-2xs"
-                aria-label="Exportar Gantt em PDF"
+                aria-label={viewId === "pert" ? "Exportar Rede PERT em PDF" : "Exportar Gantt em PDF"}
               >
                 {isExportingPdf ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

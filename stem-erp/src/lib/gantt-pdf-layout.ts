@@ -2,6 +2,8 @@ import type { TaskStatus } from "@prisma/client";
 import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
 import type { AppLocale } from "@/lib/i18n/locale-types";
 import { translateUiText } from "@/lib/i18n/translations";
+import { calculatePertNetwork } from "@/lib/pert-engine";
+import { computeCriticalPathIds, formatTaskShortId } from "@/lib/task-gantt-metrics";
 import {
   dayLabel,
   edgeKey,
@@ -38,9 +40,13 @@ export const GANTT_PDF_PALETTE = {
   tableBorder: [191, 219, 254] as RgbColor,
   labelTitle: [15, 41, 82] as RgbColor,
   labelMeta: [100, 116, 139] as RgbColor,
-  connector: [51, 65, 85] as RgbColor,
+  connector: [100, 116, 139] as RgbColor,
   connectorHighlighted: [15, 61, 140] as RgbColor,
+  connectorCritical: [220, 38, 38] as RgbColor,
   connectorConflict: [220, 38, 38] as RgbColor,
+  criticalRowFill: [254, 242, 242] as RgbColor,
+  criticalBadgeFill: [220, 38, 38] as RgbColor,
+  criticalBadgeText: [255, 255, 255] as RgbColor,
   highlightRing: [245, 196, 40] as RgbColor,
   mutedText: [100, 116, 139] as RgbColor,
 } as const;
@@ -78,15 +84,18 @@ export const GANTT_PDF_PAGE = {
   marginX: 14,
   marginTop: 14,
   marginBottom: 18,
-  labelColWidth: 64,
-  rowHeight: 11.5,
-  barHeight: 7,
+  labelColWidth: 72,
+  rowHeight: 14.5,
+  barHeight: 7.2,
   barCornerRadius: 3.2, // Curvas arredondadas nas barras de tarefas
   minBarWidth: 12,
   bannerHeight: 12,
   legendHeight: 8.5,
+  criticalSummaryHeight: 7.5,
   monthHeaderHeight: 6.5,
   tickHeaderHeight: 7,
+  timelinePadLeft: 6,
+  timelinePadRight: 18,
 } as const;
 
 export interface GanttPdfMonthSpan {
@@ -103,6 +112,7 @@ export interface GanttPdfTick {
 
 export interface GanttPdfRow {
   id: string;
+  shortId: string;
   index: number;
   title: string;
   sectorLabel: string;
@@ -116,14 +126,18 @@ export interface GanttPdfRow {
   barHeight: number;
   cornerRadius: number;
   highlighted: boolean;
+  isCritical: boolean;
   hasConflict: boolean;
 }
 
 export interface GanttPdfConnector {
   predecessorId: string;
   successorId: string;
+  sourceShortId: string;
+  targetShortId: string;
   points: { x: number; y: number }[];
   highlighted: boolean;
+  isCritical: boolean;
   conflict: boolean;
 }
 
@@ -133,6 +147,8 @@ export interface GanttPdfLayoutResult {
   pageHeight: number;
   title: string;
   periodLabel: string;
+  criticalPathSummary: string | null;
+  criticalSummaryY: number;
   banner: {
     x: number;
     y: number;
@@ -243,17 +259,56 @@ function buildMonthSpans(
   return spans;
 }
 
+function distributePortOffset(slotIndex: number, totalSlots: number, maxSpanMm: number): number {
+  if (totalSlots <= 1) return 0;
+  const clampedSpan = Math.min(maxSpanMm, (totalSlots - 1) * 1.4);
+  const step = clampedSpan / (totalSlots - 1);
+  return -clampedSpan / 2 + slotIndex * step;
+}
+
+interface ConnectorRoutingSlot {
+  outSlot: number;
+  outTotal: number;
+  inSlot: number;
+  inTotal: number;
+  laneIndex: number;
+  timelineMinX: number;
+  timelineMaxX: number;
+}
+
 function buildConnectorPoints(
   source: GanttPdfRow,
-  target: GanttPdfRow
+  target: GanttPdfRow,
+  slot: ConnectorRoutingSlot,
 ): { x: number; y: number }[] {
-  const x1 = source.barX + source.barWidth;
-  const y1 = source.barY + source.barHeight / 2;
-  const x2 = target.barX;
-  const y2 = target.barY + target.barHeight / 2;
+  const maxPortSpan = Math.max(2.4, source.barHeight - 2.4);
+  const y1 = Number(
+    (
+      source.barY +
+      source.barHeight / 2 +
+      distributePortOffset(slot.outSlot, slot.outTotal, maxPortSpan)
+    ).toFixed(2),
+  );
+  const y2 = Number(
+    (
+      target.barY +
+      target.barHeight / 2 +
+      distributePortOffset(slot.inSlot, slot.inTotal, maxPortSpan)
+    ).toFixed(2),
+  );
 
-  if (x2 >= x1 + 4) {
-    const midX = x1 + (x2 - x1) / 2;
+  const x1 = source.barX + source.barWidth;
+  const x2 = target.barX;
+
+  // Quando há folga horizontal suficiente entre o fim da predecessora e o início da sucessora:
+  // distribui a coluna vertical `midX` em trilhas distintas para nunca empilhar setas.
+  if (x2 >= x1 + 6) {
+    const gap = x2 - x1;
+    const laneSlot = slot.laneIndex % 5;
+    const ratio = 0.25 + (laneSlot / 4) * 0.5;
+    const midX = Number(
+      Math.max(x1 + 2.4, Math.min(x2 - 2.4, x1 + gap * ratio)).toFixed(2),
+    );
     return [
       { x: x1, y: y1 },
       { x: midX, y: y1 },
@@ -262,9 +317,21 @@ function buildConnectorPoints(
     ];
   }
 
-  const outX = x1 + 3.2;
-  const inX = Math.max(GANTT_PDF_PAGE.marginX + GANTT_PDF_PAGE.labelColWidth + 1.5, x2 - 3.2);
-  const midY = y1 < y2 ? source.rowY + GANTT_PDF_PAGE.rowHeight : source.rowY;
+  // Quando a sucessora começa antes ou colada ao fim da predecessora:
+  // usa canal horizontal no respiro entre linhas (abaixo ou acima da barra) com offset exclusivo por trilha.
+  const laneSlot = slot.laneIndex % 4;
+  const outX = Number(
+    Math.min(slot.timelineMaxX - 1.5, x1 + 2.8 + laneSlot * 2.0).toFixed(2),
+  );
+  const inX = Number(
+    Math.max(slot.timelineMinX + 1.5, x2 - (2.8 + laneSlot * 2.0)).toFixed(2),
+  );
+
+  const goingDown = target.index >= source.index;
+  const channelBaseY = goingDown
+    ? source.rowY + GANTT_PDF_PAGE.rowHeight - 1.1 - laneSlot * 0.65
+    : source.rowY + 1.1 + laneSlot * 0.65;
+  const midY = Number(channelBaseY.toFixed(2));
 
   return [
     { x: x1, y: y1 },
@@ -296,6 +363,8 @@ export function computeGanttPdfLayout({
       pageHeight: 0,
       title: "",
       periodLabel: "",
+      criticalPathSummary: null,
+      criticalSummaryY: 0,
       banner: { x: 0, y: 0, width: 0, height: 0, chamfer: 0 },
       legendY: 0,
       tableX: 0,
@@ -325,10 +394,11 @@ export function computeGanttPdfLayout({
   const minTimelineWidth =
     GANTT_PDF_PAGE.minWidth - GANTT_PDF_PAGE.marginX * 2 - GANTT_PDF_PAGE.labelColWidth;
 
-  // Expande na horizontal quando necessário; se curto, preenche a largura mínima A4 Paisagem
-  const rawTimelineWidth = spanDays * baseDayWidth + 14;
+  // Expande na horizontal quando necessário; com respiro à esquerda e direita para as setas
+  const padTotal = GANTT_PDF_PAGE.timelinePadLeft + GANTT_PDF_PAGE.timelinePadRight;
+  const rawTimelineWidth = spanDays * baseDayWidth + padTotal;
   const timelineWidth = Number(Math.max(minTimelineWidth, rawTimelineWidth).toFixed(2));
-  const dayWidth = (timelineWidth - 14) / spanDays;
+  const dayWidth = (timelineWidth - padTotal) / spanDays;
 
   const tableWidth = Number((GANTT_PDF_PAGE.labelColWidth + timelineWidth).toFixed(2));
   const pageWidth = Number(
@@ -337,6 +407,7 @@ export function computeGanttPdfLayout({
 
   const tableX = (pageWidth - tableWidth) / 2;
   const timelineX = tableX + GANTT_PDF_PAGE.labelColWidth;
+  const timelineContentX = timelineX + GANTT_PDF_PAGE.timelinePadLeft;
 
   // Banner superior no estilo WBS
   const scheduleTitle = isEn ? "Gantt Schedule" : "Cronograma de Gantt";
@@ -352,11 +423,6 @@ export function computeGanttPdfLayout({
     chamfer: 3.2,
   };
 
-  const legendY = banner.y + banner.height + 5.5;
-  const tableY = legendY + GANTT_PDF_PAGE.legendHeight;
-  const headerTotalHeight = GANTT_PDF_PAGE.monthHeaderHeight + GANTT_PDF_PAGE.tickHeaderHeight;
-  const rowsStartY = tableY + headerTotalHeight;
-
   const highlightedTasks = new Set(highlightedPath?.taskIds ?? []);
   const highlightedEdges = new Set(
     pathEdges(highlightedPath?.taskIds ?? []).map(edgeKey)
@@ -367,6 +433,50 @@ export function computeGanttPdfLayout({
   const visibleEdges = edges.filter(
     (edge) => visibleIds.has(edge.predecessorId) && visibleIds.has(edge.successorId)
   );
+
+  // Calcula Caminho Crítico (nós e arestas) via CPM / Rede PERT
+  const pertNetwork = calculatePertNetwork(tasks, visibleEdges);
+  const criticalTaskIds = computeCriticalPathIds(tasks, visibleEdges);
+  const criticalEdgeKeys = new Set<string>();
+  if (!pertNetwork.hasCycle) {
+    for (const node of pertNetwork.nodes) {
+      if (node.isCritical) criticalTaskIds.add(node.task.id);
+    }
+    for (const edge of pertNetwork.edges) {
+      if (edge.isCritical) criticalEdgeKeys.add(edgeKey(edge));
+    }
+  } else {
+    for (const edge of visibleEdges) {
+      if (criticalTaskIds.has(edge.predecessorId) && criticalTaskIds.has(edge.successorId)) {
+        criticalEdgeKeys.add(edgeKey(edge));
+      }
+    }
+  }
+
+  const shortIdById = new Map(tasks.map((task, idx) => [task.id, formatTaskShortId(idx)]));
+  const criticalOrderedShortIds = !pertNetwork.hasCycle
+    ? pertNetwork.nodes
+        .filter((node) => node.isCritical)
+        .sort((a, b) => a.earlyStart - b.earlyStart || a.level - b.level)
+        .map((node) => `${shortIdById.get(node.task.id) ?? ""}`)
+        .filter(Boolean)
+    : tasks
+        .filter((task) => criticalTaskIds.has(task.id))
+        .map((task) => shortIdById.get(task.id) ?? "")
+        .filter(Boolean);
+
+  const criticalPathSummary =
+    criticalOrderedShortIds.length > 0
+      ? `${isEn ? "Critical path" : "Caminho crítico"}: ${criticalOrderedShortIds.join(" -> ")}`
+      : null;
+
+  const legendY = banner.y + banner.height + 5.5;
+  const criticalSummaryY = legendY + GANTT_PDF_PAGE.legendHeight - 1.5;
+  const tableY = criticalPathSummary
+    ? criticalSummaryY + GANTT_PDF_PAGE.criticalSummaryHeight
+    : legendY + GANTT_PDF_PAGE.legendHeight;
+  const headerTotalHeight = GANTT_PDF_PAGE.monthHeaderHeight + GANTT_PDF_PAGE.tickHeaderHeight;
+  const rowsStartY = tableY + headerTotalHeight;
 
   const conflictTaskIds = new Set(
     visibleEdges
@@ -382,7 +492,7 @@ export function computeGanttPdfLayout({
     const rowY = rowsStartY + index * GANTT_PDF_PAGE.rowHeight;
     const rawBarWidth = (end - start + 1) * dayWidth;
     const barWidth = Number(Math.max(GANTT_PDF_PAGE.minBarWidth, rawBarWidth).toFixed(2));
-    const barX = Number((timelineX + (start - fromDay) * dayWidth).toFixed(2));
+    const barX = Number((timelineContentX + (start - fromDay) * dayWidth).toFixed(2));
     const barY = Number(
       (rowY + (GANTT_PDF_PAGE.rowHeight - GANTT_PDF_PAGE.barHeight) / 2).toFixed(2)
     );
@@ -390,6 +500,7 @@ export function computeGanttPdfLayout({
     const rawSector = DELIVERY_GROUP_LABELS[task.deliveryGroup] || task.deliveryGroup;
     return {
       id: task.id,
+      shortId: shortIdById.get(task.id) ?? formatTaskShortId(index),
       index,
       title: task.title,
       sectorLabel: isEn ? translateUiText(rawSector, locale) : rawSector,
@@ -403,35 +514,86 @@ export function computeGanttPdfLayout({
       barHeight: GANTT_PDF_PAGE.barHeight,
       cornerRadius: GANTT_PDF_PAGE.barCornerRadius,
       highlighted: highlightedTasks.has(task.id),
+      isCritical: criticalTaskIds.has(task.id),
       hasConflict: conflictTaskIds.has(task.id),
     };
   });
 
   const rowById = new Map(rows.map((row) => [row.id, row]));
+
+  // Ordena saídas por rowIndex do destino e entradas por rowIndex da origem para evitar cruzamentos
+  const outgoingBySource = new Map<string, TaskEdge[]>();
+  const incomingByTarget = new Map<string, TaskEdge[]>();
+  for (const edge of visibleEdges) {
+    if (!rowById.has(edge.predecessorId) || !rowById.has(edge.successorId)) continue;
+    const outList = outgoingBySource.get(edge.predecessorId) ?? [];
+    outList.push(edge);
+    outgoingBySource.set(edge.predecessorId, outList);
+
+    const inList = incomingByTarget.get(edge.successorId) ?? [];
+    inList.push(edge);
+    incomingByTarget.set(edge.successorId, inList);
+  }
+
+  for (const list of outgoingBySource.values()) {
+    list.sort((a, b) => (rowById.get(a.successorId)?.index ?? 0) - (rowById.get(b.successorId)?.index ?? 0));
+  }
+  for (const list of incomingByTarget.values()) {
+    list.sort((a, b) => (rowById.get(a.predecessorId)?.index ?? 0) - (rowById.get(b.predecessorId)?.index ?? 0));
+  }
+
   const connectors: GanttPdfConnector[] = [];
+  const laneByBand = new Map<string, number>();
 
   for (const edge of visibleEdges) {
     const source = rowById.get(edge.predecessorId);
     const target = rowById.get(edge.successorId);
     if (!source || !target) continue;
 
+    const outList = outgoingBySource.get(edge.predecessorId) ?? [edge];
+    const inList = incomingByTarget.get(edge.successorId) ?? [edge];
+    const outSlot = Math.max(0, outList.indexOf(edge));
+    const inSlot = Math.max(0, inList.indexOf(edge));
+
+    const bandKey = `${Math.min(source.index, target.index)}-${Math.max(source.index, target.index)}`;
+    const laneIndex = laneByBand.get(bandKey) ?? 0;
+    laneByBand.set(bandKey, laneIndex + 1);
+
+    const key = edgeKey(edge);
     connectors.push({
       predecessorId: edge.predecessorId,
       successorId: edge.successorId,
-      points: buildConnectorPoints(source, target),
-      highlighted: highlightedEdges.has(edgeKey(edge)),
+      sourceShortId: source.shortId,
+      targetShortId: target.shortId,
+      points: buildConnectorPoints(source, target, {
+        outSlot,
+        outTotal: outList.length,
+        inSlot,
+        inTotal: inList.length,
+        laneIndex,
+        timelineMinX: timelineX,
+        timelineMaxX: timelineX + timelineWidth,
+      }),
+      highlighted: highlightedEdges.has(key),
+      isCritical: criticalEdgeKeys.has(key),
       conflict: scheduleConflict(source.endDate, target.startDate),
     });
   }
 
-  const months = buildMonthSpans(fromDay, spanDays, timelineX, dayWidth, locale);
+  // Garante que conectores críticos fiquem por último na lista (renderizados por cima)
+  connectors.sort((a, b) => {
+    const rank = (c: GanttPdfConnector) => (c.isCritical ? 3 : c.highlighted ? 2 : c.conflict ? 1 : 0);
+    return rank(a) - rank(b);
+  });
+
+  const months = buildMonthSpans(fromDay, spanDays, timelineContentX, dayWidth, locale);
   const ticks: GanttPdfTick[] = [];
   for (let offset = 0; offset < spanDays; offset += tickStep) {
     const day = fromDay + offset;
     ticks.push({
       day,
       label: formatTaskDate(dayLabel(day)).slice(0, 5),
-      x: Number((timelineX + offset * dayWidth).toFixed(2)),
+      x: Number((timelineContentX + offset * dayWidth).toFixed(2)),
     });
   }
 
@@ -458,6 +620,8 @@ export function computeGanttPdfLayout({
     pageHeight,
     title,
     periodLabel,
+    criticalPathSummary,
+    criticalSummaryY,
     banner,
     legendY,
     tableX,
