@@ -4,40 +4,50 @@ import { translateUiText } from "@/lib/i18n/translations";
 import {
   calculatePertNetwork,
   formatPertDays,
-  type PertEdgeMetrics,
-  type PertNetworkResult,
   type PertSummary,
   type PertTaskMetrics,
 } from "@/lib/pert-engine";
-import { GANTT_PDF_PAGE, GANTT_PDF_PALETTE, type RgbColor } from "@/lib/gantt-pdf-layout";
+import { formatTaskShortId } from "@/lib/task-gantt-metrics";
 import type { TaskEdge, TaskRecord } from "@/types/tasks";
 
-export const PERT_PDF_PAGE = {
-  ...GANTT_PDF_PAGE,
-  widthMm: GANTT_PDF_PAGE.minWidth,
-  heightMm: GANTT_PDF_PAGE.minHeight,
-} as const;
+export type PertPdfRgb = readonly [number, number, number];
 
 export const PERT_PDF_PALETTE = {
-  ...GANTT_PDF_PALETTE,
-  white: [255, 255, 255] as RgbColor,
-  gridBorder: [203, 213, 225] as RgbColor,
-  labelMuted: [100, 116, 139] as RgbColor,
-  zebraFill: [248, 250, 252] as RgbColor,
-  criticalBorder: [220, 38, 38] as RgbColor, // #DC2626
-  criticalHeaderFill: [254, 226, 226] as RgbColor, // #FEE2E2
-  criticalFooterFill: [254, 242, 242] as RgbColor, // #FEF2F2
-  criticalText: [185, 28, 28] as RgbColor, // #B91C1C
-  normalBorder: [148, 163, 184] as RgbColor, // #94A3B8
-  normalHeaderFill: [241, 245, 249] as RgbColor, // #F1F5F9
-  normalFooterFill: [248, 250, 252] as RgbColor, // #F8FAFC
-  normalEdge: [100, 116, 139] as RgbColor, // #64748B
-  dimmedBorder: [203, 213, 225] as RgbColor, // #CBD5E1
-  dimmedText: [148, 163, 184] as RgbColor, // #94A3B8
+  headerFill: [15, 61, 140] as PertPdfRgb,
+  headerStroke: [10, 42, 102] as PertPdfRgb,
+  headerText: [255, 255, 255] as PertPdfRgb,
+  cardFill: [255, 255, 255] as PertPdfRgb,
+  cardBorder: [148, 163, 184] as PertPdfRgb,
+  cardHeaderFill: [241, 245, 249] as PertPdfRgb,
+  criticalCardFill: [254, 242, 242] as PertPdfRgb,
+  criticalBorder: [220, 38, 38] as PertPdfRgb,
+  criticalHeaderFill: [254, 226, 226] as PertPdfRgb,
+  criticalText: [185, 28, 28] as PertPdfRgb,
+  titleText: [15, 41, 82] as PertPdfRgb,
+  mutedText: [100, 116, 139] as PertPdfRgb,
+  edgeNormal: [100, 116, 139] as PertPdfRgb,
+  edgeCritical: [220, 38, 38] as PertPdfRgb,
 } as const;
 
-export interface PertPdfNodeBox {
-  taskId: string;
+export const PERT_PDF_PAGE = {
+  minWidth: 297,
+  minHeight: 210,
+  marginX: 16,
+  marginTop: 14,
+  marginBottom: 18,
+  bannerHeight: 12,
+  legendHeight: 8,
+  summaryHeight: 7.5,
+  nodeWidth: 52,
+  nodeHeight: 26,
+  horizontalGap: 28,
+  verticalGap: 16,
+  bypassChannelStep: 4.2,
+} as const;
+
+export interface PertPdfNode {
+  id: string;
+  shortId: string;
   title: string;
   sectorLabel: string;
   level: number;
@@ -46,68 +56,330 @@ export interface PertPdfNodeBox {
   width: number;
   height: number;
   isCritical: boolean;
-  dimmed: boolean;
-  durationLabel: string;
-  durationHeader: "Te" | "Dur";
-  esLabel: string;
-  efLabel: string;
-  lsLabel: string;
-  lfLabel: string;
-  slackLabel: string;
+  expectedDurationLabel: string;
+  earlyStartLabel: string;
+  earlyFinishLabel: string;
+  lateStartLabel: string;
+  lateFinishLabel: string;
+  totalSlackLabel: string;
 }
 
-export interface PertPdfEdgeLine {
+export interface PertPdfConnector {
   id: string;
   predecessorId: string;
   successorId: string;
-  startX: number;
-  startY: number;
-  endX: number;
-  endY: number;
   isCritical: boolean;
-  dimmed: boolean;
-}
-
-export interface PertPdfTableRow {
-  taskId: string;
-  title: string;
-  sectorLabel: string;
-  estimatesLabel: string;
-  expectedLabel: string;
-  esLabel: string;
-  efLabel: string;
-  lsLabel: string;
-  lfLabel: string;
-  slackLabel: string;
-  isCritical: boolean;
+  points: { x: number; y: number }[];
 }
 
 export interface PertPdfLayoutResult {
-  title: string;
-  subtitle: string;
+  pageCount: number;
   hasCycle: boolean;
   cycleMessage: string | null;
-  summary: PertSummary;
-  diagramPage: { widthMm: number; heightMm: number };
-  banner: { x: number; y: number; width: number; height: number; chamfer: number };
-  tableBanner: { x: number; y: number; width: number; height: number; chamfer: number };
-  kpiY: number;
-  tableStartY: number;
+  pageWidth: number;
+  pageHeight: number;
+  title: string;
+  subtitle: string;
+  criticalPathSummary: string | null;
+  banner: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    chamfer: number;
+  };
   legendY: number;
-  canvas: { x: number; y: number; width: number; height: number };
-  nodes: PertPdfNodeBox[];
-  edges: PertPdfEdgeLine[];
-  tableRows: PertPdfTableRow[];
+  summaryY: number;
+  nodes: PertPdfNode[];
+  connectors: PertPdfConnector[];
+  summary: PertSummary;
 }
 
-function slugifyTeamName(teamName?: string): string {
-  const cleaned = (teamName || "equipe")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-  return cleaned || "equipe";
+export interface ComputePertPdfLayoutParams {
+  tasks: TaskRecord[];
+  edges: TaskEdge[];
+  teamName?: string;
+  locale?: AppLocale;
+}
+
+function distributePortOffset(slotIndex: number, totalSlots: number, maxSpanMm: number): number {
+  if (totalSlots <= 1) return 0;
+  const clampedSpan = Math.min(maxSpanMm, (totalSlots - 1) * 3.4);
+  const step = clampedSpan / (totalSlots - 1);
+  return -clampedSpan / 2 + slotIndex * step;
+}
+
+export function computePertPdfLayout({
+  tasks,
+  edges,
+  teamName,
+  locale = "pt-BR",
+}: ComputePertPdfLayoutParams): PertPdfLayoutResult {
+  const isEn = locale === "en-US";
+  const network = calculatePertNetwork(tasks, edges);
+
+  if (network.hasCycle || network.nodes.length === 0) {
+    return {
+      pageCount: 0,
+      hasCycle: network.hasCycle,
+      cycleMessage: network.cycleMessage,
+      pageWidth: 0,
+      pageHeight: 0,
+      title: "",
+      subtitle: "",
+      criticalPathSummary: null,
+      banner: { x: 0, y: 0, width: 0, height: 0, chamfer: 0 },
+      legendY: 0,
+      summaryY: 0,
+      nodes: [],
+      connectors: [],
+      summary: network.summary,
+    };
+  }
+
+  const shortIdById = new Map(tasks.map((task, idx) => [task.id, formatTaskShortId(idx)]));
+  const levels = new Map<number, PertTaskMetrics[]>();
+  for (const item of network.nodes) {
+    const list = levels.get(item.level) ?? [];
+    list.push(item);
+    levels.set(item.level, list);
+  }
+
+  const sortedLevels = [...levels.keys()].sort((a, b) => a - b);
+  const levelCount = sortedLevels.length;
+  const maxColumnSize = Math.max(...[...levels.values()].map((group) => group.length));
+
+  // Conta arestas que pulam colunas (level gap > 1) para reservar faixas externas limpas acima da grade
+  const levelById = new Map(network.nodes.map((n) => [n.task.id, n.level]));
+  const longJumpEdges = network.edges.filter(
+    (edge) => (levelById.get(edge.successorId) ?? 0) - (levelById.get(edge.predecessorId) ?? 0) > 1,
+  );
+  const topBypassPadding =
+    longJumpEdges.length > 0
+      ? Math.min(longJumpEdges.length, 6) * PERT_PDF_PAGE.bypassChannelStep + 8
+      : 4;
+
+  const gridWidth =
+    levelCount * PERT_PDF_PAGE.nodeWidth +
+    Math.max(0, levelCount - 1) * PERT_PDF_PAGE.horizontalGap;
+  const gridHeight =
+    maxColumnSize * PERT_PDF_PAGE.nodeHeight +
+    Math.max(0, maxColumnSize - 1) * PERT_PDF_PAGE.verticalGap;
+
+  const pageWidth = Number(
+    Math.max(PERT_PDF_PAGE.minWidth, gridWidth + PERT_PDF_PAGE.marginX * 2).toFixed(2),
+  );
+
+  const pertTitle = isEn ? "PERT Network & Critical Path" : "Rede PERT e Caminho Crítico";
+  const title = teamName?.trim() ? `${teamName.trim()} — ${pertTitle}` : pertTitle;
+  const bannerWidth = Math.min(Math.max(140, pageWidth * 0.48), 230);
+  const banner = {
+    x: (pageWidth - bannerWidth) / 2,
+    y: PERT_PDF_PAGE.marginTop,
+    width: bannerWidth,
+    height: PERT_PDF_PAGE.bannerHeight,
+    chamfer: 3.2,
+  };
+
+  const legendY = banner.y + banner.height + 6;
+  const summaryY = legendY + PERT_PDF_PAGE.legendHeight;
+  const gridStartX = Number(((pageWidth - gridWidth) / 2).toFixed(2));
+  const gridStartY = Number((summaryY + PERT_PDF_PAGE.summaryHeight + topBypassPadding).toFixed(2));
+
+  // Ordenação barycenter para reduzir cruzamentos, mantendo o caminho crítico alinhado no topo
+  const nodeYById = new Map<string, number>();
+  const nodes: PertPdfNode[] = [];
+
+  const getPredBarycenter = (item: PertTaskMetrics): number => {
+    const ys = item.predecessorIds
+      .map((id) => nodeYById.get(id))
+      .filter((v): v is number => v !== undefined);
+    if (ys.length === 0) return Number.POSITIVE_INFINITY;
+    return ys.reduce((acc, v) => acc + v, 0) / ys.length;
+  };
+
+  for (let colIdx = 0; colIdx < sortedLevels.length; colIdx += 1) {
+    const level = sortedLevels[colIdx];
+    const group = [...(levels.get(level) ?? [])].sort((a, b) => {
+      if (a.isCritical !== b.isCritical) return a.isCritical ? -1 : 1;
+      const baryA = getPredBarycenter(a);
+      const baryB = getPredBarycenter(b);
+      if (baryA !== baryB) return baryA - baryB;
+      if (a.earlyStart !== b.earlyStart) return a.earlyStart - b.earlyStart;
+      return a.task.title.localeCompare(b.task.title, "pt-BR");
+    });
+
+    const colHeight =
+      group.length * PERT_PDF_PAGE.nodeHeight +
+      Math.max(0, group.length - 1) * PERT_PDF_PAGE.verticalGap;
+    const offsetY = Math.max(0, (gridHeight - colHeight) / 2);
+
+    group.forEach((item, rowIdx) => {
+      const x = Number(
+        (gridStartX + colIdx * (PERT_PDF_PAGE.nodeWidth + PERT_PDF_PAGE.horizontalGap)).toFixed(2),
+      );
+      const y = Number(
+        (gridStartY + offsetY + rowIdx * (PERT_PDF_PAGE.nodeHeight + PERT_PDF_PAGE.verticalGap)).toFixed(2),
+      );
+      nodeYById.set(item.task.id, y);
+
+      const rawSector = DELIVERY_GROUP_LABELS[item.task.deliveryGroup] || item.task.deliveryGroup;
+      nodes.push({
+        id: item.task.id,
+        shortId: shortIdById.get(item.task.id) ?? formatTaskShortId(nodes.length),
+        title: item.task.title,
+        sectorLabel: isEn ? translateUiText(rawSector, locale) : rawSector,
+        level: item.level,
+        x,
+        y,
+        width: PERT_PDF_PAGE.nodeWidth,
+        height: PERT_PDF_PAGE.nodeHeight,
+        isCritical: item.isCritical,
+        expectedDurationLabel: `${formatPertDays(item.expectedDuration)}d`,
+        earlyStartLabel: formatPertDays(item.earlyStart),
+        earlyFinishLabel: formatPertDays(item.earlyFinish),
+        lateStartLabel: formatPertDays(item.lateStart),
+        lateFinishLabel: formatPertDays(item.lateFinish),
+        totalSlackLabel: `${formatPertDays(item.totalSlack)}d`,
+      });
+    });
+  }
+
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+  // Ordena saídas por Y do destino e entradas por Y da origem para eliminar cruzamentos locais
+  const outgoingBySource = new Map<string, typeof network.edges>();
+  const incomingByTarget = new Map<string, typeof network.edges>();
+  for (const edge of network.edges) {
+    if (!nodeById.has(edge.predecessorId) || !nodeById.has(edge.successorId)) continue;
+    const outList = outgoingBySource.get(edge.predecessorId) ?? [];
+    outList.push(edge);
+    outgoingBySource.set(edge.predecessorId, outList);
+
+    const inList = incomingByTarget.get(edge.successorId) ?? [];
+    inList.push(edge);
+    incomingByTarget.set(edge.successorId, inList);
+  }
+  for (const list of outgoingBySource.values()) {
+    list.sort((a, b) => (nodeById.get(a.successorId)?.y ?? 0) - (nodeById.get(b.successorId)?.y ?? 0));
+  }
+  for (const list of incomingByTarget.values()) {
+    list.sort((a, b) => (nodeById.get(a.predecessorId)?.y ?? 0) - (nodeById.get(b.predecessorId)?.y ?? 0));
+  }
+
+  // Roteia cada aresta com canal vertical exclusivo no corredor entre colunas
+  const corridorCount = new Map<string, number>();
+  let bypassIndex = 0;
+
+  const connectors: PertPdfConnector[] = [];
+  for (const edge of network.edges) {
+    const source = nodeById.get(edge.predecessorId);
+    const target = nodeById.get(edge.successorId);
+    if (!source || !target) continue;
+
+    const outList = outgoingBySource.get(edge.predecessorId) ?? [edge];
+    const inList = incomingByTarget.get(edge.successorId) ?? [edge];
+    const outSlot = Math.max(0, outList.indexOf(edge));
+    const inSlot = Math.max(0, inList.indexOf(edge));
+
+    const maxSpan = source.height - 10;
+    const x1 = Number((source.x + source.width).toFixed(2));
+    const y1 = Number(
+      (source.y + source.height / 2 + distributePortOffset(outSlot, outList.length, maxSpan)).toFixed(2),
+    );
+    const x2 = Number(target.x.toFixed(2));
+    const y2 = Number(
+      (target.y + target.height / 2 + distributePortOffset(inSlot, inList.length, maxSpan)).toFixed(2),
+    );
+
+    const levelDiff = target.level - source.level;
+    let points: { x: number; y: number }[];
+
+    if (levelDiff <= 1) {
+      const corridorKey = `${source.level}->${target.level}`;
+      const lane = corridorCount.get(corridorKey) ?? 0;
+      corridorCount.set(corridorKey, lane + 1);
+
+      const gap = Math.max(8, x2 - x1);
+      const laneSlot = lane % 6;
+      const ratio = 0.22 + (laneSlot / 5) * 0.56;
+      const midX = Number(Math.max(x1 + 3.5, Math.min(x2 - 3.5, x1 + gap * ratio)).toFixed(2));
+
+      points = [
+        { x: x1, y: y1 },
+        { x: midX, y: y1 },
+        { x: midX, y: y2 },
+        { x: x2, y: y2 },
+      ];
+    } else {
+      // Aresta pula colunas intermediárias: roteia pela faixa superior dedicada sem cruzar nós
+      const slot = bypassIndex % 6;
+      bypassIndex += 1;
+      const outX = Number((x1 + 4.5 + slot * 3.0).toFixed(2));
+      const inX = Number((x2 - (4.5 + slot * 3.0)).toFixed(2));
+      const bypassY = Number(
+        (gridStartY - 4 - slot * PERT_PDF_PAGE.bypassChannelStep).toFixed(2),
+      );
+
+      points = [
+        { x: x1, y: y1 },
+        { x: outX, y: y1 },
+        { x: outX, y: bypassY },
+        { x: inX, y: bypassY },
+        { x: inX, y: y2 },
+        { x: x2, y: y2 },
+      ];
+    }
+
+    connectors.push({
+      id: edge.id,
+      predecessorId: edge.predecessorId,
+      successorId: edge.successorId,
+      isCritical: edge.isCritical,
+      points,
+    });
+  }
+
+  // Críticas sempre renderizadas por último (por cima)
+  connectors.sort((a, b) => Number(a.isCritical) - Number(b.isCritical));
+
+  const criticalNodesOrdered = nodes
+    .filter((n) => n.isCritical)
+    .sort((a, b) => a.level - b.level || a.y - b.y);
+  const criticalPathSummary =
+    criticalNodesOrdered.length > 0
+      ? `${isEn ? "Critical path" : "Caminho crítico"}: ${criticalNodesOrdered
+          .map((n) => `[${n.shortId}] ${n.title}`)
+          .join(" -> ")}`
+      : null;
+
+  const durationText = network.summary.hasThreePointEstimates
+    ? `${formatPertDays(network.summary.projectDuration)} ± ${formatPertDays(network.summary.projectStdDev)} d`
+    : `${formatPertDays(network.summary.projectDuration)} d`;
+  const subtitle = isEn
+    ? `Min. duration (Te): ${durationText} • Critical: ${network.summary.criticalTaskCount}/${network.summary.totalTaskCount} • Dependencies: ${network.summary.dependencyCount}`
+    : `Prazo mínimo (Te): ${durationText} • Críticas: ${network.summary.criticalTaskCount}/${network.summary.totalTaskCount} • Dependências: ${network.summary.dependencyCount}`;
+
+  const pageHeight = Number(
+    Math.max(PERT_PDF_PAGE.minHeight, gridStartY + gridHeight + PERT_PDF_PAGE.marginBottom).toFixed(2),
+  );
+
+  return {
+    pageCount: 1,
+    hasCycle: false,
+    cycleMessage: null,
+    pageWidth,
+    pageHeight,
+    title,
+    subtitle,
+    criticalPathSummary,
+    banner,
+    legendY,
+    summaryY,
+    nodes,
+    connectors,
+    summary: network.summary,
+  };
 }
 
 export function buildPertPdfFilename(
@@ -115,239 +387,17 @@ export function buildPertPdfFilename(
   date = new Date(),
   locale: AppLocale = "pt-BR",
 ): string {
+  const slug =
+    (teamName || "equipe")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "equipe";
+
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const dd = String(date.getDate()).padStart(2, "0");
-  const prefix = locale === "en-US" ? "pert-network" : "rede-pert";
-  return `${prefix}-${slugifyTeamName(teamName)}-${yyyy}-${mm}-${dd}.pdf`;
-}
-
-export function computePertPdfLayout({
-  tasks,
-  edges,
-  teamName,
-  highlightCriticalOnly = false,
-  locale = "pt-BR",
-}: {
-  tasks: readonly TaskRecord[];
-  edges: readonly TaskEdge[];
-  teamName?: string;
-  highlightCriticalOnly?: boolean;
-  locale?: AppLocale;
-}): PertPdfLayoutResult {
-  const isEn = locale === "en-US";
-  const network: PertNetworkResult = calculatePertNetwork(tasks, edges);
-
-  const basePageW = PERT_PDF_PAGE.widthMm;
-  const basePageH = PERT_PDF_PAGE.heightMm;
-  const marginX = PERT_PDF_PAGE.marginX;
-  const baseContentW = basePageW - marginX * 2;
-  const footerReserve = 16;
-
-  const tableBanner = {
-    x: marginX + 24,
-    y: 10,
-    width: baseContentW - 48,
-    height: 11.5,
-    chamfer: 4.2,
-  };
-
-  // Página 1 é exclusiva do diagrama (KPIs ficam na página 2, acima da lista/tabela)
-  const kpiY = 25;
-  const tableStartY = 41;
-  const legendY = 26.5;
-  const canvasY = 31;
-
-  const title = isEn ? "PERT NETWORK & CRITICAL PATH" : "REDE PERT E CAMINHO CRÍTICO";
-  const subtitle = teamName?.trim()
-    ? `${isEn ? "Team" : "Equipe"}: ${teamName.trim()}`
-    : isEn
-      ? "Project Schedule Analysis"
-      : "Análise de Cronograma do Projeto";
-
-  if (network.hasCycle || network.nodes.length === 0) {
-    const emptyCanvas = {
-      x: marginX,
-      y: canvasY,
-      width: baseContentW,
-      height: basePageH - canvasY - footerReserve,
-    };
-    return {
-      title,
-      subtitle,
-      hasCycle: network.hasCycle,
-      cycleMessage: network.cycleMessage,
-      summary: network.summary,
-      diagramPage: { widthMm: basePageW, heightMm: basePageH },
-      banner: tableBanner,
-      tableBanner,
-      kpiY,
-      tableStartY,
-      legendY,
-      canvas: emptyCanvas,
-      nodes: [],
-      edges: [],
-      tableRows: [],
-    };
-  }
-
-  const levels = new Map<number, PertTaskMetrics[]>();
-  for (const node of network.nodes) {
-    const group = levels.get(node.level) ?? [];
-    group.push(node);
-    levels.set(node.level, group);
-  }
-
-  const sortedLevels = [...levels.keys()].sort((a, b) => a - b);
-  const colCount = Math.max(1, sortedLevels.length);
-  const maxRows = Math.max(1, ...[...levels.values()].map((group) => group.length));
-
-  const padX = 6;
-  const padY = 6;
-  const baseUsableW = baseContentW - padX * 2;
-  const baseUsableH = basePageH - canvasY - footerReserve - padY * 2;
-
-  const gapX = colCount > 1 ? Math.max(8, Math.min(14, baseUsableW * 0.04)) : 0;
-  const gapY = maxRows > 1 ? Math.max(4.5, Math.min(8, baseUsableH * 0.04)) : 0;
-
-  const rawNodeW = (baseUsableW - gapX * (colCount - 1)) / colCount;
-  const nodeW = Math.max(44, Math.min(54, rawNodeW));
-  const rawNodeH = (baseUsableH - gapY * (maxRows - 1)) / maxRows;
-  const nodeH = Math.max(22, Math.min(34, rawNodeH));
-
-  const totalGraphW = colCount * nodeW + gapX * (colCount - 1);
-  const totalGraphH = maxRows * nodeH + gapY * (maxRows - 1);
-
-  const diagramPageW = Math.max(basePageW, marginX * 2 + padX * 2 + totalGraphW);
-  const diagramPageH = Math.max(
-    basePageH,
-    canvasY + padY * 2 + totalGraphH + footerReserve
-  );
-
-  const diagramContentW = diagramPageW - marginX * 2;
-  const banner = {
-    x: marginX + Math.max(24, (diagramContentW - Math.min(diagramContentW - 48, 240)) / 2),
-    y: 10,
-    width: Math.min(diagramContentW - 48, 240),
-    height: 11.5,
-    chamfer: 4.2,
-  };
-
-  const canvas = {
-    x: marginX,
-    y: canvasY,
-    width: diagramContentW,
-    height: diagramPageH - canvasY - footerReserve,
-  };
-
-  const usableW = canvas.width - padX * 2;
-  const usableH = canvas.height - padY * 2;
-  const startGraphX = canvas.x + padX + Math.max(0, (usableW - totalGraphW) / 2);
-
-  const nodeMap = new Map<string, PertPdfNodeBox>();
-  const positionedNodes: PertPdfNodeBox[] = [];
-
-  sortedLevels.forEach((level, colIndex) => {
-    const group = [...(levels.get(level) ?? [])].sort((a, b) => {
-      if (a.isCritical !== b.isCritical) return a.isCritical ? -1 : 1;
-      if (a.earlyStart !== b.earlyStart) return a.earlyStart - b.earlyStart;
-      return a.task.title.localeCompare(b.task.title, "pt-BR");
-    });
-
-    const colHeight = group.length * nodeH + gapY * Math.max(0, group.length - 1);
-    const startColY = canvas.y + padY + Math.max(0, (usableH - colHeight) / 2);
-
-    group.forEach((metrics, rowIndex) => {
-      const rawSector = DELIVERY_GROUP_LABELS[metrics.task.deliveryGroup] ?? "";
-      const sectorLabel = isEn ? translateUiText(rawSector, locale) : rawSector;
-      const box: PertPdfNodeBox = {
-        taskId: metrics.task.id,
-        title: metrics.task.title,
-        sectorLabel,
-        level,
-        x: startGraphX + colIndex * (nodeW + gapX),
-        y: startColY + rowIndex * (nodeH + gapY),
-        width: nodeW,
-        height: nodeH,
-        isCritical: metrics.isCritical,
-        dimmed: highlightCriticalOnly && !metrics.isCritical,
-        durationHeader: metrics.durationSource === "pert" ? "Te" : "Dur",
-        durationLabel: `${formatPertDays(metrics.expectedDuration)}d`,
-        esLabel: formatPertDays(metrics.earlyStart),
-        efLabel: formatPertDays(metrics.earlyFinish),
-        lsLabel: formatPertDays(metrics.lateStart),
-        lfLabel: formatPertDays(metrics.lateFinish),
-        slackLabel: `${formatPertDays(metrics.totalSlack)}d`,
-      };
-      nodeMap.set(metrics.task.id, box);
-      positionedNodes.push(box);
-    });
-  });
-
-  const positionedEdges: PertPdfEdgeLine[] = network.edges
-    .map((edge: PertEdgeMetrics) => {
-      const source = nodeMap.get(edge.predecessorId);
-      const target = nodeMap.get(edge.successorId);
-      if (!source || !target) return null;
-      return {
-        id: edge.id,
-        predecessorId: edge.predecessorId,
-        successorId: edge.successorId,
-        startX: source.x + source.width,
-        startY: source.y + source.height / 2,
-        endX: target.x,
-        endY: target.y + target.height / 2,
-        isCritical: edge.isCritical,
-        dimmed: highlightCriticalOnly && !edge.isCritical,
-      };
-    })
-    .filter((item): item is PertPdfEdgeLine => item !== null);
-
-  const tableRows: PertPdfTableRow[] = [...network.nodes]
-    .sort((a, b) => {
-      if (a.isCritical !== b.isCritical) return a.isCritical ? -1 : 1;
-      if (a.earlyStart !== b.earlyStart) return a.earlyStart - b.earlyStart;
-      return a.task.title.localeCompare(b.task.title, "pt-BR");
-    })
-    .map((metrics) => {
-      const rawSector = DELIVERY_GROUP_LABELS[metrics.task.deliveryGroup] ?? "";
-      const sectorLabel = isEn ? translateUiText(rawSector, locale) : rawSector;
-      const estimatesLabel =
-        metrics.optimisticDays != null &&
-        metrics.mostLikelyDays != null &&
-        metrics.pessimisticDays != null
-          ? `${metrics.optimisticDays} / ${metrics.mostLikelyDays} / ${metrics.pessimisticDays}`
-          : "—";
-      return {
-        taskId: metrics.task.id,
-        title: metrics.task.title,
-        sectorLabel,
-        estimatesLabel,
-        expectedLabel: `${formatPertDays(metrics.expectedDuration)} d`,
-        esLabel: formatPertDays(metrics.earlyStart),
-        efLabel: formatPertDays(metrics.earlyFinish),
-        lsLabel: formatPertDays(metrics.lateStart),
-        lfLabel: formatPertDays(metrics.lateFinish),
-        slackLabel: `${formatPertDays(metrics.totalSlack)} d`,
-        isCritical: metrics.isCritical,
-      };
-    });
-
-  return {
-    title,
-    subtitle,
-    hasCycle: false,
-    cycleMessage: null,
-    summary: network.summary,
-    diagramPage: { widthMm: diagramPageW, heightMm: diagramPageH },
-    banner,
-    tableBanner,
-    kpiY,
-    tableStartY,
-    legendY,
-    canvas,
-    nodes: positionedNodes,
-    edges: positionedEdges,
-    tableRows,
-  };
+  const prefix = locale === "en-US" ? "pert-critical-path" : "pert-caminho-critico";
+  return `${prefix}-${slug}-${yyyy}-${mm}-${dd}.pdf`;
 }

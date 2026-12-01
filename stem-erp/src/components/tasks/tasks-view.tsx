@@ -77,7 +77,7 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
 
   async function handleExportPertPdf() {
     if (!workspace || visible.length === 0) {
-      toast.error("Não há atividades na rede PERT para exportar.");
+      toast.error("Não há atividades na Rede PERT para exportar.");
       return;
     }
 
@@ -88,12 +88,12 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
         edges: workspace.edges,
         teamName: shell.activeTeam?.name,
       });
-      toast.success(`PDF do PERT exportado: ${filename}`);
+      toast.success(`PDF da Rede PERT exportado: ${filename}`);
     } catch (error) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Não foi possível gerar o PDF da rede PERT.",
+          : "Não foi possível gerar o PDF da Rede PERT.",
       );
     } finally {
       setIsExportingPdf(false);
@@ -148,7 +148,7 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
                 onClick={viewId === "pert" ? handleExportPertPdf : handleExportGanttPdf}
                 disabled={isExportingPdf || !workspace || visible.length === 0}
                 className="w-full sm:w-auto gap-2 text-xs font-semibold cursor-pointer shrink-0 shadow-2xs"
-                aria-label={viewId === "pert" ? "Exportar PERT em PDF" : "Exportar Gantt em PDF"}
+                aria-label={viewId === "pert" ? "Exportar Rede PERT em PDF" : "Exportar Gantt em PDF"}
               >
                 {isExportingPdf ? (
                   <Loader2 className="h-4 w-4 animate-spin" />

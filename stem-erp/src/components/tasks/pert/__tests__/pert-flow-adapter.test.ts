@@ -58,6 +58,10 @@ describe("PERT React Flow Adapter (buildPertFlowGraph)", () => {
     const slackEdge = graph.edges.find((e) => e.id === "A->C")!;
     assert.equal(criticalEdge.animated, true);
     assert.equal(slackEdge.animated, false);
+    const critOffset = (criticalEdge as { pathOptions?: { offset?: number } }).pathOptions?.offset;
+    const slackOffset = (slackEdge as { pathOptions?: { offset?: number } }).pathOptions?.offset;
+    assert.ok(typeof critOffset === "number" && typeof slackOffset === "number");
+    assert.notEqual(critOffset, slackOffset, "Arestas no mesmo corredor devem ter offsets distintos");
   });
 
   it("returns empty graph when network has a cycle", () => {

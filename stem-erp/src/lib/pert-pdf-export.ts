@@ -4,45 +4,38 @@ import {
   resolveTranslatedPdfText,
   translatePdfTexts,
 } from "@/lib/i18n/pdf-translate-client";
-import { formatPertDays } from "@/lib/pert-engine";
+import type { TaskEdge, TaskRecord } from "@/types/tasks";
 import {
   buildPertPdfFilename,
   computePertPdfLayout,
   PERT_PDF_PAGE,
   PERT_PDF_PALETTE,
-  type PertPdfEdgeLine,
+  type PertPdfConnector,
   type PertPdfLayoutResult,
-  type PertPdfNodeBox,
-} from "@/lib/pert-pdf-layout";
-import type { TaskEdge, TaskRecord } from "@/types/tasks";
+  type PertPdfNode,
+} from "./pert-pdf-layout";
 
 export interface ExportPertPdfParams {
-  tasks: readonly TaskRecord[];
-  edges: readonly TaskEdge[];
+  tasks: TaskRecord[];
+  edges: TaskEdge[];
   teamName?: string;
-  highlightCriticalOnly?: boolean;
   locale?: AppLocale;
 }
 
-function truncateTextToWidth(doc: jsPDF, text: string, maxWidthMm: number): string {
+function truncateText(doc: jsPDF, text: string, maxWidthMm: number): string {
   if (maxWidthMm <= 2) return "";
   if (doc.getTextWidth(text) <= maxWidthMm) return text;
-
   const ellipsis = "…";
   const ellipsisW = doc.getTextWidth(ellipsis);
-  let result = text;
-  while (result.length > 1 && doc.getTextWidth(result) + ellipsisW > maxWidthMm) {
-    result = result.slice(0, -1);
+  let out = text;
+  while (out.length > 1 && doc.getTextWidth(out) + ellipsisW > maxWidthMm) {
+    out = out.slice(0, -1);
   }
-  return result.trimEnd() + ellipsis;
+  return out.trimEnd() + ellipsis;
 }
 
-function drawChamferedBanner(
-  doc: jsPDF,
-  banner: PertPdfLayoutResult["banner"],
-  title: string,
-): void {
-  const { x, y, width, height, chamfer } = banner;
+function drawBanner(doc: jsPDF, layout: PertPdfLayoutResult): void {
+  const { x, y, width, height, chamfer } = layout.banner;
   const c = Math.min(chamfer, width / 4, height / 2.2);
 
   doc.setFillColor(...PERT_PDF_PALETTE.headerFill);
@@ -57,391 +50,195 @@ function drawChamferedBanner(
     [0, -(height - c)],
     [c, -c],
   ];
-
   doc.lines(vectors, x + c, y, [1, 1], "FD", true);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
   doc.setTextColor(...PERT_PDF_PALETTE.headerText);
-  doc.text(title, x + width / 2, y + height / 2 + 1.3, { align: "center" });
+  doc.text(layout.title, x + width / 2, y + height / 2 + 1.3, { align: "center" });
 }
 
-function drawKpiRow(
+function drawLegendAndSummary(
   doc: jsPDF,
   layout: PertPdfLayoutResult,
   locale: AppLocale,
 ): void {
   const isEn = locale === "en-US";
-  const { summary } = layout;
-  const durationDisplay = summary.hasThreePointEstimates
-    ? `${formatPertDays(summary.projectDuration)} ± ${formatPertDays(summary.projectStdDev)} d`
-    : `${formatPertDays(summary.projectDuration)} d`;
-
-  const cards = [
-    {
-      label: isEn ? "Min. Duration (Te)" : "Prazo Mínimo (Te)",
-      value: durationDisplay,
-      isCritical: false,
-    },
-    {
-      label: isEn ? "Critical Path" : "Caminho Crítico",
-      value: `${summary.criticalTaskCount} / ${summary.totalTaskCount}`,
-      isCritical: true,
-    },
-    {
-      label: isEn ? "Max Slack" : "Maior Folga",
-      value: `${formatPertDays(summary.maxSlack)} d`,
-      isCritical: false,
-    },
-    {
-      label: isEn ? "Parallel Width" : "Frentes Paralelas",
-      value: String(summary.parallelMaxWidth),
-      isCritical: false,
-    },
-  ];
-
-  const startX = PERT_PDF_PAGE.marginX;
-  const tableWidth = PERT_PDF_PAGE.widthMm - PERT_PDF_PAGE.marginX * 2;
-  const gap = 4;
-  const cardW = (tableWidth - gap * (cards.length - 1)) / cards.length;
-  const cardH = 12;
-
-  cards.forEach((card, index) => {
-    const x = startX + index * (cardW + gap);
-    const y = layout.kpiY;
-
-    doc.setFillColor(...PERT_PDF_PALETTE.white);
-    doc.setDrawColor(...PERT_PDF_PALETTE.gridBorder);
-    doc.setLineWidth(0.28);
-    doc.roundedRect(x, y, cardW, cardH, 1.5, 1.5, "FD");
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.8);
-    doc.setTextColor(...PERT_PDF_PALETTE.labelMuted);
-    doc.text(card.label, x + 3, y + 4.4, { align: "left" });
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(
-      ...(card.isCritical ? PERT_PDF_PALETTE.criticalText : PERT_PDF_PALETTE.labelTitle),
-    );
-    doc.text(card.value, x + 3, y + 9.6, { align: "left" });
-  });
-}
-
-function drawLegendRow(
-  doc: jsPDF,
-  layout: PertPdfLayoutResult,
-  locale: AppLocale,
-): void {
-  const isEn = locale === "en-US";
+  const leftX = PERT_PDF_PAGE.marginX;
+  const rightX = layout.pageWidth - PERT_PDF_PAGE.marginX;
   const y = layout.legendY;
-  let cursorX = layout.canvas.x;
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.4);
 
-  // Critical path pill
-  doc.setFillColor(...PERT_PDF_PALETTE.criticalHeaderFill);
-  doc.setDrawColor(...PERT_PDF_PALETTE.criticalBorder);
-  doc.setLineWidth(0.35);
-  doc.roundedRect(cursorX, y - 2.7, 5.5, 3.4, 1.4, 1.4, "FD");
+  // Legenda Caminho Crítico
+  doc.setDrawColor(...PERT_PDF_PALETTE.edgeCritical);
+  doc.setFillColor(...PERT_PDF_PALETTE.edgeCritical);
+  doc.setLineWidth(0.65);
+  doc.line(leftX, y - 1, leftX + 6, y - 1);
+  doc.triangle(leftX + 7.4, y - 1, leftX + 5.6, y - 2.1, leftX + 5.6, y + 0.1, "F");
   doc.setTextColor(...PERT_PDF_PALETTE.criticalText);
-  const criticalText = isEn ? "Critical path (slack 0)" : "Caminho crítico (folga 0)";
-  doc.text(criticalText, cursorX + 7, y, { align: "left" });
-  cursorX += 7 + doc.getTextWidth(criticalText) + 7;
+  const critLabel = isEn ? "Critical path (slack 0)" : "Caminho crítico (folga 0)";
+  doc.text(critLabel, leftX + 9.2, y, { align: "left" });
 
-  // Non-critical pill
-  doc.setFillColor(...PERT_PDF_PALETTE.normalHeaderFill);
-  doc.setDrawColor(...PERT_PDF_PALETTE.normalBorder);
-  doc.roundedRect(cursorX, y - 2.7, 5.5, 3.4, 1.4, 1.4, "FD");
-  doc.setTextColor(...PERT_PDF_PALETTE.labelTitle);
-  const normalText = isEn ? "Activity with slack" : "Atividade com folga";
-  doc.text(normalText, cursorX + 7, y, { align: "left" });
+  const nextX = leftX + 9.2 + doc.getTextWidth(critLabel) + 7;
+  doc.setDrawColor(...PERT_PDF_PALETTE.edgeNormal);
+  doc.setFillColor(...PERT_PDF_PALETTE.edgeNormal);
+  doc.setLineWidth(0.4);
+  doc.line(nextX, y - 1, nextX + 6, y - 1);
+  doc.triangle(nextX + 7.2, y - 1, nextX + 5.6, y - 1.9, nextX + 5.6, y - 0.1, "F");
+  doc.setTextColor(...PERT_PDF_PALETTE.titleText);
+  const slackLabel = isEn ? "Task with slack" : "Atividade com folga";
+  doc.text(slackLabel, nextX + 9.0, y, { align: "left" });
 
-  // Team / subtitle on right
+  // Métricas à direita
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.4);
-  doc.setTextColor(...PERT_PDF_PALETTE.labelMuted);
-  doc.text(layout.subtitle, layout.canvas.x + layout.canvas.width, y, { align: "right" });
+  doc.setTextColor(...PERT_PDF_PALETTE.mutedText);
+  doc.text(layout.subtitle, rightX, y, { align: "right" });
+
+  // Faixa do Caminho Crítico
+  if (layout.criticalPathSummary) {
+    const boxY = layout.summaryY - 3.2;
+    const boxW = rightX - leftX;
+    doc.setFillColor(...PERT_PDF_PALETTE.criticalCardFill);
+    doc.setDrawColor(254, 202, 202);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(leftX, boxY, boxW, 5.6, 1.4, 1.4, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...PERT_PDF_PALETTE.criticalText);
+    doc.text(truncateText(doc, layout.criticalPathSummary, boxW - 6), leftX + 3, boxY + 3.7, {
+      align: "left",
+    });
+  }
 }
 
-function drawPertEdge(doc: jsPDF, edge: PertPdfEdgeLine): void {
-  const color = edge.isCritical
-    ? PERT_PDF_PALETTE.criticalBorder
-    : edge.dimmed
-      ? PERT_PDF_PALETTE.dimmedBorder
-      : PERT_PDF_PALETTE.normalEdge;
+function drawPertConnector(doc: jsPDF, connector: PertPdfConnector): void {
+  if (connector.points.length < 2) return;
+
+  const color = connector.isCritical
+    ? PERT_PDF_PALETTE.edgeCritical
+    : PERT_PDF_PALETTE.edgeNormal;
+
+  if (connector.isCritical) {
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(1.3);
+    for (let i = 0; i < connector.points.length - 1; i += 1) {
+      const p1 = connector.points[i];
+      const p2 = connector.points[i + 1];
+      doc.line(p1.x, p1.y, p2.x, p2.y);
+    }
+  }
 
   doc.setDrawColor(...color);
   doc.setFillColor(...color);
-  doc.setLineWidth(edge.isCritical ? 0.55 : 0.3);
+  doc.setLineWidth(connector.isCritical ? 0.65 : 0.36);
 
-  const midX = edge.startX + Math.max(2.5, (edge.endX - edge.startX) / 2);
-  doc.line(edge.startX, edge.startY, midX, edge.startY);
-  doc.line(midX, edge.startY, midX, edge.endY);
-  doc.line(midX, edge.endY, edge.endX - 1.4, edge.endY);
+  for (let i = 0; i < connector.points.length - 1; i += 1) {
+    const p1 = connector.points[i];
+    const p2 = connector.points[i + 1];
+    doc.line(p1.x, p1.y, p2.x, p2.y);
+  }
 
-  // Arrowhead pointing right at (edge.endX, edge.endY)
-  const arrowSize = edge.isCritical ? 1.5 : 1.2;
+  const start = connector.points[0];
+  doc.circle(start.x, start.y, connector.isCritical ? 0.78 : 0.56, "F");
+
+  const end = connector.points[connector.points.length - 1];
+  const arrowLen = connector.isCritical ? 2.5 : 2.0;
+  const arrowHalfH = connector.isCritical ? 1.35 : 1.05;
   doc.triangle(
-    edge.endX,
-    edge.endY,
-    edge.endX - arrowSize * 1.4,
-    edge.endY - arrowSize * 0.75,
-    edge.endX - arrowSize * 1.4,
-    edge.endY + arrowSize * 0.75,
+    end.x,
+    end.y,
+    end.x - arrowLen,
+    end.y - arrowHalfH,
+    end.x - arrowLen,
+    end.y + arrowHalfH,
     "F",
   );
 }
 
-function drawPertNode(
-  doc: jsPDF,
-  node: PertPdfNodeBox,
-  translatedTitle: string,
-  locale: AppLocale,
-): void {
+function drawPertNode(doc: jsPDF, node: PertPdfNode, locale: AppLocale): void {
   const isEn = locale === "en-US";
-  const { x, y, width, height } = node;
-  const bandH = Math.min(6.8, height * 0.28);
-  const colW = width / 3;
+  const topRowH = 6.5;
+  const bottomRowH = 6.5;
+  const colW = node.width / 3;
 
-  const borderColor = node.isCritical
-    ? PERT_PDF_PALETTE.criticalBorder
-    : node.dimmed
-      ? PERT_PDF_PALETTE.dimmedBorder
-      : PERT_PDF_PALETTE.normalBorder;
+  const fill = node.isCritical ? PERT_PDF_PALETTE.criticalCardFill : PERT_PDF_PALETTE.cardFill;
+  const border = node.isCritical ? PERT_PDF_PALETTE.criticalBorder : PERT_PDF_PALETTE.cardBorder;
   const headerFill = node.isCritical
     ? PERT_PDF_PALETTE.criticalHeaderFill
-    : PERT_PDF_PALETTE.normalHeaderFill;
-  const footerFill = node.isCritical
-    ? PERT_PDF_PALETTE.criticalFooterFill
-    : PERT_PDF_PALETTE.normalFooterFill;
+    : PERT_PDF_PALETTE.cardHeaderFill;
 
-  // Card background
-  doc.setFillColor(...PERT_PDF_PALETTE.white);
-  doc.setDrawColor(...borderColor);
-  doc.setLineWidth(node.isCritical ? 0.5 : 0.28);
-  doc.roundedRect(x, y, width, height, 1.4, 1.4, "FD");
+  // Cartão base
+  doc.setFillColor(...fill);
+  doc.setDrawColor(...border);
+  doc.setLineWidth(node.isCritical ? 0.6 : 0.35);
+  doc.roundedRect(node.x, node.y, node.width, node.height, 2.2, 2.2, "FD");
 
-  // Top & bottom metric bands
+  // Faixa superior (ES | Te | EF)
   doc.setFillColor(...headerFill);
-  doc.rect(x + 0.2, y + 0.2, width - 0.4, bandH, "F");
+  doc.rect(node.x + 0.3, node.y + 0.3, node.width - 0.6, topRowH - 0.3, "F");
+  doc.setDrawColor(...border);
+  doc.setLineWidth(0.25);
+  doc.line(node.x, node.y + topRowH, node.x + node.width, node.y + topRowH);
+  doc.line(node.x + colW, node.y, node.x + colW, node.y + topRowH);
+  doc.line(node.x + colW * 2, node.y, node.x + colW * 2, node.y + topRowH);
 
-  doc.setFillColor(...footerFill);
-  doc.rect(x + 0.2, y + height - bandH - 0.2, width - 0.4, bandH, "F");
+  // Faixa inferior (LS | Folga | LF)
+  const bottomY = node.y + node.height - bottomRowH;
+  doc.line(node.x, bottomY, node.x + node.width, bottomY);
+  doc.line(node.x + colW, bottomY, node.x + colW, node.y + node.height);
+  doc.line(node.x + colW * 2, bottomY, node.x + colW * 2, node.y + node.height);
 
-  // Internal dividers
-  doc.setDrawColor(...borderColor);
-  doc.setLineWidth(0.2);
-  doc.line(x, y + bandH, x + width, y + bandH);
-  doc.line(x, y + height - bandH, x + width, y + height - bandH);
-  doc.line(x + colW, y, x + colW, y + bandH);
-  doc.line(x + colW * 2, y, x + colW * 2, y + bandH);
-  doc.line(x + colW, y + height - bandH, x + colW, y + height);
-  doc.line(x + colW * 2, y + height - bandH, x + colW * 2, y + height);
-
-  const labelFontSize = Math.max(4.6, Math.min(5.6, bandH * 0.72));
-  const valueFontSize = Math.max(5.2, Math.min(6.4, bandH * 0.85));
-
-  const topCells = [
-    { label: "ES", value: node.esLabel },
-    { label: node.durationHeader, value: node.durationLabel },
-    { label: "EF", value: node.efLabel },
-  ];
-
-  topCells.forEach((cell, idx) => {
-    const cx = x + colW * idx + colW / 2;
+  const drawMetricCell = (colIndex: number, yTop: number, label: string, value: string, highlight = false) => {
+    const cx = node.x + colW * colIndex + colW / 2;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(labelFontSize);
-    doc.setTextColor(...(node.dimmed ? PERT_PDF_PALETTE.dimmedText : PERT_PDF_PALETTE.labelMuted));
-    doc.text(cell.label, cx, y + bandH * 0.42, { align: "center" });
+    doc.setFontSize(5.0);
+    doc.setTextColor(...PERT_PDF_PALETTE.mutedText);
+    doc.text(label, cx, yTop + 2.3, { align: "center" });
 
-    doc.setFontSize(valueFontSize);
-    doc.setTextColor(...(node.dimmed ? PERT_PDF_PALETTE.dimmedText : PERT_PDF_PALETTE.labelTitle));
-    doc.text(cell.value, cx, y + bandH * 0.86, { align: "center" });
-  });
-
-  // Center body: task title + sector
-  const bodyCenterY = y + height / 2;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(Math.max(5.8, Math.min(7.2, height * 0.24)));
-  doc.setTextColor(...(node.dimmed ? PERT_PDF_PALETTE.dimmedText : PERT_PDF_PALETTE.labelTitle));
-  const fittedTitle = truncateTextToWidth(doc, translatedTitle, width - 3.6);
-  doc.text(fittedTitle, x + 1.8, bodyCenterY - 0.5, { align: "left" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(Math.max(5, Math.min(6, height * 0.2)));
-  doc.setTextColor(
-    ...(node.isCritical
-      ? PERT_PDF_PALETTE.criticalText
-      : node.dimmed
-        ? PERT_PDF_PALETTE.dimmedText
-        : PERT_PDF_PALETTE.labelMuted),
-  );
-  const metaText = node.isCritical
-    ? `${node.sectorLabel} · ${isEn ? "Critical" : "Crítica"}`
-    : node.sectorLabel;
-  doc.text(truncateTextToWidth(doc, metaText, width - 3.6), x + 1.8, bodyCenterY + 3.1, {
-    align: "left",
-  });
-
-  const bottomCells = [
-    { label: "LS", value: node.lsLabel },
-    { label: isEn ? "Slack" : "Folga", value: node.slackLabel },
-    { label: "LF", value: node.lfLabel },
-  ];
-
-  bottomCells.forEach((cell, idx) => {
-    const cx = x + colW * idx + colW / 2;
-    const bandTop = y + height - bandH;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(labelFontSize);
-    doc.setTextColor(...(node.dimmed ? PERT_PDF_PALETTE.dimmedText : PERT_PDF_PALETTE.labelMuted));
-    doc.text(cell.label, cx, bandTop + bandH * 0.42, { align: "center" });
-
-    doc.setFontSize(valueFontSize);
-    doc.setTextColor(
-      ...(idx === 1 && node.isCritical
-        ? PERT_PDF_PALETTE.criticalText
-        : node.dimmed
-          ? PERT_PDF_PALETTE.dimmedText
-          : PERT_PDF_PALETTE.labelTitle),
-    );
-    doc.text(cell.value, cx, bandTop + bandH * 0.86, { align: "center" });
-  });
-}
-
-function drawFooter(
-  doc: jsPDF,
-  pageNumber: number,
-  pageCount: number,
-  subtitle: string,
-  formattedDate: string,
-  locale: AppLocale,
-): void {
-  const isEn = locale === "en-US";
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const y = pageHeight - 7.5;
-
-  doc.setDrawColor(...PERT_PDF_PALETTE.gridBorder);
-  doc.setLineWidth(0.2);
-  doc.line(PERT_PDF_PAGE.marginX, y - 3.5, pageWidth - PERT_PDF_PAGE.marginX, y - 3.5);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.2);
-  doc.setTextColor(...PERT_PDF_PALETTE.labelMuted);
-  doc.text(
-    isEn
-      ? `${subtitle} • PERT Network • Issued on ${formattedDate}`
-      : `${subtitle} • Rede PERT • Emitido em ${formattedDate}`,
-    PERT_PDF_PAGE.marginX,
-    y,
-    { align: "left" },
-  );
-  doc.text(
-    isEn ? `Page ${pageNumber} of ${pageCount}` : `Página ${pageNumber} de ${pageCount}`,
-    pageWidth - PERT_PDF_PAGE.marginX,
-    y,
-    { align: "right" },
-  );
-}
-
-function drawSummaryTablePages(
-  doc: jsPDF,
-  layout: PertPdfLayoutResult,
-  translations: ReadonlyMap<string, string>,
-  locale: AppLocale,
-): void {
-  if (layout.tableRows.length === 0) return;
-
-  const isEn = locale === "en-US";
-  const startX = PERT_PDF_PAGE.marginX;
-  const tableW = PERT_PDF_PAGE.widthMm - PERT_PDF_PAGE.marginX * 2;
-  const rowH = 7.4;
-
-  const cols = [
-    { label: isEn ? "Activity" : "Atividade", width: 82, align: "left" as const },
-    { label: isEn ? "Sector" : "Setor", width: 42, align: "left" as const },
-    { label: "O / M / P", width: 26, align: "center" as const },
-    { label: "Te", width: 18, align: "center" as const },
-    { label: "ES", width: 16, align: "center" as const },
-    { label: "EF", width: 16, align: "center" as const },
-    { label: "LS", width: 16, align: "center" as const },
-    { label: "LF", width: 16, align: "center" as const },
-    { label: isEn ? "Slack" : "Folga", width: 19, align: "center" as const },
-    { label: isEn ? "Path" : "Caminho", width: tableW - 251, align: "center" as const },
-  ];
-
-  const drawTableHeader = (y: number): number => {
-    doc.setFillColor(...PERT_PDF_PALETTE.headerFill);
-    doc.rect(startX, y, tableW, 8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.2);
-    doc.setTextColor(...PERT_PDF_PALETTE.headerText);
-
-    let cx = startX;
-    for (const col of cols) {
-      const textX = col.align === "center" ? cx + col.width / 2 : cx + 2.5;
-      doc.text(col.label, textX, y + 5.2, { align: col.align });
-      cx += col.width;
-    }
-    return y + 8;
+    doc.setFontSize(6.4);
+    doc.setTextColor(...(highlight ? PERT_PDF_PALETTE.criticalText : PERT_PDF_PALETTE.titleText));
+    doc.text(value, cx, yTop + 5.2, { align: "center" });
   };
 
-  doc.addPage("a4", "landscape");
-  drawChamferedBanner(doc, layout.tableBanner, layout.title);
-  drawKpiRow(doc, layout, locale);
-  let cursorY = drawTableHeader(layout.tableStartY);
+  drawMetricCell(0, node.y, "ES", node.earlyStartLabel);
+  drawMetricCell(1, node.y, "Te", node.expectedDurationLabel, node.isCritical);
+  drawMetricCell(2, node.y, "EF", node.earlyFinishLabel);
 
-  layout.tableRows.forEach((row, index) => {
-    if (cursorY + rowH > PERT_PDF_PAGE.heightMm - 16) {
-      doc.addPage("a4", "landscape");
-      drawChamferedBanner(doc, layout.tableBanner, layout.title);
-      cursorY = drawTableHeader(26);
-    }
+  drawMetricCell(0, bottomY, "LS", node.lateStartLabel);
+  drawMetricCell(1, bottomY, isEn ? "SLACK" : "FOLGA", node.totalSlackLabel, node.isCritical);
+  drawMetricCell(2, bottomY, "LF", node.lateFinishLabel);
 
-    const rowFill = row.isCritical
-      ? PERT_PDF_PALETTE.criticalFooterFill
-      : index % 2 === 0
-        ? PERT_PDF_PALETTE.white
-        : PERT_PDF_PALETTE.zebraFill;
-    doc.setFillColor(...rowFill);
-    doc.setDrawColor(...PERT_PDF_PALETTE.gridLine);
-    doc.setLineWidth(0.18);
-    doc.rect(startX, cursorY, tableW, rowH, "FD");
+  // Corpo central: badge [A] + título + setor
+  const bodyY = node.y + topRowH;
+  const badgeW = 6.2;
+  const badgeH = 4.2;
+  const badgeX = node.x + 2.2;
+  const badgeY = bodyY + 2.0;
 
-    const title = resolveTranslatedPdfText(row.title, translations, locale);
-    const values = [
-      title,
-      row.sectorLabel,
-      row.estimatesLabel,
-      row.expectedLabel,
-      row.esLabel,
-      row.efLabel,
-      row.lsLabel,
-      row.lfLabel,
-      row.slackLabel,
-      row.isCritical ? (isEn ? "Critical" : "Crítico") : isEn ? "With slack" : "Com folga",
-    ];
+  doc.setFillColor(...(node.isCritical ? PERT_PDF_PALETTE.criticalBorder : PERT_PDF_PALETTE.headerFill));
+  doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 1.0, 1.0, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(6.2);
+  doc.setTextColor(255, 255, 255);
+  doc.text(node.shortId, badgeX + badgeW / 2, badgeY + 2.9, { align: "center" });
 
-    let cx = startX;
-    cols.forEach((col, colIdx) => {
-      doc.setFont("helvetica", colIdx === 0 || (colIdx === 9 && row.isCritical) ? "bold" : "normal");
-      doc.setFontSize(7.2);
-      doc.setTextColor(
-        ...(row.isCritical && (colIdx === 8 || colIdx === 9)
-          ? PERT_PDF_PALETTE.criticalText
-          : PERT_PDF_PALETTE.labelTitle),
-      );
-      const cellText = truncateTextToWidth(doc, values[colIdx] ?? "", col.width - 4);
-      const textX = col.align === "center" ? cx + col.width / 2 : cx + 2.5;
-      doc.text(cellText, textX, cursorY + 4.9, { align: col.align });
-      cx += col.width;
-    });
+  const titleX = badgeX + badgeW + 1.8;
+  const titleMaxW = node.width - (badgeW + 6.2);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.1);
+  doc.setTextColor(...(node.isCritical ? PERT_PDF_PALETTE.criticalText : PERT_PDF_PALETTE.titleText));
+  doc.text(truncateText(doc, node.title, titleMaxW), titleX, bodyY + 5.0, { align: "left" });
 
-    cursorY += rowH;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(5.8);
+  doc.setTextColor(...PERT_PDF_PALETTE.mutedText);
+  doc.text(truncateText(doc, node.sectorLabel, node.width - 4.4), node.x + 2.2, bodyY + 10.4, {
+    align: "left",
   });
 }
 
@@ -449,84 +246,114 @@ export async function exportPertToPdf({
   tasks,
   edges,
   teamName,
-  highlightCriticalOnly = false,
   locale,
-}: ExportPertPdfParams): Promise<{ filename: string }> {
-  const activeLocale = locale ?? getStoredLocale();
+}: ExportPertPdfParams): Promise<{
+  filename: string;
+  pageCount: number;
+  translationFallback?: boolean;
+}> {
+  const resolvedLocale = locale ?? getStoredLocale();
+  const isEn = resolvedLocale === "en-US";
+
+  if (tasks.length === 0) {
+    throw new Error(
+      isEn
+        ? "There are no active tasks to export."
+        : "Não há atividades ativas para exportar.",
+    );
+  }
+
+  let localizedTasks = tasks;
+  let translationFallback = false;
+
+  if (isEn) {
+    const translated = await translatePdfTexts(
+      tasks.map((task) => task.title),
+      {
+        locale: resolvedLocale,
+        context: "PERT Critical Path Network PDF (engineering and project management tasks)",
+      },
+    );
+    translationFallback = translated.usedFallback;
+    localizedTasks = tasks.map((task) => ({
+      ...task,
+      title: resolveTranslatedPdfText(task.title, translated.translations, resolvedLocale),
+    }));
+  }
+
   const layout = computePertPdfLayout({
-    tasks,
+    tasks: localizedTasks,
     edges,
     teamName,
-    highlightCriticalOnly,
-    locale: activeLocale,
+    locale: resolvedLocale,
   });
 
   if (layout.hasCycle) {
-    throw new Error(layout.cycleMessage ?? "Dependência circular detectada na rede PERT.");
+    throw new Error(
+      layout.cycleMessage ??
+        (isEn
+          ? "Circular dependency detected. Remove the cycle before exporting."
+          : "Dependência circular detectada. Remova o ciclo antes de exportar."),
+    );
   }
 
-  if (layout.nodes.length === 0) {
-    throw new Error("Não há atividades ativas para exportar no gráfico PERT.");
-  }
-
-  const { translations } = await translatePdfTexts(
-    layout.nodes.map((node) => node.title),
-    {
-      locale: activeLocale,
-      context: "PERT Network PDF (engineering and project management tasks)",
-    },
-  );
-
-  const { jsPDF } = await import("jspdf");
-  const isDiagramLandscape = layout.diagramPage.widthMm >= layout.diagramPage.heightMm;
-  const doc = new jsPDF({
-    orientation: isDiagramLandscape ? "landscape" : "portrait",
+  const { jsPDF: JsPdfCtor } = await import("jspdf");
+  const orientation = layout.pageWidth >= layout.pageHeight ? "landscape" : "portrait";
+  const doc = new JsPdfCtor({
+    orientation,
     unit: "mm",
-    format: [layout.diagramPage.widthMm, layout.diagramPage.heightMm],
+    format: [layout.pageWidth, layout.pageHeight],
+    compress: true,
   });
 
-  // Page 1: Apenas o Diagrama vetorial da Rede PERT (sem KPIs e sem cortes)
-  drawChamferedBanner(doc, layout.banner, layout.title);
-  drawLegendRow(doc, layout, activeLocale);
+  const now = new Date();
+  const formattedDate = now.toLocaleDateString(resolvedLocale);
 
-  // Canvas frame
-  doc.setFillColor(...PERT_PDF_PALETTE.zebraFill);
-  doc.setDrawColor(...PERT_PDF_PALETTE.gridBorder);
-  doc.setLineWidth(0.3);
-  doc.roundedRect(
-    layout.canvas.x,
-    layout.canvas.y,
-    layout.canvas.width,
-    layout.canvas.height,
-    2,
-    2,
-    "FD",
+  drawBanner(doc, layout);
+  drawLegendAndSummary(doc, layout, resolvedLocale);
+
+  // 1. Conectores não-críticos primeiro
+  for (const connector of layout.connectors.filter((c) => !c.isCritical)) {
+    drawPertConnector(doc, connector);
+  }
+
+  // 2. Nós da Rede PERT
+  for (const node of layout.nodes) {
+    drawPertNode(doc, node, resolvedLocale);
+  }
+
+  // 3. Conectores críticos por cima com halo branco para leitura impecável
+  for (const connector of layout.connectors.filter((c) => c.isCritical)) {
+    drawPertConnector(doc, connector);
+  }
+
+  // Rodapé
+  const footerLineY = layout.pageHeight - 11.5;
+  const footerTextY = layout.pageHeight - 7.5;
+  doc.setDrawColor(214, 224, 238);
+  doc.setLineWidth(0.25);
+  doc.line(
+    PERT_PDF_PAGE.marginX,
+    footerLineY,
+    layout.pageWidth - PERT_PDF_PAGE.marginX,
+    footerLineY,
+  );
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.4);
+  doc.setTextColor(...PERT_PDF_PALETTE.mutedText);
+  const leftFooter = isEn
+    ? `${teamName?.trim() || "Schedule"} • PERT Critical Path • ${formattedDate}`
+    : `${teamName?.trim() || "Cronograma"} • Rede PERT e Caminho Crítico • ${formattedDate}`;
+  doc.text(leftFooter, PERT_PDF_PAGE.marginX, footerTextY, { align: "left" });
+  doc.text(
+    isEn ? "Page 1 of 1" : "Página 1 de 1",
+    layout.pageWidth - PERT_PDF_PAGE.marginX,
+    footerTextY,
+    { align: "right" },
   );
 
-  // Draw non-critical edges first, then critical edges on top
-  const nonCriticalEdges = layout.edges.filter((edge) => !edge.isCritical);
-  const criticalEdges = layout.edges.filter((edge) => edge.isCritical);
-  for (const edge of nonCriticalEdges) drawPertEdge(doc, edge);
-  for (const edge of criticalEdges) drawPertEdge(doc, edge);
-
-  // Draw nodes
-  for (const node of layout.nodes) {
-    const translatedTitle = resolveTranslatedPdfText(node.title, translations, activeLocale);
-    drawPertNode(doc, node, translatedTitle, activeLocale);
-  }
-
-  // Page 2+: Tabela detalhada PERT (O/M/P, Te, ES, EF, LS, LF, Folga)
-  drawSummaryTablePages(doc, layout, translations, activeLocale);
-
-  const now = new Date();
-  const formattedDate = now.toLocaleDateString(activeLocale === "en-US" ? "en-US" : "pt-BR");
-  const pageCount = doc.getNumberOfPages();
-  for (let page = 1; page <= pageCount; page += 1) {
-    doc.setPage(page);
-    drawFooter(doc, page, pageCount, layout.subtitle, formattedDate, activeLocale);
-  }
-
-  const filename = buildPertPdfFilename(teamName, now, activeLocale);
+  const filename = buildPertPdfFilename(teamName, now, resolvedLocale);
   doc.save(filename);
-  return { filename };
+
+  return { filename, pageCount: layout.pageCount, translationFallback };
 }

@@ -97,25 +97,67 @@ function drawLegendRow(
     cursorX += 7.8 + doc.getTextWidth(label) + 6;
   }
 
+  // Item de legenda do Caminho Crítico
+  const criticalLabel = isEn ? "Critical path" : "Caminho crítico";
+  doc.setDrawColor(...GANTT_PDF_PALETTE.connectorCritical);
+  doc.setFillColor(...GANTT_PDF_PALETTE.connectorCritical);
+  doc.setLineWidth(0.65);
+  doc.line(cursorX, y - 1, cursorX + 5.2, y - 1);
+  doc.triangle(cursorX + 6.4, y - 1, cursorX + 4.8, y - 2, cursorX + 4.8, y, "F");
+  doc.setTextColor(...GANTT_PDF_PALETTE.connectorCritical);
+  doc.text(criticalLabel, cursorX + 8.0, y, { align: "left" });
+
   // Período consolidado alinhado à direita
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.6);
   doc.setTextColor(...GANTT_PDF_PALETTE.mutedText);
   doc.text(layout.periodLabel, layout.tableX + layout.tableWidth, y, { align: "right" });
+
+  // Faixa de resumo do Caminho Crítico (ex: Caminho crítico: A -> B -> D)
+  if (layout.criticalPathSummary) {
+    const barY = layout.criticalSummaryY - 3.6;
+    doc.setFillColor(...GANTT_PDF_PALETTE.criticalRowFill);
+    doc.setDrawColor(254, 202, 202);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(layout.tableX, barY, layout.tableWidth, 5.4, 1.4, 1.4, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.2);
+    doc.setTextColor(...GANTT_PDF_PALETTE.connectorCritical);
+    const summaryText = truncateTextToWidth(
+      doc,
+      layout.criticalPathSummary,
+      layout.tableWidth - 6,
+    );
+    doc.text(summaryText, layout.tableX + 3, barY + 3.6, { align: "left" });
+  }
 }
 
 function drawConnector(doc: jsPDF, connector: GanttPdfConnector): void {
   if (connector.points.length < 2) return;
 
-  const color = connector.conflict
-    ? GANTT_PDF_PALETTE.connectorConflict
-    : connector.highlighted
-      ? GANTT_PDF_PALETTE.connectorHighlighted
-      : GANTT_PDF_PALETTE.connector;
+  const isEmphasized = connector.isCritical || connector.conflict || connector.highlighted;
+  const color =
+    connector.isCritical || connector.conflict
+      ? GANTT_PDF_PALETTE.connectorCritical
+      : connector.highlighted
+        ? GANTT_PDF_PALETTE.connectorHighlighted
+        : GANTT_PDF_PALETTE.connector;
+
+  // Halo branco sutil nos conectores críticos/destacados para separar visualmente cruzamentos
+  if (isEmphasized) {
+    doc.setDrawColor(255, 255, 255);
+    doc.setLineWidth(1.25);
+    for (let i = 0; i < connector.points.length - 1; i += 1) {
+      const p1 = connector.points[i];
+      const p2 = connector.points[i + 1];
+      doc.line(p1.x, p1.y, p2.x, p2.y);
+    }
+  }
 
   doc.setDrawColor(...color);
   doc.setFillColor(...color);
-  doc.setLineWidth(connector.highlighted || connector.conflict ? 0.45 : 0.3);
+  doc.setLineWidth(connector.isCritical ? 0.62 : connector.highlighted || connector.conflict ? 0.5 : 0.34);
 
   for (let i = 0; i < connector.points.length - 1; i += 1) {
     const p1 = connector.points[i];
@@ -123,15 +165,21 @@ function drawConnector(doc: jsPDF, connector: GanttPdfConnector): void {
     doc.line(p1.x, p1.y, p2.x, p2.y);
   }
 
+  // Marcador circular na origem da seta para identificar de qual tarefa ela parte
+  const start = connector.points[0];
+  doc.circle(start.x, start.y, isEmphasized ? 0.72 : 0.52, "F");
+
   // Ponta de seta apontando para a borda esquerda da tarefa sucessora
   const end = connector.points[connector.points.length - 1];
+  const arrowLen = isEmphasized ? 2.3 : 1.9;
+  const arrowHalfH = isEmphasized ? 1.25 : 1.0;
   doc.triangle(
     end.x,
     end.y,
-    end.x - 1.9,
-    end.y - 1.05,
-    end.x - 1.9,
-    end.y + 1.05,
+    end.x - arrowLen,
+    end.y - arrowHalfH,
+    end.x - arrowLen,
+    end.y + arrowHalfH,
     "F"
   );
 }
@@ -332,10 +380,11 @@ export async function exportGanttToPdf({
     );
   }
 
-  // 5. Linhas zebra das tarefas + textos da coluna esquerda
+  // 5. Linhas zebra das tarefas + textos da coluna esquerda (com badge de ID curto)
   for (const row of layout.rows) {
-    const bg =
-      row.index % 2 === 0
+    const bg = row.isCritical
+      ? GANTT_PDF_PALETTE.criticalRowFill
+      : row.index % 2 === 0
         ? GANTT_PDF_PALETTE.rowEvenFill
         : GANTT_PDF_PALETTE.rowOddFill;
 
@@ -358,23 +407,43 @@ export async function exportGanttToPdf({
       row.rowY + GANTT_PDF_PAGE.rowHeight
     );
 
-    // Título da tarefa e setor na coluna esquerda
-    const maxLabelWidth = GANTT_PDF_PAGE.labelColWidth - 5.5;
+    // Badge de ID curto (A, B, C...) para rastreio rápido do caminho crítico
+    const badgeW = 6.2;
+    const badgeH = 4.6;
+    const badgeX = layout.tableX + 2.4;
+    const badgeY = row.rowY + (GANTT_PDF_PAGE.rowHeight - badgeH) / 2;
+    if (row.isCritical) {
+      doc.setFillColor(...GANTT_PDF_PALETTE.criticalBadgeFill);
+      doc.setTextColor(...GANTT_PDF_PALETTE.criticalBadgeText);
+    } else {
+      doc.setFillColor(226, 232, 240);
+      doc.setTextColor(...GANTT_PDF_PALETTE.labelTitle);
+    }
+    doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 1.1, 1.1, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(7.6);
-    doc.setTextColor(...GANTT_PDF_PALETTE.labelTitle);
+    doc.setFontSize(6.6);
+    doc.text(row.shortId, badgeX + badgeW / 2, badgeY + 3.2, { align: "center" });
+
+    // Título da tarefa e setor na coluna esquerda
+    const textStartX = badgeX + badgeW + 2.2;
+    const maxLabelWidth = GANTT_PDF_PAGE.labelColWidth - (badgeW + 7.2);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(
+      ...(row.isCritical ? GANTT_PDF_PALETTE.connectorCritical : GANTT_PDF_PALETTE.labelTitle)
+    );
     const truncatedTitle = truncateTextToWidth(doc, row.title, maxLabelWidth);
-    doc.text(truncatedTitle, layout.tableX + 2.8, row.rowY + 4.8, { align: "left" });
+    doc.text(truncatedTitle, textStartX, row.rowY + 5.6, { align: "left" });
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.4);
+    doc.setFontSize(6.3);
     doc.setTextColor(...GANTT_PDF_PALETTE.labelMeta);
     const metaText = truncateTextToWidth(
       doc,
       `${row.sectorLabel} • ${formatTaskDateShort(row.startDate)}–${formatTaskDateShort(row.endDate)}`,
       maxLabelWidth
     );
-    doc.text(metaText, layout.tableX + 2.8, row.rowY + 8.8, { align: "left" });
+    doc.text(metaText, textStartX, row.rowY + 10.4, { align: "left" });
   }
 
   // 6. Linhas de grade verticais da timeline
@@ -394,8 +463,14 @@ export async function exportGanttToPdf({
     layout.tableY + layout.tableHeight
   );
 
-  // 7. Conectores de dependência (desenhados antes das barras ou logo atrás)
-  for (const connector of layout.connectors) {
+  // 7. Conectores normais (atrás das barras)
+  const normalConnectors = layout.connectors.filter(
+    (c) => !c.isCritical && !c.highlighted && !c.conflict
+  );
+  const emphasizedConnectors = layout.connectors.filter(
+    (c) => c.isCritical || c.highlighted || c.conflict
+  );
+  for (const connector of normalConnectors) {
     drawConnector(doc, connector);
   }
 
@@ -421,9 +496,11 @@ export async function exportGanttToPdf({
 
     doc.setFillColor(...style.fill);
     doc.setDrawColor(
-      ...(row.hasConflict ? GANTT_PDF_PALETTE.connectorConflict : style.stroke)
+      ...(row.isCritical || row.hasConflict
+        ? GANTT_PDF_PALETTE.connectorCritical
+        : style.stroke)
     );
-    doc.setLineWidth(row.hasConflict ? 0.55 : style.strokeWidth);
+    doc.setLineWidth(row.isCritical || row.hasConflict ? 0.68 : style.strokeWidth);
     doc.roundedRect(
       row.barX,
       row.barY,
@@ -460,6 +537,11 @@ export async function exportGanttToPdf({
         );
       }
     }
+  }
+
+  // 8b. Conectores do Caminho Crítico / Conflito / Destacados (por cima para leitura nítida)
+  for (const connector of emphasizedConnectors) {
+    drawConnector(doc, connector);
   }
 
   // 9. Borda externa limpa da tabela

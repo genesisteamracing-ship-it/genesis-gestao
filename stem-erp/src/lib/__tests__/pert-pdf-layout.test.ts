@@ -1,141 +1,111 @@
-import { strict as assert } from "node:assert";
 import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import {
   buildPertPdfFilename,
   computePertPdfLayout,
+  PERT_PDF_PAGE,
 } from "../pert-pdf-layout";
 import type { TaskEdge, TaskRecord } from "@/types/tasks";
 
-function makeTask(partial: Partial<TaskRecord> & { id: string; title: string }): TaskRecord {
+function makeTask(
+  id: string,
+  title: string,
+  startDate: string,
+  endDate: string,
+  pert?: { o: number; m: number; p: number },
+): TaskRecord {
   return {
-    id: partial.id,
-    title: partial.title,
+    id,
+    title,
     description: null,
-    deliveryGroup: partial.deliveryGroup ?? "ENGINEERING_CAD",
-    startDate: partial.startDate ?? "2026-11-01",
-    endDate: partial.endDate ?? "2026-11-05",
-    baselineStartDate: partial.baselineStartDate ?? "2026-11-01",
-    baselineEndDate: partial.baselineEndDate ?? "2026-11-05",
-    isAtRisk: false,
-    isCritical: partial.isCritical ?? false,
-    optimisticDays: partial.optimisticDays ?? 2,
-    mostLikelyDays: partial.mostLikelyDays ?? 4,
-    pessimisticDays: partial.pessimisticDays ?? 6,
-    status: partial.status ?? "TODO",
+    deliveryGroup: "ENGINEERING_CAD",
+    startDate,
+    endDate,
+    status: "TODO",
     completedAt: null,
     cancelledAt: null,
     revision: 0,
+    optimisticDays: pert?.o ?? null,
+    mostLikelyDays: pert?.m ?? null,
+    pessimisticDays: pert?.p ?? null,
     roles: [],
   };
 }
 
-describe("pert-pdf-layout", () => {
-  it("gera nomes de arquivo padronizados em pt-BR e en-US", () => {
-    const fixedDate = new Date(2026, 10, 30); // 2026-11-30
-    assert.equal(
-      buildPertPdfFilename("Equipe Gênesis", fixedDate, "pt-BR"),
-      "rede-pert-equipe-genesis-2026-11-30.pdf",
-    );
-    assert.equal(
-      buildPertPdfFilename("Equipe Gênesis", fixedDate, "en-US"),
-      "pert-network-equipe-genesis-2026-11-30.pdf",
-    );
+describe("PERT PDF Layout Engine (computePertPdfLayout)", () => {
+  it("retorna layout vazio quando não há tarefas ou quando há ciclo", () => {
+    const empty = computePertPdfLayout({ tasks: [], edges: [] });
+    assert.equal(empty.pageCount, 0);
+    assert.equal(empty.nodes.length, 0);
+
+    const cyclic = computePertPdfLayout({
+      tasks: [
+        makeTask("A", "A", "2026-05-01", "2026-05-03"),
+        makeTask("B", "B", "2026-05-04", "2026-05-06"),
+      ],
+      edges: [
+        { predecessorId: "A", successorId: "B" },
+        { predecessorId: "B", successorId: "A" },
+      ],
+    });
+    assert.equal(cyclic.hasCycle, true);
+    assert.equal(cyclic.pageCount, 0);
   });
 
-  it("calcula coordenadas, caminho crítico, arestas e tabela detalhada sem sobreposição", () => {
+  it("separa conectores em trilhas distintas e usa bypass superior para saltos de coluna", () => {
     const tasks: TaskRecord[] = [
-      makeTask({ id: "t1", title: "Projeto CAD", optimisticDays: 2, mostLikelyDays: 4, pessimisticDays: 6 }),
-      makeTask({ id: "t2", title: "Usinagem CNC", optimisticDays: 4, mostLikelyDays: 6, pessimisticDays: 8 }),
-      makeTask({ id: "t3", title: "Pintura", optimisticDays: 1, mostLikelyDays: 2, pessimisticDays: 3 }),
-      makeTask({ id: "t4", title: "Montagem Final", optimisticDays: 2, mostLikelyDays: 3, pessimisticDays: 4 }),
+      makeTask("A", "Início", "2026-05-01", "2026-05-04", { o: 2, m: 3, p: 4 }), // Te=3
+      makeTask("B", "Crítica", "2026-05-04", "2026-05-10", { o: 4, m: 5, p: 9 }), // Te=6
+      makeTask("C", "Paralela", "2026-05-04", "2026-05-06", { o: 1, m: 2, p: 3 }), // Te=2
+      makeTask("D", "Final", "2026-05-10", "2026-05-13", { o: 2, m: 3, p: 4 }), // Te=3
     ];
     const edges: TaskEdge[] = [
-      { predecessorId: "t1", successorId: "t2" },
-      { predecessorId: "t1", successorId: "t3" },
-      { predecessorId: "t2", successorId: "t4" },
-      { predecessorId: "t3", successorId: "t4" },
+      { predecessorId: "A", successorId: "B" },
+      { predecessorId: "A", successorId: "C" },
+      { predecessorId: "B", successorId: "D" },
+      { predecessorId: "C", successorId: "D" },
+      { predecessorId: "A", successorId: "D" }, // pula a coluna 1 (B/C)
     ];
 
     const layout = computePertPdfLayout({
       tasks,
       edges,
       teamName: "Equipe Gênesis",
-      highlightCriticalOnly: true,
-      locale: "pt-BR",
     });
 
-    assert.equal(layout.hasCycle, false);
+    assert.equal(layout.pageCount, 1);
     assert.equal(layout.nodes.length, 4);
-    assert.equal(layout.edges.length, 4);
-    assert.equal(layout.tableRows.length, 4);
+    assert.equal(layout.connectors.length, 5);
+    assert.ok(layout.criticalPathSummary?.includes("[A] Início"));
+    assert.ok(layout.criticalPathSummary?.includes("[B] Crítica"));
+    assert.ok(layout.criticalPathSummary?.includes("[D] Final"));
 
-    // Caminho crítico esperado: t1 (4d) -> t2 (6d) -> t4 (3d) = 13d; t3 (2d) tem folga
-    const nodeT2 = layout.nodes.find((n) => n.taskId === "t2");
-    const nodeT3 = layout.nodes.find((n) => n.taskId === "t3");
-    assert.ok(nodeT2 && nodeT3);
-    assert.equal(nodeT2.isCritical, true);
-    assert.equal(nodeT2.dimmed, false);
-    assert.equal(nodeT3.isCritical, false);
-    assert.equal(nodeT3.dimmed, true);
+    const edgeAB = layout.connectors.find((c) => c.id === "A->B")!;
+    const edgeAC = layout.connectors.find((c) => c.id === "A->C")!;
+    const edgeAD = layout.connectors.find((c) => c.id === "A->D")!;
 
-    // Arestas críticas
-    const criticalEdges = layout.edges.filter((e) => e.isCritical);
-    assert.equal(criticalEdges.length, 2);
+    assert.equal(edgeAB.isCritical, true);
+    assert.equal(edgeAC.isCritical, false);
+    assert.notEqual(edgeAB.points[0].y, edgeAC.points[0].y, "Saídas do mesmo nó devem ter Y distintos");
+    assert.notEqual(edgeAB.points[1].x, edgeAC.points[1].x, "Trilhas no mesmo corredor devem ter X distintos");
 
-    // Nós dentro da área do canvas
-    for (const node of layout.nodes) {
-      assert.ok(node.x >= layout.canvas.x);
-      assert.ok(node.x + node.width <= layout.canvas.x + layout.canvas.width + 0.1);
-      assert.ok(node.y >= layout.canvas.y);
-      assert.ok(node.y + node.height <= layout.canvas.y + layout.canvas.height + 0.1);
-    }
+    // Salto A -> D deve usar 6 pontos passando acima dos nós intermediários
+    assert.equal(edgeAD.points.length, 6);
+    const minNodeY = Math.min(...layout.nodes.map((n) => n.y));
+    assert.ok(edgeAD.points[2].y < minNodeY, "Canal de bypass deve passar acima dos nós");
+
+    assert.ok(layout.pageWidth >= PERT_PDF_PAGE.minWidth);
+    assert.ok(layout.pageHeight >= PERT_PDF_PAGE.minHeight);
   });
 
-  it("sinaliza ciclo quando existe dependência circular", () => {
-    const tasks: TaskRecord[] = [
-      makeTask({ id: "a", title: "A" }),
-      makeTask({ id: "b", title: "B" }),
-    ];
-    const edges: TaskEdge[] = [
-      { predecessorId: "a", successorId: "b" },
-      { predecessorId: "b", successorId: "a" },
-    ];
-    const layout = computePertPdfLayout({ tasks, edges });
-    assert.equal(layout.hasCycle, true);
-    assert.equal(layout.nodes.length, 0);
-  });
-
-  it("expande a página do diagrama dinamicamente para muitas frentes paralelas sem cortar nenhum nó e posiciona KPIs na página da tabela", () => {
-    const tasks: TaskRecord[] = Array.from({ length: 21 }, (_, idx) =>
-      makeTask({
-        id: `parallel-${idx + 1}`,
-        title: `Atividade Paralela ${idx + 1}`,
-        optimisticDays: 1,
-        mostLikelyDays: 2,
-        pessimisticDays: 3,
-      }),
+  it("gera nome de arquivo sanitizado para o PDF da Rede PERT", () => {
+    assert.equal(
+      buildPertPdfFilename("Equipe Gênesis #1", new Date(2026, 10, 25)),
+      "pert-caminho-critico-equipe-genesis-1-2026-11-25.pdf",
     );
-
-    const layout = computePertPdfLayout({
-      tasks,
-      edges: [],
-      teamName: "Gênesis Racing",
-      locale: "pt-BR",
-    });
-
-    assert.equal(layout.hasCycle, false);
-    assert.equal(layout.nodes.length, 21);
-    assert.ok(layout.diagramPage.heightMm > 210);
-    assert.ok(layout.tableStartY > layout.kpiY + 12);
-    assert.ok(
-      layout.canvas.y + layout.canvas.height <= layout.diagramPage.heightMm - 15,
+    assert.equal(
+      buildPertPdfFilename("Equipe Gênesis", new Date(2026, 10, 25), "en-US"),
+      "pert-critical-path-equipe-genesis-2026-11-25.pdf",
     );
-
-    for (const node of layout.nodes) {
-      assert.ok(node.x >= layout.canvas.x);
-      assert.ok(node.x + node.width <= layout.canvas.x + layout.canvas.width + 0.1);
-      assert.ok(node.y >= layout.canvas.y);
-      assert.ok(node.y + node.height <= layout.canvas.y + layout.canvas.height + 0.1);
-    }
   });
 });
