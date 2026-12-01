@@ -236,6 +236,198 @@ div[role="dialog"][data-state="closed"] {
   animation: pageFluidEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ============================================================================
+   Escritório Virtual — Micro-animações e Expressões Reativas (Pixel-Art CSS)
+   ============================================================================ */
+@keyframes officeTypeLeft {
+  0%, 45%, 100% {
+    transform: translateY(0);
+  }
+  55%, 85% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes officeTypeRight {
+  0%, 45%, 100% {
+    transform: translateY(-1px);
+  }
+  55%, 85% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes officeScreenGlow {
+  0%, 100% {
+    opacity: 0.92;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes officeScreenBar {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scaleX(1);
+  }
+  45% {
+    opacity: 0.45;
+    transform: scaleX(0.72);
+  }
+  70% {
+    opacity: 0.95;
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes officeBlink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  95%, 97% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes officeSteamRise {
+  0% {
+    opacity: 0;
+    transform: translateY(1px);
+  }
+  35% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes officeSweatDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-1px);
+  }
+  20% {
+    opacity: 0.95;
+    transform: translateY(0);
+  }
+  80% {
+    opacity: 0.9;
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes officeCelebrateJump {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-2px);
+  }
+  70% {
+    transform: translateY(-0.5px);
+  }
+}
+
+@keyframes officeSparkleTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes officeFlameFlicker {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translateY(-0.8px) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.office-anim-type-left {
+  animation: officeTypeLeft 0.56s steps(2, end) infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-type-right {
+  animation: officeTypeRight 0.56s steps(2, end) infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-screen-glow {
+  animation: officeScreenGlow 2.4s ease-in-out infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-screen-bar {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: officeScreenBar 1.8s steps(3, end) infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: officeBlink 4.4s steps(2, end) infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-steam {
+  animation: officeSteamRise 2.2s ease-in-out infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-sweat {
+  animation: officeSweatDrop 1.7s ease-in infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
+.office-anim-celebrate {
+  animation: officeCelebrateJump 0.65s ease-in-out infinite;
+}
+
+.office-anim-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: officeSparkleTwinkle 0.9s ease-in-out infinite;
+}
+
+.office-anim-flame {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: officeFlameFlicker 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .office-anim-type-left,
+  .office-anim-type-right,
+  .office-anim-screen-glow,
+  .office-anim-screen-bar,
+  .office-anim-blink,
+  .office-anim-steam,
+  .office-anim-sweat,
+  .office-anim-celebrate,
+  .office-anim-sparkle,
+  .office-anim-flame {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 @media print {
   header {
     position: static !important;

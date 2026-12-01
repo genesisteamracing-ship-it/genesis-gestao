@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { MIN_ACTIVE_STREAK_DAYS } from "@/lib/office-layout";
 
 const INK = "var(--pixel-ink, var(--foreground))";
 const WOOD_MAIN = "color-mix(in srgb, var(--warning) 48%, var(--card))";
@@ -180,19 +181,26 @@ export function PixelFloorLamp({ className }: { className?: string }) {
 export function PixelWorkstationDesk({
   isActive = false,
   isOverdue = false,
+  isCelebrating = false,
   unoccupied = false,
+  animationDelayMs = 0,
   className,
 }: {
   isActive?: boolean;
   isOverdue?: boolean;
+  isCelebrating?: boolean;
   unoccupied?: boolean;
+  animationDelayMs?: number;
   className?: string;
 }) {
-  const screenFill = isOverdue
-    ? "var(--destructive)"
-    : isActive
-      ? "var(--primary)"
-      : "var(--muted-foreground)";
+  const screenFill = isCelebrating
+    ? "var(--success)"
+    : isOverdue
+      ? "var(--destructive)"
+      : isActive
+        ? "var(--primary)"
+        : "var(--muted-foreground)";
+  const showAnimatedScreen = (isActive || isCelebrating) && !unoccupied;
 
   return (
     <svg
@@ -201,6 +209,16 @@ export function PixelWorkstationDesk({
       viewBox="0 0 29 12"
       shapeRendering="crispEdges"
       aria-hidden="true"
+      data-desk-screen={
+        isCelebrating
+          ? "celebrating"
+          : isOverdue
+            ? "overdue"
+            : isActive
+              ? "active"
+              : "idle"
+      }
+      style={{ "--avatar-delay": `${animationDelayMs}ms` } as React.CSSProperties}
       className={className}
     >
       {/* Sombra da bancada no piso */}
@@ -231,12 +249,29 @@ export function PixelWorkstationDesk({
         width="9"
         height="3"
         fill={screenFill}
-        opacity={isActive ? "0.95" : "0.35"}
+        opacity={showAnimatedScreen ? "0.95" : "0.35"}
+        className={showAnimatedScreen ? "office-anim-screen-glow" : undefined}
       />
-      {isActive && (
+      {showAnimatedScreen && (
         <>
-          <rect x="11" y="2" width="4" height="1" fill="var(--card)" opacity="0.85" />
-          <rect x="11" y="4" width="6" height="1" fill="var(--amber)" opacity="0.9" />
+          <rect
+            x="11"
+            y="2"
+            width="4"
+            height="1"
+            fill="var(--card)"
+            opacity="0.85"
+            className="office-anim-screen-bar"
+          />
+          <rect
+            x="11"
+            y="4"
+            width="6"
+            height="1"
+            fill="var(--amber)"
+            opacity="0.9"
+            className="office-anim-screen-bar"
+          />
         </>
       )}
       <rect x="13" y="6" width="3" height="1" fill={INK} />
@@ -246,6 +281,44 @@ export function PixelWorkstationDesk({
       <rect x="22" y="4" width="3" height="3" fill={INK} />
       <rect x="23" y="5" width="1" height="1" fill="var(--amber)" />
     </svg>
+  );
+}
+
+export function PixelStreakFlame({
+  streakDays,
+  className,
+}: {
+  streakDays: number;
+  className?: string;
+}) {
+  if (streakDays < MIN_ACTIVE_STREAK_DAYS) return null;
+
+  const label = `Sequência ativa: ${streakDays} dias`;
+
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      data-streak-days={streakDays}
+      className={`inline-flex shrink-0 items-center justify-center ${className ?? ""}`}
+    >
+      <svg
+        width="12"
+        height="14"
+        viewBox="0 0 8 10"
+        shapeRendering="crispEdges"
+        aria-hidden="true"
+        className="office-anim-flame"
+      >
+        <rect x="3" y="0" width="2" height="2" fill="var(--destructive)" />
+        <rect x="2" y="2" width="4" height="2" fill="var(--warning)" />
+        <rect x="1" y="4" width="6" height="4" fill="var(--warning)" />
+        <rect x="2" y="8" width="4" height="2" fill="var(--destructive)" />
+        <rect x="3" y="4" width="2" height="4" fill="var(--amber)" />
+        <rect x="3" y="6" width="2" height="2" fill="var(--card)" opacity="0.85" />
+      </svg>
+    </span>
   );
 }
 

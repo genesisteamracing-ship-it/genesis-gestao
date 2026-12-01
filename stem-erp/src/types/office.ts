@@ -33,6 +33,8 @@ export interface OfficeMemberDTO {
   tasks: OfficeTaskItemDTO[];
   lastLoginAt: string | null;
   isCurrentUser: boolean;
+  streakDays?: number;
+  recentlyCompletedAt?: string | null;
 }
 
 export interface OfficeSummaryDTO {

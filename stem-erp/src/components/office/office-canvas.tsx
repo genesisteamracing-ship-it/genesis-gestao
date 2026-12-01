@@ -32,6 +32,7 @@ type AnyOfficeNode = Node<
 interface OfficeCanvasProps {
   floorplan: OfficeFloorplanLayout;
   filteredMemberIds: Set<string>;
+  celebratingMemberIds?: Set<string>;
   hasActiveFilters: boolean;
   selectedMemberId: string | null;
   focusRequestId: number;
@@ -44,6 +45,7 @@ interface OfficeCanvasProps {
 function OfficeCanvasInner({
   floorplan,
   filteredMemberIds,
+  celebratingMemberIds,
   hasActiveFilters,
   selectedMemberId,
   focusRequestId,
@@ -91,6 +93,7 @@ function OfficeCanvasInner({
             isSelected,
             isDimmed:
               hasActiveFilters && !filteredMemberIds.has(placement.member.id),
+            isCelebrating: celebratingMemberIds?.has(placement.member.id) ?? false,
             onSelect: onSelectMember,
           },
           draggable: false,
@@ -105,6 +108,7 @@ function OfficeCanvasInner({
     selectedMemberId,
     hasActiveFilters,
     filteredMemberIds,
+    celebratingMemberIds,
     onSelectMember,
   ]);
 
