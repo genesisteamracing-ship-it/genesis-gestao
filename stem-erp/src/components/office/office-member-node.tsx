@@ -22,7 +22,13 @@ export type OfficeMemberNodeType = Node<OfficeMemberNodeData, "officeMember">;
 export const OfficeMemberNode = React.memo(function OfficeMemberNode({
   data,
 }: NodeProps<OfficeMemberNodeType>) {
-  const { member, isSelected, isDimmed, isCelebrating = false, onSelect } = data;
+  const {
+    member,
+    isSelected,
+    isDimmed,
+    isCelebrating = false,
+    onSelect,
+  } = data;
   const styles = officeDeskNodeStyles({
     status: member.status,
     selected: isSelected,
@@ -34,7 +40,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
   const isOverdue = member.status === "OVERDUE";
   const animationDelayMs = React.useMemo(
     () => getAvatarAnimationDelayMs(member.id),
-    [member.id]
+    [member.id],
   );
 
   const firstName = member.name.split(" ")[0] ?? member.name;
@@ -85,13 +91,13 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           viewBox="0 0 18 10"
           shapeRendering="crispEdges"
           aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 opacity-90"
+          className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 opacity-90"
         >
           <rect x="2" y="0" width="14" height="9" fill="var(--pixel-ink)" />
           <rect x="3" y="1" width="12" height="7" fill="var(--secondary)" />
         </svg>
 
-        <div className="relative -mt-8 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
+        <div className="relative -mt-5 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
           <PixelAvatar
             seed={member.id}
             deliveryGroup={member.deliveryGroup}
@@ -108,7 +114,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           isOverdue={isOverdue}
           isCelebrating={isCelebrating}
           animationDelayMs={animationDelayMs}
-          className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 z-20"
+          className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-20"
         />
       </div>
 
