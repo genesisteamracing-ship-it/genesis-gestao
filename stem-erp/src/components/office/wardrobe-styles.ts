@@ -3,12 +3,12 @@ import { tv, type VariantProps } from "tailwind-variants";
 export const wardrobeDialogStyles = tv({
   slots: {
     content:
-      "w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto sm:max-w-3xl p-4 sm:p-6",
-    layout: "grid grid-cols-1 gap-5 md:grid-cols-[220px_1fr]",
+      "w-[calc(100vw-2rem)] max-h-[92dvh] overflow-y-auto sm:max-w-4xl lg:max-w-5xl p-4 sm:p-6",
+    layout: "grid grid-cols-1 gap-6 md:grid-cols-[260px_1fr] lg:grid-cols-[280px_1fr]",
     previewCard:
-      "flex flex-col items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 p-4",
+      "flex flex-col items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 p-5",
     avatarStage:
-      "flex h-36 w-36 items-center justify-center rounded-2xl border border-border bg-card shadow-2xs",
+      "flex h-40 w-40 items-center justify-center rounded-2xl border border-border bg-card shadow-2xs",
     statsRow: "grid w-full grid-cols-2 gap-2",
     statBox:
       "flex flex-col items-center rounded-lg border border-border bg-card px-2 py-1.5 text-center",

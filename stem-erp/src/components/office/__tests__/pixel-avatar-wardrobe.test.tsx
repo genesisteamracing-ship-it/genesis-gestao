@@ -266,8 +266,48 @@ test("AvatarWardrobeDialog atualiza pré-visualização, bloqueia salvamento de 
     assert.equal(resetCalled, true);
   });
 
-  // Abre aba Acessórios, seleciona Capacete de Corrida bloqueado -> botão Salvar desabilitado -> compra item raro
-  const accessoriesTab = getByRole("tab", { name: "Acessórios" });
+  // Verifica as 5 abas na ordem solicitada no navbar
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]')).map((el) =>
+    el.textContent?.trim()
+  );
+  assert.deepEqual(tabs, [
+    "Aparência",
+    "Cabelo",
+    "Acessório",
+    "Uniforme",
+    "Bancada",
+  ]);
+
+  // Abre aba Cabelo e valida que "Cor do Cabelo" aparece antes de "Cabelos"
+  const hairTab = getByRole("tab", { name: "Cabelo" });
+  fireEvent.mouseDown(hairTab);
+  fireEvent.click(hairTab);
+
+  await waitFor(() => {
+    assert.ok(document.querySelector('[aria-label="Cor de cabelo Preto"]'));
+  });
+  const hairHeadings = Array.from(
+    document.querySelectorAll('[role="tabpanel"][data-state="active"] p')
+  ).map((el) => el.textContent?.trim());
+  assert.deepEqual(hairHeadings, ["Cor do Cabelo", "Cabelos"]);
+
+  // Abre aba Uniforme e valida que "Cor do Uniforme" aparece antes de "Modelo de Uniforme"
+  const uniformTab = getByRole("tab", { name: "Uniforme" });
+  fireEvent.mouseDown(uniformTab);
+  fireEvent.click(uniformTab);
+
+  await waitFor(() => {
+    assert.ok(
+      document.querySelector('[data-wardrobe-item="uniform:standard"]')
+    );
+  });
+  const uniformHeadings = Array.from(
+    document.querySelectorAll('[role="tabpanel"][data-state="active"] p')
+  ).map((el) => el.textContent?.trim());
+  assert.deepEqual(uniformHeadings, ["Cor do Uniforme", "Modelo de Uniforme"]);
+
+  // Abre aba Acessório, seleciona Capacete de Corrida bloqueado -> botão Salvar desabilitado -> compra item raro
+  const accessoriesTab = getByRole("tab", { name: "Acessório" });
   fireEvent.mouseDown(accessoriesTab);
   fireEvent.click(accessoriesTab);
 

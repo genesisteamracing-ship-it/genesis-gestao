@@ -131,7 +131,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
               : "var(--primary)"
           }
           animationDelayMs={animationDelayMs}
-          className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-20"
+          className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20"
         />
       </div>
 
