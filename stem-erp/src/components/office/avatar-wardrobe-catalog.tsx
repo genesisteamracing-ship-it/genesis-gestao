@@ -299,6 +299,7 @@ export function AvatarWardrobeCatalog({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {eyewearItems.map((item) => {
               const value = item.id.split(":")[1] as PixelEyewearId;
+              const isPurchase = item.unlockMode === "PURCHASE";
               return (
                 <UnlockableItemCard
                   key={item.id}
@@ -307,8 +308,13 @@ export function AvatarWardrobeCatalog({
                   isSelected={draft.eyewear === value}
                   isUnlocked={unlockedSet.has(getCatalogItemKey("eyewear", value))}
                   availablePoints={progress.availablePoints}
-                  isPurchasing={false}
+                  isPurchasing={purchasingItemId === value}
                   onSelect={() => onUpdateField("eyewear", value)}
+                  onPurchase={
+                    isPurchase
+                      ? () => onPurchaseItem(value as RareWardrobeItemId)
+                      : undefined
+                  }
                 />
               );
             })}
@@ -320,7 +326,7 @@ export function AvatarWardrobeCatalog({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {headgearItems.map((item) => {
               const value = item.id.split(":")[1] as PixelHeadgearId;
-              const isRare = value === "racing_helmet";
+              const isPurchase = item.unlockMode === "PURCHASE";
               return (
                 <UnlockableItemCard
                   key={item.id}
@@ -334,8 +340,8 @@ export function AvatarWardrobeCatalog({
                   isPurchasing={purchasingItemId === value}
                   onSelect={() => onUpdateField("headgear", value)}
                   onPurchase={
-                    isRare
-                      ? () => onPurchaseItem("racing_helmet")
+                    isPurchase
+                      ? () => onPurchaseItem(value as RareWardrobeItemId)
                       : undefined
                   }
                 />
@@ -374,7 +380,7 @@ export function AvatarWardrobeCatalog({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {uniformItems.map((item) => {
               const value = item.id.split(":")[1] as PixelUniformId;
-              const isRare = value === "pilot_suit";
+              const isPurchase = item.unlockMode === "PURCHASE";
               return (
                 <UnlockableItemCard
                   key={item.id}
@@ -386,7 +392,9 @@ export function AvatarWardrobeCatalog({
                   isPurchasing={purchasingItemId === value}
                   onSelect={() => onUpdateField("uniform", value)}
                   onPurchase={
-                    isRare ? () => onPurchaseItem("pilot_suit") : undefined
+                    isPurchase
+                      ? () => onPurchaseItem(value as RareWardrobeItemId)
+                      : undefined
                   }
                 />
               );

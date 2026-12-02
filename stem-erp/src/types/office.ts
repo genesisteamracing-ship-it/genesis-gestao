@@ -24,6 +24,12 @@ export type PixelAvatarHairStyle =
   | "twin_tails"
   | "braids"
   | "bun"
+  | "side_swept"
+  | "undercut"
+  | "afro"
+  | "long_ponytail"
+  | "half_up"
+  | "dreads"
   | "bald";
 
 export type PixelAvatarHairTone =
@@ -45,23 +51,50 @@ export type PixelAvatarOutfitTone =
   | "peach"
   | "chart-4";
 
-export type PixelEyewearId = "none" | "safety_shades";
+export type PixelEyewearId =
+  | "none"
+  | "round_glasses"
+  | "square_glasses"
+  | "safety_shades"
+  | "aviator_shades"
+  | "welding_goggles"
+  | "vr_visor";
 
 export type PixelHeadgearId =
   | "none"
+  | "beanie"
+  | "sport_visor"
+  | "hair_bow"
+  | "headband"
   | "team_cap"
+  | "forehead_goggles"
   | "pit_headset"
-  | "racing_helmet";
+  | "studio_headphones"
+  | "racing_helmet"
+  | "champion_helmet";
 
 export type PixelUniformId =
   | "standard"
+  | "sponsor_polo"
+  | "mechanic_vest"
+  | "lab_coat"
   | "engineering_shirt"
+  | "bomber_jacket"
+  | "pitch_blazer"
   | "team_hoodie"
+  | "retro_racing"
+  | "paddock_jacket"
   | "pilot_suit";
 
 export type PixelWeeklyHighlightId = "none" | "crown" | "star";
 
-export type RareWardrobeItemId = "racing_helmet" | "pilot_suit";
+export type RareWardrobeItemId =
+  | "vr_visor"
+  | "racing_helmet"
+  | "champion_helmet"
+  | "retro_racing"
+  | "paddock_jacket"
+  | "pilot_suit";
 
 export type WorkstationDeskLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 

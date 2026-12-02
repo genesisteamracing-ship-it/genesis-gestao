@@ -34,6 +34,12 @@ export const HAIR_STYLE_VALUES: readonly PixelAvatarHairStyle[] = [
   "twin_tails",
   "braids",
   "bun",
+  "side_swept",
+  "undercut",
+  "afro",
+  "long_ponytail",
+  "half_up",
+  "dreads",
   "bald",
 ] as const;
 
@@ -60,20 +66,39 @@ export const OUTFIT_TONE_VALUES: readonly PixelAvatarOutfitTone[] = [
 
 export const EYEWEAR_VALUES: readonly PixelEyewearId[] = [
   "none",
+  "round_glasses",
+  "square_glasses",
   "safety_shades",
+  "aviator_shades",
+  "welding_goggles",
+  "vr_visor",
 ] as const;
 
 export const HEADGEAR_VALUES: readonly PixelHeadgearId[] = [
   "none",
+  "beanie",
+  "sport_visor",
+  "hair_bow",
+  "headband",
   "team_cap",
+  "forehead_goggles",
   "pit_headset",
+  "studio_headphones",
   "racing_helmet",
+  "champion_helmet",
 ] as const;
 
 export const UNIFORM_VALUES: readonly PixelUniformId[] = [
   "standard",
+  "sponsor_polo",
+  "mechanic_vest",
+  "lab_coat",
   "engineering_shirt",
+  "bomber_jacket",
+  "pitch_blazer",
   "team_hoodie",
+  "retro_racing",
+  "paddock_jacket",
   "pilot_suit",
 ] as const;
 
@@ -84,7 +109,11 @@ export const WEEKLY_HIGHLIGHT_VALUES: readonly PixelWeeklyHighlightId[] = [
 ] as const;
 
 export const RARE_ITEM_VALUES: readonly RareWardrobeItemId[] = [
+  "vr_visor",
   "racing_helmet",
+  "champion_helmet",
+  "retro_racing",
+  "paddock_jacket",
   "pilot_suit",
 ] as const;
 
@@ -116,10 +145,25 @@ export interface WardrobeCatalogItem {
 }
 
 export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
+  // Óculos
   {
     id: "eyewear:none",
     category: "eyewear",
     label: "Sem óculos",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "eyewear:round_glasses",
+    category: "eyewear",
+    label: "Óculos Redondo",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "eyewear:square_glasses",
+    category: "eyewear",
+    label: "Óculos Quadrado",
     unlockMode: "FREE",
     requirementLabel: "Liberado",
   },
@@ -131,11 +175,63 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
     requirementLabel: "2 entregas no prazo ou Nível 2",
   },
   {
+    id: "eyewear:aviator_shades",
+    category: "eyewear",
+    label: "Óculos Aviador",
+    unlockMode: "MILESTONE",
+    requirementLabel: "2 presenças ou Nível 2",
+  },
+  {
+    id: "eyewear:welding_goggles",
+    category: "eyewear",
+    label: "Óculos de Oficina",
+    unlockMode: "MILESTONE",
+    requirementLabel: "4 tarefas concluídas ou Nível 3",
+  },
+  {
+    id: "eyewear:vr_visor",
+    category: "eyewear",
+    label: "Visor Futurista VR",
+    unlockMode: "PURCHASE",
+    costPoints: 100,
+    requirementLabel: "Item raro • 100 pts",
+  },
+
+  // Cabeça
+  {
     id: "headgear:none",
     category: "headgear",
     label: "Sem acessório",
     unlockMode: "FREE",
     requirementLabel: "Liberado",
+  },
+  {
+    id: "headgear:beanie",
+    category: "headgear",
+    label: "Gorro / Touca",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "headgear:sport_visor",
+    category: "headgear",
+    label: "Viseira Esportiva",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "headgear:hair_bow",
+    category: "headgear",
+    label: "Tiara / Laço",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "headgear:headband",
+    category: "headgear",
+    label: "Bandana Esportiva",
+    unlockMode: "MILESTONE",
+    requirementLabel: "2 presenças ou Nível 2",
   },
   {
     id: "headgear:team_cap",
@@ -145,9 +241,23 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
     requirementLabel: "3 presenças ou Nível 2",
   },
   {
+    id: "headgear:forehead_goggles",
+    category: "headgear",
+    label: "Óculos na Testa",
+    unlockMode: "MILESTONE",
+    requirementLabel: "3 entregas no prazo ou Nível 3",
+  },
+  {
     id: "headgear:pit_headset",
     category: "headgear",
     label: "Headset Pit-Wall",
+    unlockMode: "MILESTONE",
+    requirementLabel: "5 tarefas concluídas ou Nível 3",
+  },
+  {
+    id: "headgear:studio_headphones",
+    category: "headgear",
+    label: "Fone Over-Ear",
     unlockMode: "MILESTONE",
     requirementLabel: "5 tarefas concluídas ou Nível 3",
   },
@@ -160,11 +270,42 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
     requirementLabel: "Item raro • 120 pts",
   },
   {
+    id: "headgear:champion_helmet",
+    category: "headgear",
+    label: "Capacete Campeão",
+    unlockMode: "PURCHASE",
+    costPoints: 180,
+    requirementLabel: "Item raro • 180 pts",
+  },
+
+  // Uniformes
+  {
     id: "uniform:standard",
     category: "uniform",
     label: "Camisa da Equipe",
     unlockMode: "FREE",
     requirementLabel: "Liberado",
+  },
+  {
+    id: "uniform:sponsor_polo",
+    category: "uniform",
+    label: "Polo de Patrocinador",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "uniform:mechanic_vest",
+    category: "uniform",
+    label: "Colete de Mecânico",
+    unlockMode: "FREE",
+    requirementLabel: "Liberado",
+  },
+  {
+    id: "uniform:lab_coat",
+    category: "uniform",
+    label: "Jaleco de Engenharia",
+    unlockMode: "MILESTONE",
+    requirementLabel: "2 entregas no prazo ou Nível 2",
   },
   {
     id: "uniform:engineering_shirt",
@@ -174,11 +315,41 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
     requirementLabel: "3 entregas no prazo ou Nível 3",
   },
   {
+    id: "uniform:bomber_jacket",
+    category: "uniform",
+    label: "Jaqueta Bomber Racing",
+    unlockMode: "MILESTONE",
+    requirementLabel: "3 tarefas concluídas ou Nível 3",
+  },
+  {
+    id: "uniform:pitch_blazer",
+    category: "uniform",
+    label: "Blazer Executivo / Pitch",
+    unlockMode: "MILESTONE",
+    requirementLabel: "4 presenças ou Nível 3",
+  },
+  {
     id: "uniform:team_hoodie",
     category: "uniform",
     label: "Moletom da Equipe",
     unlockMode: "MILESTONE",
     requirementLabel: "5 presenças ou Nível 4",
+  },
+  {
+    id: "uniform:retro_racing",
+    category: "uniform",
+    label: "Camisa Retrô Racing",
+    unlockMode: "PURCHASE",
+    costPoints: 90,
+    requirementLabel: "Item raro • 90 pts",
+  },
+  {
+    id: "uniform:paddock_jacket",
+    category: "uniform",
+    label: "Jaqueta de Paddock",
+    unlockMode: "PURCHASE",
+    costPoints: 110,
+    requirementLabel: "Item raro • 110 pts",
   },
   {
     id: "uniform:pilot_suit",
@@ -188,6 +359,8 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
     costPoints: 150,
     requirementLabel: "Item raro • 150 pts",
   },
+
+  // Destaque da Semana
   {
     id: "weeklyHighlight:none",
     category: "weeklyHighlight",
@@ -212,7 +385,11 @@ export const WARDROBE_CATALOG: readonly WardrobeCatalogItem[] = [
 ] as const;
 
 export const RARE_ITEM_COSTS: Record<RareWardrobeItemId, number> = {
+  vr_visor: 100,
   racing_helmet: 120,
+  champion_helmet: 180,
+  retro_racing: 90,
+  paddock_jacket: 110,
   pilot_suit: 150,
 };
 
@@ -235,14 +412,20 @@ export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
 }> = [
   { id: "short", label: "Curto" },
   { id: "spiky", label: "Espetado" },
+  { id: "undercut", label: "Undercut / Topete" },
+  { id: "side_swept", label: "Franja Lateral" },
   { id: "bob", label: "Médio" },
   { id: "ponytail", label: "Rabo de Cavalo" },
+  { id: "long_ponytail", label: "Rabo de Cavalo Longo" },
   { id: "curly", label: "Cacheado" },
+  { id: "afro", label: "Black Power" },
   { id: "long_straight", label: "Longo Liso" },
   { id: "long_wavy", label: "Longo Ondulado" },
   { id: "long_curly", label: "Longo Cacheado" },
+  { id: "half_up", label: "Meio Preso" },
   { id: "twin_tails", label: "Maria-Chiquinha" },
   { id: "braids", label: "Tranças Longas" },
+  { id: "dreads", label: "Dreads Longos" },
   { id: "bun", label: "Coque Alto" },
   { id: "bald", label: "Raspado" },
 ];
@@ -466,29 +649,64 @@ export function computeWardrobeProgress(
 
   const unlockedSet = new Set<string>([
     "eyewear:none",
+    "eyewear:round_glasses",
+    "eyewear:square_glasses",
     "headgear:none",
+    "headgear:beanie",
+    "headgear:sport_visor",
+    "headgear:hair_bow",
     "uniform:standard",
+    "uniform:sponsor_polo",
+    "uniform:mechanic_vest",
     "weeklyHighlight:none",
   ]);
 
   if (onTimeTasksCount >= 2 || level >= 2) {
     unlockedSet.add("eyewear:safety_shades");
+    unlockedSet.add("uniform:lab_coat");
+  }
+  if (attendanceCount >= 2 || level >= 2) {
+    unlockedSet.add("eyewear:aviator_shades");
+    unlockedSet.add("headgear:headband");
   }
   if (attendanceCount >= 3 || level >= 2) {
     unlockedSet.add("headgear:team_cap");
   }
+  if (doneTasksCount >= 3 || level >= 3) {
+    unlockedSet.add("uniform:bomber_jacket");
+  }
+  if (doneTasksCount >= 4 || level >= 3) {
+    unlockedSet.add("eyewear:welding_goggles");
+  }
+  if (attendanceCount >= 4 || level >= 3) {
+    unlockedSet.add("uniform:pitch_blazer");
+  }
   if (doneTasksCount >= 5 || level >= 3) {
     unlockedSet.add("headgear:pit_headset");
+    unlockedSet.add("headgear:studio_headphones");
   }
   if (onTimeTasksCount >= 3 || level >= 3) {
     unlockedSet.add("uniform:engineering_shirt");
+    unlockedSet.add("headgear:forehead_goggles");
   }
   if (attendanceCount >= 5 || level >= 4) {
     unlockedSet.add("uniform:team_hoodie");
   }
 
+  if (purchasedItemIds.includes("vr_visor")) {
+    unlockedSet.add("eyewear:vr_visor");
+  }
   if (purchasedItemIds.includes("racing_helmet")) {
     unlockedSet.add("headgear:racing_helmet");
+  }
+  if (purchasedItemIds.includes("champion_helmet")) {
+    unlockedSet.add("headgear:champion_helmet");
+  }
+  if (purchasedItemIds.includes("retro_racing")) {
+    unlockedSet.add("uniform:retro_racing");
+  }
+  if (purchasedItemIds.includes("paddock_jacket")) {
+    unlockedSet.add("uniform:paddock_jacket");
   }
   if (purchasedItemIds.includes("pilot_suit")) {
     unlockedSet.add("uniform:pilot_suit");
