@@ -196,6 +196,45 @@ test("PixelAvatar renderiza tom de pele, combinação óculos + boné, uniformes
     container.querySelector("svg")?.getAttribute("data-avatar-skin"),
     "default"
   );
+
+  // Novos itens: Visor VR + Jaqueta de Paddock + Black Power + Capacete Campeão cobrindo óculos
+  rerender(
+    createElement(PixelAvatar, {
+      seed: "user-3",
+      deliveryGroup: "ENGINEERING_CAD",
+      status: "IDLE",
+      customConfig: makeConfig({
+        hairStyle: "afro",
+        eyewear: "vr_visor",
+        headgear: "beanie",
+        uniform: "paddock_jacket",
+      }),
+      isWeeklyHighlight: false,
+    })
+  );
+  assert.ok(container.querySelector('[data-avatar-eyewear-layer="vr_visor"]'));
+  assert.ok(container.querySelector('[data-avatar-headgear-layer="beanie"]'));
+  assert.ok(container.querySelector('[data-avatar-uniform-detail="paddock_jacket"]'));
+
+  rerender(
+    createElement(PixelAvatar, {
+      seed: "user-3",
+      deliveryGroup: "ENGINEERING_CAD",
+      status: "IDLE",
+      customConfig: makeConfig({
+        eyewear: "vr_visor",
+        headgear: "champion_helmet",
+        uniform: "lab_coat",
+      }),
+      isWeeklyHighlight: false,
+    })
+  );
+  assert.equal(
+    container.querySelector("svg")?.getAttribute("data-avatar-eyewear"),
+    "covered"
+  );
+  assert.ok(container.querySelector('[data-avatar-headgear-layer="champion_helmet"]'));
+  assert.ok(container.querySelector('[data-avatar-uniform-detail="lab_coat"]'));
 });
 
 test("AvatarWardrobeDialog atualiza pré-visualização, bloqueia salvamento de item travado, compra item raro e salva", async () => {
