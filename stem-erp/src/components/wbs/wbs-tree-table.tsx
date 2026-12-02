@@ -14,7 +14,7 @@ import { WbsRowActions } from "./wbs-row-actions";
 export const DISCIPLINE_LABELS: Record<DeliveryGroup, string> = {
   ENGINEERING_CAD: "Engenharia & CAD",
   MANUFACTURING_CNC: "Manufatura & CNC",
-  PIT_DISPLAY: "Pit Display & Estande",
+  PIT_DISPLAY: "Design",
   MARKETING_SPONSOR: "Marketing & Patrocínio",
   PROJECT_MANAGEMENT: "Gestão do Projeto",
   SOCIAL_PROJECT: "Projeto Social",
