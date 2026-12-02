@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, Diamond, Flame, Link2, Loader2, Trash2 } from "lucide-react";
+import { Check, Diamond, Flame, Layers, Link2, Loader2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { tv } from "tailwind-variants";
@@ -41,6 +41,7 @@ import {
   TASK_STATUS_LABELS,
   type TaskEdge,
   type TaskMilestoneRecord,
+  type TaskPhaseRecord,
   type TaskRecord,
   type TaskRisk,
 } from "@/types/tasks";
@@ -49,7 +50,13 @@ import { TaskGanttLegend } from "./task-gantt-legend";
 import { TaskGanttMilestoneFormDialog } from "./task-gantt-milestone-form-dialog";
 import { TaskGanttMilestoneTrack } from "./task-gantt-milestone-track";
 import { TaskGanttMilestoneVerifyDialog } from "./task-gantt-milestone-verify-dialog";
+import { TaskGanttPhaseDialog } from "./task-gantt-phase-dialog";
+import {
+  TaskGanttPhaseOverlay,
+  TaskGanttPhaseTrack,
+} from "./task-gantt-phase-track";
 import { useGanttMilestones } from "./use-gantt-milestones";
+import { useGanttPhases } from "./use-gantt-phases";
 
 const ROW_HEIGHT = 64;
 const LABEL_WIDTH = 216;
@@ -192,6 +199,7 @@ export function TaskGantt({
   visible,
   tasks,
   edges,
+  phases = [],
   milestones = [],
   path,
   open,
@@ -201,6 +209,7 @@ export function TaskGantt({
   visible: TaskRecord[];
   tasks: TaskRecord[];
   edges: TaskEdge[];
+  phases?: TaskPhaseRecord[];
   milestones?: TaskMilestoneRecord[];
   path?: TaskRisk;
   open: (id: string) => void;
@@ -211,6 +220,14 @@ export function TaskGantt({
   const [week, setWeek] = useState(false);
   const [highlightCriticalOnly, setHighlightCriticalOnly] = useState(false);
   const todayIso = useMemo(() => getTodayIsoLocal(), []);
+  const phaseControls = useGanttPhases({
+    phases,
+    teamId,
+    canEdit,
+    defaultStartDate: todayIso,
+    defaultEndDate: todayIso,
+    onChanged: () => router.refresh(),
+  });
   const milestoneControls = useGanttMilestones({
     teamId,
     canEdit,
@@ -303,15 +320,22 @@ export function TaskGantt({
     const milestoneDays = milestoneControls.currentMilestones
       .filter((item) => parseTaskDate(item.targetDate) !== null)
       .map((item) => taskDay(item.targetDate));
+    const phaseDays = phaseControls.phases.flatMap((phase) => {
+      const days: number[] = [];
+      if (parseTaskDate(phase.startDate) !== null) days.push(taskDay(phase.startDate));
+      if (parseTaskDate(phase.endDate) !== null) days.push(taskDay(phase.endDate));
+      return days;
+    });
+    const extraDays = [...milestoneDays, ...phaseDays];
     const initialFrom = ranges[0]
-      ? Math.min(ranges[0].start, ranges[0].baseStart, ...(milestoneDays.length ? milestoneDays : [Infinity]))
-      : milestoneDays[0] ?? 0;
+      ? Math.min(ranges[0].start, ranges[0].baseStart, ...(extraDays.length ? extraDays : [Infinity]))
+      : extraDays[0] ?? 0;
     const from = ranges.reduce(
       (min, item) => Math.min(min, item.start, item.baseStart),
       initialFrom,
     );
     const lastFromRanges = ranges.reduce((max, item) => Math.max(max, item.end, item.baseEnd), from);
-    const last = milestoneDays.reduce((max, day) => Math.max(max, day), lastFromRanges);
+    const last = extraDays.reduce((max, day) => Math.max(max, day), lastFromRanges);
     const span = Math.max(1, last - from + 1);
     const dayWidth = Math.min(week ? 15 : 44, 160_000 / span);
     const tickStep = (week ? 7 : 1) * Math.max(1, Math.ceil(span / (week ? 1400 : 200)));
@@ -324,7 +348,7 @@ export function TaskGantt({
       y: index * ROW_HEIGHT + 34,
     }));
     return { rows, span, from, dayWidth, tickStep };
-  }, [orderedVisible, week, resizing, milestoneControls.currentMilestones]);
+  }, [orderedVisible, week, resizing, milestoneControls.currentMilestones, phaseControls.phases]);
 
   const metricsMap = useMemo(
     () => buildGanttTaskMetricsMap(view.rows.map((row) => row.task), currentEdges, todayIso),
@@ -765,16 +789,28 @@ export function TaskGantt({
             Semanas
           </Button>
           {canEdit && teamId && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => milestoneControls.openCreate(todayIso)}
-              className="gap-1.5"
-            >
-              <Diamond className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              Novo marco
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={phaseControls.openCreate}
+                className="gap-1.5"
+              >
+                <Layers className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Nova fase
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => milestoneControls.openCreate(todayIso)}
+                className="gap-1.5"
+              >
+                <Diamond className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                Novo marco
+              </Button>
+            </>
           )}
           <Button
             type="button"
@@ -866,6 +902,17 @@ export function TaskGantt({
               </div>
             </div>
 
+            <TaskGanttPhaseTrack
+              phases={phaseControls.phases}
+              fromDay={view.from}
+              dayWidth={view.dayWidth}
+              ticks={ticks}
+              labelWidth={LABEL_WIDTH}
+              canEdit={Boolean(canEdit && teamId)}
+              onAddPhase={phaseControls.openCreate}
+              onSelectPhase={phaseControls.openEdit}
+            />
+
             <TaskGanttMilestoneTrack
               milestones={milestoneControls.currentMilestones}
               fromDay={view.from}
@@ -880,6 +927,12 @@ export function TaskGantt({
             />
 
             <div ref={rowsContainerRef} className="relative">
+              <TaskGanttPhaseOverlay
+                phases={phaseControls.phases}
+                fromDay={view.from}
+                dayWidth={view.dayWidth}
+                labelWidth={LABEL_WIDTH}
+              />
               {milestoneControls.currentMilestones
                 .filter((item) => parseTaskDate(item.targetDate) !== null)
                 .map((item) => {
@@ -1380,6 +1433,21 @@ export function TaskGantt({
       </Dialog>
 
       {teamId && (
+        <TaskGanttPhaseDialog
+          key={`${phaseControls.editingPhase?.id ?? "new"}-${phaseControls.dialogOpen ? "open" : "closed"}`}
+          open={phaseControls.dialogOpen}
+          onOpenChange={phaseControls.setDialogOpen}
+          teamId={teamId}
+          phase={phaseControls.editingPhase}
+          defaultStartDate={phaseControls.defaultStartDate}
+          defaultEndDate={phaseControls.defaultEndDate}
+          isDeleting={phaseControls.isDeleting}
+          onSaved={phaseControls.handleSaved}
+          onDelete={phaseControls.handleDelete}
+        />
+      )}
+
+      {teamId && (
         <TaskGanttMilestoneFormDialog
           open={milestoneControls.formState.open}
           onOpenChange={(isOpen) => {
@@ -1387,6 +1455,7 @@ export function TaskGantt({
           }}
           teamId={teamId}
           tasks={tasks}
+          phases={phaseControls.phases}
           milestone={milestoneControls.formState.milestone}
           defaultDate={milestoneControls.formState.defaultDate ?? todayIso}
           onSaved={() => router.refresh()}

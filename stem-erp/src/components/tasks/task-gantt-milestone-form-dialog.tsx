@@ -19,6 +19,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
 import {
@@ -30,14 +37,18 @@ import type { SaveMilestoneInput } from "@/lib/validations/tasks";
 import type {
   TaskActionResult,
   TaskMilestoneRecord,
+  TaskPhaseRecord,
   TaskRecord,
 } from "@/types/tasks";
+
+const NO_PHASE_VALUE = "__NONE__";
 
 const milestoneFormSchema = z.object({
   title: z.string().trim().min(1, "Informe o título do marco.").max(160),
   targetDate: z
     .string()
     .refine((value) => parseTaskDate(value) !== null, "Informe uma data válida."),
+  phaseId: z.string().nullable().optional(),
   description: z.string().trim().max(2000).optional(),
   criteria: z
     .array(
@@ -78,6 +89,7 @@ function buildDefaultValues(
     return {
       title: milestone.title,
       targetDate: milestone.targetDate,
+      phaseId: milestone.phaseId ?? null,
       description: milestone.description ?? "",
       criteria:
         milestone.criteria.length > 0
@@ -93,6 +105,7 @@ function buildDefaultValues(
   return {
     title: "",
     targetDate: defaultDate,
+    phaseId: null,
     description: "",
     criteria: [{ title: "" }],
     taskIds: [],
@@ -104,6 +117,7 @@ export interface TaskGanttMilestoneFormDialogProps {
   onOpenChange: (open: boolean) => void;
   teamId: string;
   tasks: TaskRecord[];
+  phases?: TaskPhaseRecord[];
   milestone?: TaskMilestoneRecord;
   defaultDate: string;
   onSaved: () => void;
@@ -115,6 +129,7 @@ export function TaskGanttMilestoneFormDialog({
   onOpenChange,
   teamId,
   tasks,
+  phases = [],
   milestone,
   defaultDate,
   onSaved,
@@ -144,6 +159,7 @@ export function TaskGanttMilestoneFormDialog({
   });
 
   const watchedTargetDate = useWatch({ control: form.control, name: "targetDate" });
+  const watchedPhaseId = useWatch({ control: form.control, name: "phaseId" }) ?? null;
   const watchedTaskIds = useWatch({ control: form.control, name: "taskIds" }) ?? [];
   const selectedTaskSet = new Set(watchedTaskIds);
 
@@ -173,6 +189,9 @@ export function TaskGanttMilestoneFormDialog({
       title: values.title.trim(),
       description: values.description?.trim() ? values.description.trim() : undefined,
       targetDate: values.targetDate,
+      ...(phases.length > 0 || milestone?.phaseId != null
+        ? { phaseId: values.phaseId ?? null }
+        : {}),
       criteria: values.criteria.map((item) => ({
         ...(item.criterionId ? { id: item.criterionId } : {}),
         title: item.title.trim(),
@@ -244,6 +263,7 @@ export function TaskGanttMilestoneFormDialog({
                 <Input
                   id="milestone-date"
                   type="date"
+                  disabled={Boolean(watchedPhaseId)}
                   {...form.register("targetDate")}
                 />
                 {form.formState.errors.targetDate && (
@@ -254,6 +274,44 @@ export function TaskGanttMilestoneFormDialog({
               </div>
             </div>
           </div>
+
+          {phases.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="milestone-phase" className="text-xs font-semibold">
+                Fase vinculada (opcional)
+              </Label>
+              <Select
+                value={watchedPhaseId ?? NO_PHASE_VALUE}
+                onValueChange={(value) => {
+                  if (value === NO_PHASE_VALUE) {
+                    form.setValue("phaseId", null, { shouldDirty: true });
+                    return;
+                  }
+                  const selectedPhase = phases.find((item) => item.id === value);
+                  form.setValue("phaseId", value, { shouldDirty: true });
+                  if (selectedPhase) {
+                    form.setValue("targetDate", selectedPhase.endDate, {
+                      shouldDirty: true,
+                    });
+                  }
+                }}
+              >
+                <SelectTrigger id="milestone-phase">
+                  <SelectValue placeholder="Sem fase vinculada (data livre)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_PHASE_VALUE}>
+                    Sem fase vinculada (data livre)
+                  </SelectItem>
+                  {phases.map((phase) => (
+                    <SelectItem key={phase.id} value={phase.id}>
+                      {phase.name} (fim em {formatTaskDate(phase.endDate)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="milestone-description" className="text-xs font-semibold">

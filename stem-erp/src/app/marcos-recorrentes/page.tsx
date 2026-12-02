@@ -4,7 +4,10 @@ import { getDashboardMetricsAction } from "@/actions/financial-actions";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { RecurringMilestonesView } from "@/components/recurring-milestones/recurring-milestones-view";
 import { requireAuthUser } from "@/services/auth-service";
-import { listRecurringMilestonesService } from "@/services/recurring-milestone-service";
+import {
+  listAvailablePhaseNamesService,
+  listRecurringMilestonesService,
+} from "@/services/recurring-milestone-service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +17,17 @@ export default async function MarcosRecorrentesPage() {
     redirect("/dashboard");
   }
 
-  const [dashboardMetrics, initialItems] = await Promise.all([
-    getDashboardMetricsAction(),
-    listRecurringMilestonesService(user),
-  ]);
+  const [dashboardMetrics, initialItems, availablePhaseNames] =
+    await Promise.all([
+      getDashboardMetricsAction(),
+      listRecurringMilestonesService(user),
+      listAvailablePhaseNamesService(user),
+    ]);
 
   return (
     <DashboardShell
       title="Marcos Recorrentes"
-      subtitle="Cadastre e gerencie os marcos recorrentes por setor que aparecem no Gantt de todas as temporadas e desbloqueiam os 7 níveis de bancada"
+      subtitle="Cadastre e gerencie os marcos recorrentes por setor ou para todos os setores, vinculados às fases do Gantt"
       currentUser={dashboardMetrics.currentUser}
       activeTeam={dashboardMetrics.activeTeam}
       availableTeams={dashboardMetrics.availableTeams}
@@ -31,7 +36,10 @@ export default async function MarcosRecorrentesPage() {
       seasonMonths={dashboardMetrics.seasonMonths}
       headerAction={null}
     >
-      <RecurringMilestonesView initialItems={initialItems} />
+      <RecurringMilestonesView
+        initialItems={initialItems}
+        availablePhaseNames={availablePhaseNames}
+      />
     </DashboardShell>
   );
 }

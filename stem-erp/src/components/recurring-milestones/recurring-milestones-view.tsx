@@ -48,12 +48,16 @@ import type {
 import type { RecurringSectorMilestoneDTO } from "@/types/recurring-milestones";
 import { RecurringMilestoneDialog } from "./recurring-milestone-dialog";
 import { recurringMilestoneBadgeStyles } from "./recurring-milestone-styles";
-import { useRecurringMilestones } from "./use-recurring-milestones";
+import {
+  useRecurringMilestones,
+  type RecurringSectorFilterValue,
+} from "./use-recurring-milestones";
 
 const SECTORS = Object.keys(DELIVERY_GROUP_SHORT_LABELS) as DeliveryGroup[];
 
 export interface RecurringMilestonesViewProps {
   initialItems: RecurringSectorMilestoneDTO[];
+  availablePhaseNames?: string[];
   createAction?: (
     input: CreateRecurringMilestoneInput
   ) => Promise<RecurringMilestoneActionResult>;
@@ -66,6 +70,7 @@ export interface RecurringMilestonesViewProps {
 
 export function RecurringMilestonesView({
   initialItems,
+  availablePhaseNames = [],
   createAction,
   updateAction,
   toggleAction,
@@ -111,17 +116,18 @@ export function RecurringMilestonesView({
           <Select
             value={vm.sectorFilter}
             onValueChange={(value) =>
-              vm.setSectorFilter(value as DeliveryGroup | "ALL")
+              vm.setSectorFilter(value as RecurringSectorFilterValue)
             }
           >
             <SelectTrigger
               aria-label="Filtrar por setor"
-              className="w-full sm:w-52"
+              className="w-full sm:w-56"
             >
-              <SelectValue placeholder="Todos os setores" />
+              <SelectValue placeholder="Todos os filtros" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Todos os setores</SelectItem>
+              <SelectItem value="ALL">Todos</SelectItem>
+              <SelectItem value="ALL_SECTORS">Todos os setores</SelectItem>
               {SECTORS.map((sector) => (
                 <SelectItem key={sector} value={sector}>
                   {DELIVERY_GROUP_SHORT_LABELS[sector]}
@@ -147,6 +153,7 @@ export function RecurringMilestonesView({
             <TableRow>
               <TableHead>Setor</TableHead>
               <TableHead>Marco Recorrente</TableHead>
+              <TableHead className="hidden sm:table-cell">Fase</TableHead>
               <TableHead className="hidden md:table-cell">Critérios</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-[72px] text-right">Ações</TableHead>
@@ -156,7 +163,7 @@ export function RecurringMilestonesView({
             {vm.pageItems.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={5}
+                  colSpan={6}
                   className="py-10 text-center text-sm text-muted-foreground"
                 >
                   <div className="flex flex-col items-center gap-2">
@@ -171,7 +178,9 @@ export function RecurringMilestonesView({
               vm.pageItems.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="text-xs font-semibold text-foreground whitespace-nowrap">
-                    {DELIVERY_GROUP_SHORT_LABELS[item.deliveryGroup]}
+                    {item.deliveryGroup
+                      ? DELIVERY_GROUP_SHORT_LABELS[item.deliveryGroup]
+                      : "Todos os setores"}
                   </TableCell>
                   <TableCell className="min-w-[200px]">
                     <p className="text-sm font-semibold text-foreground">
@@ -182,6 +191,9 @@ export function RecurringMilestonesView({
                         {item.description}
                       </p>
                     )}
+                  </TableCell>
+                  <TableCell className="hidden text-xs font-medium text-muted-foreground sm:table-cell whitespace-nowrap">
+                    {item.phaseName ?? "—"}
                   </TableCell>
                   <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                     {item.defaultCriteria.length > 0
@@ -302,6 +314,7 @@ export function RecurringMilestonesView({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         editingItem={editingItem}
+        availablePhaseNames={availablePhaseNames}
         isSubmitting={vm.isMutating}
         onCreate={vm.handleCreate}
         onUpdate={vm.handleUpdate}

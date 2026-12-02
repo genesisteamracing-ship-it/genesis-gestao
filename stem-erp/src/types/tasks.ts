@@ -1,4 +1,4 @@
-import type { DeliveryGroup, TaskStatus, TaskAssignmentRole } from "@prisma/client";
+import type { DeliveryGroup, GanttPhaseColor, TaskStatus, TaskAssignmentRole } from "@prisma/client";
 
 export type TaskPerson = { key: string; name: string; available: boolean };
 export type TaskRole = "A" | TaskAssignmentRole;
@@ -38,11 +38,22 @@ export type MilestoneCriterionCheckRecord = {
   checkedByName: string | null;
   checkedAt: string | null;
 };
+export type TaskPhaseRecord = {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  color: GanttPhaseColor;
+  sortOrder: number;
+};
 export type TaskMilestoneRecord = {
   id: string;
   title: string;
   description: string | null;
   targetDate: string;
+  phaseId?: string | null;
+  recurringMilestoneId?: string | null;
+  deliveryGroup?: DeliveryGroup | null;
   revision: number;
   criteria: MilestoneCriterionRecord[];
   taskIds: string[];
@@ -64,6 +75,7 @@ export type TaskWorkspace = {
   tasks: TaskRecord[];
   edges: TaskEdge[];
   paths: TaskRisk[];
+  phases: TaskPhaseRecord[];
   milestones: TaskMilestoneRecord[];
 };
 export type TaskActionResult = { ok: true } | { ok: false; message: string };

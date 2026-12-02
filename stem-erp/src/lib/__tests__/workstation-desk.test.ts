@@ -157,6 +157,18 @@ describe("workstation-desk pure rules", () => {
 
     assert.equal(
       createRecurringMilestoneSchema.safeParse({
+        deliveryGroup: null,
+        phaseName: "Fase 1 - ONBOARDING",
+        title: "Conclusão do Onboarding",
+        description: "Marco global para todos os setores",
+        defaultCriteria: ["Onboarding finalizado"],
+        isActive: true,
+      }).success,
+      true
+    );
+
+    assert.equal(
+      createRecurringMilestoneSchema.safeParse({
         deliveryGroup: "ENGINEERING_CAD",
         title: "Ab",
         defaultCriteria: [],
