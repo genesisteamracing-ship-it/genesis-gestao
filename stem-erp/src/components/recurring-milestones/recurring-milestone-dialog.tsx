@@ -29,11 +29,13 @@ import {
 import type { RecurringSectorMilestoneDTO } from "@/types/recurring-milestones";
 
 const SECTORS = Object.keys(DELIVERY_GROUP_SHORT_LABELS) as DeliveryGroup[];
+const ALL_SECTORS_VALUE = "__ALL_SECTORS__";
 
 interface RecurringMilestoneDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingItem: RecurringSectorMilestoneDTO | null;
+  availablePhaseNames?: string[];
   isSubmitting: boolean;
   onCreate: (input: CreateRecurringMilestoneInput) => Promise<boolean>;
   onUpdate: (input: UpdateRecurringMilestoneInput) => Promise<boolean>;
@@ -43,12 +45,18 @@ export function RecurringMilestoneDialog({
   open,
   onOpenChange,
   editingItem,
+  availablePhaseNames = [],
   isSubmitting,
   onCreate,
   onUpdate,
 }: RecurringMilestoneDialogProps) {
-  const [deliveryGroup, setDeliveryGroup] = React.useState<DeliveryGroup>(
-    editingItem?.deliveryGroup ?? "ENGINEERING_CAD"
+  const [sectorValue, setSectorValue] = React.useState<string>(
+    editingItem
+      ? (editingItem.deliveryGroup ?? ALL_SECTORS_VALUE)
+      : ALL_SECTORS_VALUE
+  );
+  const [phaseName, setPhaseName] = React.useState(
+    editingItem?.phaseName ?? ""
   );
   const [title, setTitle] = React.useState(editingItem?.title ?? "");
   const [description, setDescription] = React.useState(
@@ -69,7 +77,11 @@ export function RecurringMilestoneDialog({
       .filter((line) => line.length > 0);
 
     const payload: CreateRecurringMilestoneInput = {
-      deliveryGroup,
+      deliveryGroup:
+        sectorValue === ALL_SECTORS_VALUE
+          ? null
+          : (sectorValue as DeliveryGroup),
+      phaseName: phaseName.trim() ? phaseName.trim() : null,
       title,
       description: description.trim() ? description.trim() : null,
       defaultCriteria,
@@ -99,8 +111,8 @@ export function RecurringMilestoneDialog({
             {editingItem ? "Editar Marco Recorrente" : "Novo Marco Recorrente"}
           </DialogTitle>
           <DialogDescription>
-            Marcos recorrentes aparecem automaticamente no Gantt de todas as
-            temporadas para desbloquear os níveis de bancada do setor.
+            Vincule o marco a um setor específico ou a todos os setores e associe-o
+            a uma fase para posicionamento automático no final da fase no Gantt.
           </DialogDescription>
         </DialogHeader>
 
@@ -114,16 +126,14 @@ export function RecurringMilestoneDialog({
                 Setor
               </Label>
               <div className="mt-auto">
-                <Select
-                  value={deliveryGroup}
-                  onValueChange={(value) =>
-                    setDeliveryGroup(value as DeliveryGroup)
-                  }
-                >
+                <Select value={sectorValue} onValueChange={setSectorValue}>
                   <SelectTrigger id="milestone-sector">
                     <SelectValue placeholder="Selecione o setor" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={ALL_SECTORS_VALUE}>
+                      Todos os setores
+                    </SelectItem>
                     {SECTORS.map((sector) => (
                       <SelectItem key={sector} value={sector}>
                         {DELIVERY_GROUP_SHORT_LABELS[sector]}
@@ -136,21 +146,41 @@ export function RecurringMilestoneDialog({
 
             <div className="flex flex-col justify-between space-y-1.5">
               <Label
-                htmlFor="milestone-title"
+                htmlFor="milestone-phase"
                 className="min-h-[2rem] flex items-end text-xs font-semibold leading-tight"
               >
-                Título do Marco
+                Fase no Gantt (opcional)
               </Label>
               <div className="mt-auto">
                 <Input
-                  id="milestone-title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex.: Aprovação do Protótipo CAD"
-                  required
+                  id="milestone-phase"
+                  list="recurring-milestone-phase-suggestions"
+                  value={phaseName}
+                  onChange={(e) => setPhaseName(e.target.value)}
+                  placeholder="Ex.: Fase 1 - ONBOARDING"
                 />
+                {availablePhaseNames.length > 0 && (
+                  <datalist id="recurring-milestone-phase-suggestions">
+                    {availablePhaseNames.map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
+                )}
               </div>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="milestone-title" className="text-xs font-semibold">
+              Título do Marco
+            </Label>
+            <Input
+              id="milestone-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex.: Conclusão do Onboarding"
+              required
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -170,23 +200,20 @@ export function RecurringMilestoneDialog({
               htmlFor="milestone-criteria"
               className="text-xs font-semibold"
             >
-              Critérios padrão no Gantt (um por linha, opcional)
+              Critérios padrão (um por linha)
             </Label>
             <textarea
               id="milestone-criteria"
-              rows={3}
               value={criteriaText}
               onChange={(e) => setCriteriaText(e.target.value)}
-              placeholder={"Ex.: Revisão técnica aprovada\nDocumentação publicada"}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              rows={4}
+              placeholder={"Apresentação concluída\nDocumentação validada"}
+              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
           {formError && (
-            <p
-              role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
-            >
+            <p role="alert" className="text-xs font-medium text-destructive">
               {formError}
             </p>
           )}
@@ -197,20 +224,11 @@ export function RecurringMilestoneDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
-              className="w-full sm:w-auto"
             >
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full sm:w-auto"
-            >
-              {isSubmitting
-                ? "Salvando..."
-                : editingItem
-                  ? "Salvar alterações"
-                  : "Criar marco"}
+            <Button type="submit" disabled={isSubmitting}>
+              {editingItem ? "Salvar Alterações" : "Criar Marco"}
             </Button>
           </DialogFooter>
         </form>

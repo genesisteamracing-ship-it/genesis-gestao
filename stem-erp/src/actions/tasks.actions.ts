@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import {
+  deleteGanttPhaseSchema,
+  saveGanttPhaseSchema,
+} from "@/lib/gantt-phases";
+import {
   createTaskSchema,
   deleteMilestoneSchema,
   deleteTaskSchema,
@@ -18,11 +22,13 @@ import {
 import { getCurrentUserFromSession } from "@/services/auth-service";
 import {
   changeDependency,
+  deleteGanttPhase,
   deleteMilestone,
   deleteTask,
   reorderTasks,
   rescheduleTask,
   resolveTaskScope,
+  saveGanttPhase,
   saveMilestone,
   saveRiskPath,
   saveTask,
@@ -89,4 +95,10 @@ export async function deleteMilestoneAction(input: unknown) {
 }
 export async function updateMilestoneCheckAction(input: unknown) {
   return mutate(updateMilestoneCheckSchema, input, updateMilestoneCheck);
+}
+export async function saveGanttPhaseAction(input: unknown) {
+  return mutate(saveGanttPhaseSchema, input, saveGanttPhase);
+}
+export async function deleteGanttPhaseAction(input: unknown) {
+  return mutate(deleteGanttPhaseSchema, input, deleteGanttPhase);
 }

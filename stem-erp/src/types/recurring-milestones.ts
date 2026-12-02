@@ -2,7 +2,8 @@ import type { DeliveryGroup } from "@prisma/client";
 
 export interface RecurringSectorMilestoneDTO {
   id: string;
-  deliveryGroup: DeliveryGroup;
+  deliveryGroup: DeliveryGroup | null;
+  phaseName: string | null;
   title: string;
   description: string | null;
   defaultCriteria: string[];

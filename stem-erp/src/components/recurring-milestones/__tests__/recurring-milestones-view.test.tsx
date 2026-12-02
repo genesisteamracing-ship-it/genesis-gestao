@@ -54,7 +54,13 @@ afterEach(() => {
 function makeItem(index: number): RecurringSectorMilestoneDTO {
   return {
     id: `rm-${index}`,
-    deliveryGroup: index % 2 === 0 ? "ENGINEERING_CAD" : "MARKETING_SPONSOR",
+    deliveryGroup:
+      index === 1
+        ? null
+        : index % 2 === 0
+          ? "ENGINEERING_CAD"
+          : "MARKETING_SPONSOR",
+    phaseName: index === 1 ? "Fase 1 - ONBOARDING" : null,
     title: `Marco Recorrente ${index}`,
     description: `Descrição do marco ${index}`,
     defaultCriteria: ["Critério A"],
@@ -86,6 +92,8 @@ test("RecurringMilestonesView exibe estado vazio, paginação fixa em 10 com 4 c
 
   assert.ok(view.getByText("Mostrando 1-10 de 12 marcos"));
   assert.ok(view.getByText("Página 1 de 2"));
+  assert.ok(view.getByText("Todos os setores"));
+  assert.ok(view.getByText("Fase 1 - ONBOARDING"));
   assert.ok(view.getByLabelText("Ações para Marco Recorrente 1"));
   assert.ok(view.getByLabelText("Primeira página"));
   assert.ok(view.getByLabelText("Página anterior"));

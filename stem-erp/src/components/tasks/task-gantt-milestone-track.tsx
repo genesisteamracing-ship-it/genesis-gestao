@@ -71,7 +71,7 @@ export function TaskGanttMilestoneTrack({
   return (
     <div
       aria-label="Marcos do cronograma"
-      className="sticky top-10 z-[25] flex h-11 border-b border-border bg-muted/25 text-xs"
+      className="sticky top-[76px] z-[25] flex h-11 border-b border-border bg-muted/25 text-xs"
     >
       <div
         className="sticky left-0 z-10 flex shrink-0 items-center justify-between gap-2 border-r border-border bg-card px-2.5"

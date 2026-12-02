@@ -1,5 +1,10 @@
 import { Prisma, TaskStatus, UserRole } from "@prisma/client";
 import { syncRecurringMilestonesForTeamService } from "@/services/recurring-milestone-service";
+import {
+  normalizePhaseName,
+  type DeleteGanttPhaseInput,
+  type SaveGanttPhaseInput,
+} from "@/lib/gantt-phases";
 import { prisma } from "@/lib/prisma";
 import { canManageTask } from "@/lib/task-permissions";
 import {
@@ -94,7 +99,7 @@ export async function getTaskWorkspace({
 }: Scope): Promise<TaskWorkspace> {
   await syncRecurringMilestonesForTeamService(teamId);
 
-  const [members, tasks, edges, paths, milestones] = await prisma.$transaction([
+  const [members, tasks, edges, paths, phases, milestones] = await prisma.$transaction([
     prisma.user.findMany({ where: { teamId, isActive: true }, select: memberSelect, orderBy: [{ name: "asc" }, { id: "asc" }] }),
     prisma.task.findMany({
       where: { teamId }, orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }, { title: "asc" }, { id: "asc" }],
@@ -105,6 +110,10 @@ export async function getTaskWorkspace({
     }),
     prisma.taskDependency.findMany({ where: { teamId }, select: { predecessorId: true, successorId: true } }),
     prisma.riskPath.findMany({ where: { teamId }, orderBy: [{ name: "asc" }, { id: "asc" }], include: { steps: { orderBy: { position: "asc" } } } }),
+    prisma.ganttPhase.findMany({
+      where: { teamId },
+      orderBy: [{ sortOrder: "asc" }, { startDate: "asc" }, { id: "asc" }],
+    }),
     prisma.ganttMilestone.findMany({
       where: { teamId },
       orderBy: [{ targetDate: "asc" }, { title: "asc" }, { id: "asc" }],
@@ -153,11 +162,22 @@ export async function getTaskWorkspace({
       const taskIds = steps.map((step) => step.taskId);
       return { id, name, reason, revision, taskIds, missing: missingLinks(taskIds, edges) };
     }),
+    phases: phases.map((phase) => ({
+      id: phase.id,
+      name: phase.name,
+      startDate: phase.startDate.toISOString().slice(0, 10),
+      endDate: phase.endDate.toISOString().slice(0, 10),
+      color: phase.color,
+      sortOrder: phase.sortOrder,
+    })),
     milestones: milestones.map((milestone) => ({
       id: milestone.id,
       title: milestone.title,
       description: milestone.description,
       targetDate: milestone.targetDate.toISOString().slice(0, 10),
+      phaseId: milestone.phaseId,
+      recurringMilestoneId: milestone.recurringMilestoneId,
+      deliveryGroup: milestone.deliveryGroup,
       revision: milestone.revision,
       criteria: milestone.criteria.map((criterion) => ({
         id: criterion.id,
@@ -493,11 +513,25 @@ export async function reorderTasks(scope: Scope, input: ReorderTasksInput) {
 export async function saveMilestone(scope: Scope, input: SaveMilestoneInput): Promise<string> {
   requireWrite(scope, input.teamId);
   const { teamId } = scope;
-  const targetDate = parseTaskDate(input.targetDate);
-  if (!targetDate) throw new TaskError("Informe uma data válida para o marco.");
+  const parsedTargetDate = parseTaskDate(input.targetDate);
+  if (!parsedTargetDate) throw new TaskError("Informe uma data válida para o marco.");
 
   return serializable(async (tx) => {
     const actor = await requireActiveEditor(tx, scope);
+
+    let effectiveTargetDate = parsedTargetDate;
+    let effectivePhaseId: string | null | undefined = input.phaseId;
+    if (input.phaseId) {
+      const linkedPhase = await tx.ganttPhase.findFirst({
+        where: { id: input.phaseId, teamId },
+        select: { id: true, endDate: true },
+      });
+      if (!linkedPhase) {
+        throw new TaskError("Fase vinculada não encontrada nesta equipe.");
+      }
+      effectivePhaseId = linkedPhase.id;
+      effectiveTargetDate = linkedPhase.endDate;
+    }
 
     if (input.taskIds.length > 0) {
       const taskCount = await tx.task.count({
@@ -516,7 +550,8 @@ export async function saveMilestone(scope: Scope, input: SaveMilestoneInput): Pr
         data: {
           title: input.title,
           description: input.description || null,
-          targetDate,
+          targetDate: effectiveTargetDate,
+          ...(effectivePhaseId !== undefined ? { phaseId: effectivePhaseId } : {}),
           revision: { increment: 1 },
         },
       });
@@ -588,7 +623,8 @@ export async function saveMilestone(scope: Scope, input: SaveMilestoneInput): Pr
           teamId,
           title: input.title,
           description: input.description || null,
-          targetDate,
+          targetDate: effectiveTargetDate,
+          phaseId: effectivePhaseId ?? null,
           creatorKey: scope.actorId,
           creatorName: actor.name,
           creatorUserId: scope.actorId,
@@ -682,5 +718,106 @@ export async function updateMilestoneCheck(
         checkedAt: isPending ? null : new Date(),
       },
     });
+  });
+}
+
+export async function saveGanttPhase(
+  scope: Scope,
+  input: SaveGanttPhaseInput,
+): Promise<string> {
+  requireWrite(scope, input.teamId);
+  const { teamId } = scope;
+  const startDate = parseTaskDate(input.startDate);
+  const endDate = parseTaskDate(input.endDate);
+  if (!startDate || !endDate || startDate > endDate) {
+    throw new TaskError("Informe um intervalo de datas válido para a fase.");
+  }
+
+  return serializable(async (tx) => {
+    await requireActiveEditor(tx, scope);
+
+    let savedPhaseId: string;
+    if (input.id) {
+      const existing = await tx.ganttPhase.findFirst({
+        where: { id: input.id, teamId },
+        select: { id: true },
+      });
+      if (!existing) {
+        throw new TaskError("Fase não encontrada nesta equipe.");
+      }
+
+      await tx.ganttPhase.update({
+        where: { id: existing.id },
+        data: {
+          name: input.name,
+          startDate,
+          endDate,
+          color: input.color,
+          ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+        },
+      });
+      savedPhaseId = existing.id;
+    } else {
+      const existingCount = await tx.ganttPhase.count({ where: { teamId } });
+      const created = await tx.ganttPhase.create({
+        data: {
+          teamId,
+          name: input.name,
+          startDate,
+          endDate,
+          color: input.color,
+          sortOrder: input.sortOrder ?? existingCount,
+        },
+        select: { id: true },
+      });
+      savedPhaseId = created.id;
+    }
+
+    const normalizedSavedName = normalizePhaseName(input.name);
+    const teamMilestones = await tx.ganttMilestone.findMany({
+      where: { teamId },
+      select: {
+        id: true,
+        phaseId: true,
+        recurringMilestone: { select: { phaseName: true } },
+      },
+    });
+
+    const milestoneIdsToSync = teamMilestones
+      .filter((item) => {
+        if (item.phaseId === savedPhaseId) return true;
+        const recurringPhaseName = item.recurringMilestone?.phaseName;
+        return (
+          Boolean(recurringPhaseName) &&
+          normalizePhaseName(recurringPhaseName) === normalizedSavedName
+        );
+      })
+      .map((item) => item.id);
+
+    if (milestoneIdsToSync.length > 0) {
+      await tx.ganttMilestone.updateMany({
+        where: { teamId, id: { in: milestoneIdsToSync } },
+        data: {
+          phaseId: savedPhaseId,
+          targetDate: endDate,
+        },
+      });
+    }
+
+    return savedPhaseId;
+  });
+}
+
+export async function deleteGanttPhase(
+  scope: Scope,
+  input: DeleteGanttPhaseInput,
+): Promise<void> {
+  requireWrite(scope, input.teamId);
+  await serializable(async (tx) => {
+    await requireActiveEditor(tx, scope);
+    const { count } = await tx.ganttPhase.deleteMany({
+      where: { id: input.id, teamId: scope.teamId },
+    });
+    if (!count) throw new TaskError("Fase não encontrada.");
   });
 }

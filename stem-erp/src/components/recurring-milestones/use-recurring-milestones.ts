@@ -30,6 +30,8 @@ interface UseRecurringMilestonesParams {
   deleteAction?: (id: string) => Promise<RecurringMilestoneActionResult<null>>;
 }
 
+export type RecurringSectorFilterValue = DeliveryGroup | "ALL" | "ALL_SECTORS";
+
 export function useRecurringMilestones({
   initialItems,
   createAction = createRecurringMilestoneAction,
@@ -39,9 +41,8 @@ export function useRecurringMilestones({
 }: UseRecurringMilestonesParams) {
   const [items, setItems] =
     React.useState<RecurringSectorMilestoneDTO[]>(initialItems);
-  const [sectorFilter, setSectorFilter] = React.useState<DeliveryGroup | "ALL">(
-    "ALL"
-  );
+  const [sectorFilter, setSectorFilter] =
+    React.useState<RecurringSectorFilterValue>("ALL");
   const [search, setSearch] = React.useState("");
   const [pageIndex, setPageIndex] = React.useState(0);
   const [isMutating, setIsMutating] = React.useState(false);
@@ -49,13 +50,18 @@ export function useRecurringMilestones({
   const filteredItems = React.useMemo(() => {
     const query = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (sectorFilter !== "ALL" && item.deliveryGroup !== sectorFilter) {
-        return false;
+      if (sectorFilter === "ALL_SECTORS") {
+        if (item.deliveryGroup !== null) return false;
+      } else if (sectorFilter !== "ALL") {
+        if (item.deliveryGroup !== null && item.deliveryGroup !== sectorFilter) {
+          return false;
+        }
       }
       if (!query) return true;
       return (
         item.title.toLowerCase().includes(query) ||
-        (item.description ?? "").toLowerCase().includes(query)
+        (item.description ?? "").toLowerCase().includes(query) ||
+        (item.phaseName ?? "").toLowerCase().includes(query)
       );
     });
   }, [items, sectorFilter, search]);
@@ -156,7 +162,7 @@ export function useRecurringMilestones({
     filteredItems,
     pageItems,
     sectorFilter,
-    setSectorFilter: (value: DeliveryGroup | "ALL") => {
+    setSectorFilter: (value: RecurringSectorFilterValue) => {
       setSectorFilter(value);
       setPageIndex(0);
     },
