@@ -278,7 +278,7 @@ test("AvatarWardrobeDialog atualiza pré-visualização, bloqueia salvamento de 
     "Bancada",
   ]);
 
-  // Abre aba Cabelo e valida que "Cor do Cabelo" aparece antes de "Cabelos"
+  // Abre aba Cabelo e valida que "Cor do Cabelo" aparece antes de "Cabelos" e inclui estilos longos
   const hairTab = getByRole("tab", { name: "Cabelo" });
   fireEvent.mouseDown(hairTab);
   fireEvent.click(hairTab);
@@ -290,6 +290,18 @@ test("AvatarWardrobeDialog atualiza pré-visualização, bloqueia salvamento de 
     document.querySelectorAll('[role="tabpanel"][data-state="active"] p')
   ).map((el) => el.textContent?.trim());
   assert.deepEqual(hairHeadings, ["Cor do Cabelo", "Cabelos"]);
+
+  const longWavyButton = getByRole("button", { name: "Longo Ondulado" });
+  fireEvent.click(longWavyButton);
+  assert.equal(
+    document.querySelector('[data-avatar-hair="long_wavy"]')?.getAttribute("data-avatar-hair"),
+    "long_wavy"
+  );
+  assert.ok(getByRole("button", { name: "Longo Liso" }));
+  assert.ok(getByRole("button", { name: "Longo Cacheado" }));
+  assert.ok(getByRole("button", { name: "Maria-Chiquinha" }));
+  assert.ok(getByRole("button", { name: "Tranças Longas" }));
+  assert.ok(getByRole("button", { name: "Coque Alto" }));
 
   // Abre aba Uniforme e valida que "Cor do Uniforme" aparece antes de "Modelo de Uniforme"
   const uniformTab = getByRole("tab", { name: "Uniforme" });
