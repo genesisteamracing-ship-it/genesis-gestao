@@ -241,6 +241,11 @@ export async function getOfficeSnapshotService(
       recentlyCompletedAt: recentDoneByMemberId.get(member.id) ?? null,
       avatarConfig: wardrobeState.avatarConfigByUserId.get(member.id) ?? null,
       isWeeklyHighlight: wardrobeState.weeklyHighlightMemberId === member.id,
+      deskLevel:
+        wardrobeState.deskProgressByUserId.get(member.id)?.effectiveLevel ?? 1,
+      deskTitle:
+        wardrobeState.deskProgressByUserId.get(member.id)?.currentTitle ??
+        "Calouro",
     };
   });
 
@@ -284,6 +289,10 @@ export async function getOfficeSnapshotService(
     user.role === UserRole.AUDITOR
       ? null
       : (wardrobeState.progressByUserId.get(user.id) ?? null);
+  const currentUserDeskProgress =
+    user.role === UserRole.AUDITOR
+      ? null
+      : (wardrobeState.deskProgressByUserId.get(user.id) ?? null);
 
   return {
     teamId,
@@ -294,6 +303,7 @@ export async function getOfficeSnapshotService(
     canEditWardrobe:
       user.role !== UserRole.AUDITOR && currentUserWardrobe !== null,
     currentUserWardrobe,
+    currentUserDeskProgress,
     weeklyHighlightMemberId: wardrobeState.weeklyHighlightMemberId,
     hasMarkedAttendanceToday,
     todayIso,

@@ -213,6 +213,7 @@ model User {
   createdCustomHolidays  CustomHoliday[]  @relation("CustomHolidayCreator")
   avatarConfig           UserAvatarConfig?
   wardrobePurchases      AvatarWardrobePurchase[]
+  createdRecurringMilestones RecurringSectorMilestone[] @relation("RecurringMilestoneCreator")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -609,9 +610,13 @@ model GanttMilestone {
   criteria      MilestoneCriterion[]
   tasks         MilestoneTask[]
   checks        MilestoneCriterionCheck[]
+  recurringMilestoneId String?
+  recurringMilestone   RecurringSectorMilestone? @relation(fields: [recurringMilestoneId], references: [id], onDelete: SetNull)
+  deliveryGroup        DeliveryGroup?
 
   @@unique([teamId, id])
   @@index([teamId, targetDate])
+  @@index([teamId, recurringMilestoneId])
 }
 
 model MilestoneCriterion {
@@ -900,8 +905,26 @@ model UserAvatarConfig {
   uniform         String   @default("standard")
   outfitTone      String
   weeklyHighlight String   @default("none")
+  deskLevel       Int?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model RecurringSectorMilestone {
+  id              String           @id @default(cuid())
+  deliveryGroup   DeliveryGroup
+  title           String
+  description     String?          @db.Text
+  defaultCriteria Json             @default("[]")
+  isActive        Boolean          @default(true)
+  sortOrder       Int              @default(0)
+  createdById     String?
+  createdBy       User?            @relation("RecurringMilestoneCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  ganttMilestones GanttMilestone[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([deliveryGroup, isActive, sortOrder])
 }
 
 model AvatarWardrobePurchase {

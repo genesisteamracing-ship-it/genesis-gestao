@@ -57,6 +57,33 @@ export type PixelWeeklyHighlightId = "none" | "crown" | "star";
 
 export type RareWardrobeItemId = "racing_helmet" | "pilot_suit";
 
+export type WorkstationDeskLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export interface WorkstationDeskTierInfo {
+  level: WorkstationDeskLevel;
+  title: string;
+  requiredMilestones: number;
+  summary: string;
+}
+
+export interface SectorMilestoneProgressItemDTO {
+  recurringMilestoneId: string;
+  title: string;
+  deliveryGroup: DeliveryGroup;
+  isCompleted: boolean;
+}
+
+export interface DeskEvolutionProgressDTO {
+  unlockedLevel: WorkstationDeskLevel;
+  effectiveLevel: WorkstationDeskLevel;
+  preferredLevel: WorkstationDeskLevel | null;
+  currentTitle: string;
+  completedMilestonesCount: number;
+  totalConfiguredMilestones: number;
+  isSuperAdminOverride: boolean;
+  sectorMilestones: SectorMilestoneProgressItemDTO[];
+}
+
 export interface AvatarCustomizationDTO {
   skinTone: PixelSkinTone;
   hairStyle: PixelAvatarHairStyle;
@@ -66,6 +93,7 @@ export interface AvatarCustomizationDTO {
   uniform: PixelUniformId;
   outfitTone: PixelAvatarOutfitTone;
   weeklyHighlight: PixelWeeklyHighlightId;
+  deskLevel?: WorkstationDeskLevel | null;
 }
 
 export interface WardrobeProgressDTO {
@@ -117,6 +145,8 @@ export interface OfficeMemberDTO {
   recentlyCompletedAt?: string | null;
   avatarConfig?: AvatarCustomizationDTO | null;
   isWeeklyHighlight?: boolean;
+  deskLevel?: WorkstationDeskLevel;
+  deskTitle?: string;
 }
 
 export interface OfficeSummaryDTO {
@@ -157,6 +187,7 @@ export interface OfficeSnapshotDTO {
   members: OfficeMemberDTO[];
   summary: OfficeSummaryDTO;
   currentUserWardrobe?: WardrobeProgressDTO | null;
+  currentUserDeskProgress?: DeskEvolutionProgressDTO | null;
   canEditWardrobe?: boolean;
   weeklyHighlightMemberId?: string | null;
 }

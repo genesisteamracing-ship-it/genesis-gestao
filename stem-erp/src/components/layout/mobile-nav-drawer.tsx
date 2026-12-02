@@ -416,7 +416,9 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
 
               {isEquipeOpen && (
                 <div className="ml-4 space-y-1 border-l border-border pl-2.5">
-                  {TEAM_SUB_ITEMS.map((item) => {
+                  {TEAM_SUB_ITEMS.filter(
+                    (item) => !item.superAdminOnly || isSuperAdmin
+                  ).map((item) => {
                     const Icon = item.icon;
                     const isActive =
                       pathname === item.href ||

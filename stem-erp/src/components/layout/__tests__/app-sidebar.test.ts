@@ -56,15 +56,28 @@ describe("Sidebar Submodules Contracts", () => {
   });
 
   it("deve exportar a lista de submódulos de Equipe & Acessos corretamente", () => {
-    assert.equal(TEAM_SUB_ITEMS.length, 4);
+    assert.equal(TEAM_SUB_ITEMS.length, 5);
     assert.deepEqual(
       TEAM_SUB_ITEMS.map((item) => item.href),
-      ["/equipe", "/integrantes", "/presenca", "/permissoes"]
+      [
+        "/equipe",
+        "/integrantes",
+        "/presenca",
+        "/permissoes",
+        "/marcos-recorrentes",
+      ]
     );
     assert.deepEqual(
       TEAM_SUB_ITEMS.map((item) => item.label),
-      ["Equipes", "Integrantes", "Presença nos Treinos", "Permissões de Acesso"]
+      [
+        "Equipes",
+        "Integrantes",
+        "Presença nos Treinos",
+        "Permissões de Acesso",
+        "Marcos Recorrentes",
+      ]
     );
+    assert.equal(TEAM_SUB_ITEMS[4]?.superAdminOnly, true);
   });
 
   it("deve mapear os submódulos corretos para as abas de comunicação", () => {

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { MIN_ACTIVE_STREAK_DAYS } from "@/lib/office-layout";
+import { getWorkstationDeskTier } from "@/lib/workstation-desk";
+import type { WorkstationDeskLevel } from "@/types/office";
 
 const INK = "var(--pixel-ink, var(--foreground))";
 const WOOD_MAIN = "color-mix(in srgb, var(--warning) 48%, var(--card))";
@@ -178,11 +180,72 @@ export function PixelFloorLamp({ className }: { className?: string }) {
   );
 }
 
+export function PixelWorkstationChair({
+  level = 1,
+  sectorAccent = "var(--primary)",
+  className,
+}: {
+  level?: WorkstationDeskLevel;
+  sectorAccent?: string;
+  className?: string;
+}) {
+  const isRacing = level >= 6;
+  const isExecutive = level === 5;
+  const isErgonomic = level === 4;
+
+  return (
+    <svg
+      width="36"
+      height="22"
+      viewBox="0 0 18 11"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      data-chair-level={level}
+      className={className}
+    >
+      {isRacing ? (
+        <>
+          {/* Cadeira racing com asas laterais e detalhe dourado */}
+          <rect x="1" y="0" width="16" height="10" fill={INK} />
+          <rect x="2" y="1" width="14" height="8" fill="var(--foreground)" opacity="0.88" />
+          <rect x="3" y="1" width="12" height="2" fill="var(--amber)" />
+          <rect x="2" y="3" width="2" height="6" fill={sectorAccent} />
+          <rect x="14" y="3" width="2" height="6" fill={sectorAccent} />
+          <rect x="7" y="4" width="4" height="3" fill="var(--amber)" opacity="0.85" />
+        </>
+      ) : isExecutive ? (
+        <>
+          {/* Cadeira executiva alta escura com friso do setor */}
+          <rect x="1" y="0" width="16" height="10" fill={INK} />
+          <rect x="2" y="1" width="14" height="8" fill="var(--foreground)" opacity="0.8" />
+          <rect x="2" y="1" width="14" height="1" fill={sectorAccent} />
+          <rect x="4" y="3" width="10" height="5" fill="var(--secondary)" opacity="0.35" />
+        </>
+      ) : isErgonomic ? (
+        <>
+          {/* Cadeira ergonômica na cor do setor */}
+          <rect x="2" y="1" width="14" height="9" fill={INK} />
+          <rect x="3" y="2" width="12" height="7" fill={sectorAccent} opacity="0.88" />
+          <rect x="5" y="3" width="8" height="2" fill="var(--card)" opacity="0.35" />
+        </>
+      ) : (
+        <>
+          {/* Cadeira básica (Nv. 1 a 3) */}
+          <rect x="2" y="1" width="14" height="9" fill={INK} />
+          <rect x="3" y="2" width="12" height="7" fill="var(--secondary)" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 export function PixelWorkstationDesk({
   isActive = false,
   isOverdue = false,
   isCelebrating = false,
   unoccupied = false,
+  level = 1,
+  sectorAccent = "var(--primary)",
   animationDelayMs = 0,
   className,
 }: {
@@ -190,15 +253,32 @@ export function PixelWorkstationDesk({
   isOverdue?: boolean;
   isCelebrating?: boolean;
   unoccupied?: boolean;
+  level?: WorkstationDeskLevel;
+  sectorAccent?: string;
   animationDelayMs?: number;
   className?: string;
 }) {
+  const effectiveLevel: WorkstationDeskLevel = unoccupied ? 1 : level;
+  const tier = getWorkstationDeskTier(effectiveLevel);
   const showSoftLed = (isActive || isCelebrating) && !unoccupied;
   const ledFill = isCelebrating
     ? "var(--success)"
     : isOverdue
       ? "var(--destructive)"
       : "var(--primary)";
+
+  const deskSurface =
+    effectiveLevel >= 6
+      ? "color-mix(in srgb, var(--foreground) 72%, var(--secondary))"
+      : effectiveLevel === 5
+        ? "color-mix(in srgb, var(--foreground) 55%, var(--secondary))"
+        : WOOD_LIGHT;
+  const deskFrontEdge =
+    effectiveLevel >= 6
+      ? "var(--amber)"
+      : effectiveLevel === 5
+        ? sectorAccent
+        : WOOD_DARK;
 
   return (
     <svg
@@ -207,6 +287,8 @@ export function PixelWorkstationDesk({
       viewBox="0 0 29 12"
       shapeRendering="crispEdges"
       aria-hidden="true"
+      data-desk-level={effectiveLevel}
+      data-desk-title={tier.title}
       data-desk-screen={
         isCelebrating
           ? "celebrating"
@@ -230,28 +312,147 @@ export function PixelWorkstationDesk({
         </>
       )}
 
-      {/* Tampo de madeira 2.5D com borda pixelada */}
+      {/* Tampo 2.5D evoluindo conforme o nível */}
       <rect x="1" y="3" width="27" height="7" fill={INK} />
-      <rect x="2" y="4" width="25" height="4" fill={WOOD_LIGHT} />
-      <rect x="2" y="8" width="25" height="1" fill={WOOD_DARK} />
+      <rect x="2" y="4" width="25" height="4" fill={deskSurface} />
+      <rect x="2" y="8" width="25" height="1" fill={deskFrontEdge} />
+
+      {/* Filete luminoso discreto na borda da mesa (Nv. 6 e 7) */}
+      {effectiveLevel >= 6 && (
+        <rect x="2" y="7" width="25" height="1" fill={sectorAccent} opacity="0.75" />
+      )}
 
       {/* Pés laterais da mesa */}
       <rect x="2" y="9" width="2" height="2" fill={INK} />
       <rect x="25" y="9" width="2" height="2" fill={INK} />
 
-      {/* Verso do monitor voltado para o personagem (sem animação na carcaça) */}
-      <rect x="9" y="1" width="11" height="5" fill={INK} />
-      <rect x="10" y="2" width="9" height="3" fill="var(--secondary)" />
-      <rect x="11" y="3" width="7" height="1" fill="var(--muted-foreground)" opacity="0.25" />
-      {showSoftLed && (
-        <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.7" />
+      {/* Nível 1 (Calouro): Notebook simples compacto */}
+      {effectiveLevel === 1 && (
+        <g data-desk-tier-art="level-1">
+          <rect x="11" y="2" width="7" height="4" fill={INK} />
+          <rect x="12" y="3" width="5" height="2" fill="var(--secondary)" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.7" />
+          )}
+          <rect x="10" y="6" width="9" height="1" fill={INK} />
+        </g>
       )}
-      <rect x="13" y="6" width="3" height="1" fill={INK} />
 
-      {/* Teclado / Caderno & Caneca */}
-      <rect x="4" y="5" width="4" height="2" fill="var(--card)" opacity="0.85" />
-      <rect x="22" y="4" width="3" height="3" fill={INK} />
-      <rect x="23" y="5" width="1" height="1" fill="var(--amber)" />
+      {/* Nível 2 (Colaborador): Monitor widescreen + caderno + caneca */}
+      {effectiveLevel === 2 && (
+        <g data-desk-tier-art="level-2">
+          <rect x="9" y="1" width="11" height="5" fill={INK} />
+          <rect x="10" y="2" width="9" height="3" fill="var(--secondary)" />
+          <rect x="11" y="3" width="7" height="1" fill="var(--muted-foreground)" opacity="0.25" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.7" />
+          )}
+          <rect x="13" y="6" width="3" height="1" fill={INK} />
+          <rect x="4" y="5" width="4" height="2" fill="var(--card)" opacity="0.85" />
+          <rect x="22" y="4" width="3" height="3" fill={INK} />
+          <rect x="23" y="5" width="1" height="1" fill="var(--amber)" />
+        </g>
+      )}
+
+      {/* Nível 3 (Titular): Dual-monitor + mini carrinho da equipe */}
+      {effectiveLevel === 3 && (
+        <g data-desk-tier-art="level-3">
+          {/* Dual monitor (verso estático) */}
+          <rect x="7" y="1" width="7" height="5" fill={INK} />
+          <rect x="8" y="2" width="5" height="3" fill="var(--secondary)" />
+          <rect x="15" y="1" width="7" height="5" fill={INK} />
+          <rect x="16" y="2" width="5" height="3" fill="var(--secondary)" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.8" />
+          )}
+          <rect x="10" y="6" width="9" height="1" fill={INK} />
+          {/* Mini carrinho da equipe */}
+          <rect x="22" y="5" width="5" height="2" fill={sectorAccent} />
+          <rect x="23" y="4" width="3" height="1" fill="var(--card)" opacity="0.9" />
+          <rect x="22" y="6" width="1" height="1" fill={INK} />
+          <rect x="26" y="6" width="1" height="1" fill={INK} />
+          <rect x="3" y="5" width="3" height="2" fill="var(--card)" opacity="0.85" />
+        </g>
+      )}
+
+      {/* Nível 4 (Especialista): Dual-monitor + plantinha + luminária de mesa */}
+      {effectiveLevel === 4 && (
+        <g data-desk-tier-art="level-4">
+          <rect x="7" y="1" width="7" height="5" fill={INK} />
+          <rect x="8" y="2" width="5" height="3" fill="var(--secondary)" />
+          <rect x="15" y="1" width="7" height="5" fill={INK} />
+          <rect x="16" y="2" width="5" height="3" fill="var(--secondary)" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.8" />
+          )}
+          <rect x="10" y="6" width="9" height="1" fill={INK} />
+          {/* Plantinha pixelada à esquerda */}
+          <rect x="3" y="5" width="3" height="2" fill="var(--warning)" />
+          <rect x="3" y="3" width="3" height="2" fill="var(--success)" />
+          <rect x="4" y="2" width="1" height="1" fill="var(--success)" />
+          {/* Luminária de mesa à direita */}
+          <rect x="24" y="5" width="2" height="2" fill={INK} />
+          <rect x="24" y="2" width="1" height="3" fill={INK} />
+          <rect x="22" y="2" width="3" height="1" fill="var(--amber)" />
+        </g>
+      )}
+
+      {/* Nível 5 (Referência): Mesa executiva escura + dual-monitor + mini troféu prateado */}
+      {effectiveLevel === 5 && (
+        <g data-desk-tier-art="level-5">
+          <rect x="7" y="1" width="7" height="5" fill={INK} />
+          <rect x="8" y="2" width="5" height="3" fill="var(--secondary)" />
+          <rect x="15" y="1" width="7" height="5" fill={INK} />
+          <rect x="16" y="2" width="5" height="3" fill="var(--secondary)" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.8" />
+          )}
+          <rect x="10" y="6" width="9" height="1" fill={INK} />
+          {/* Plantinha compacta */}
+          <rect x="3" y="5" width="2" height="2" fill="var(--warning)" />
+          <rect x="3" y="3" width="2" height="2" fill="var(--success)" />
+          {/* Mini troféu prateado */}
+          <rect x="23" y="3" width="3" height="2" fill="var(--card)" />
+          <rect x="24" y="5" width="1" height="1" fill="var(--muted-foreground)" />
+          <rect x="23" y="6" width="3" height="1" fill={INK} />
+        </g>
+      )}
+
+      {/* Nível 6 (Lenda da Temporada) e Nível 7 (Mestre Gênesis): Bancada Pit-Wall triplo monitor + troféu dourado */}
+      {effectiveLevel >= 6 && (
+        <g data-desk-tier-art={effectiveLevel === 7 ? "level-7" : "level-6"}>
+          {/* Setup triplo de monitores */}
+          <rect x="5" y="2" width="5" height="4" fill={INK} />
+          <rect x="6" y="3" width="3" height="2" fill="var(--secondary)" />
+          <rect x="10" y="1" width="9" height="5" fill={INK} />
+          <rect x="11" y="2" width="7" height="3" fill="var(--secondary)" />
+          <rect x="19" y="2" width="5" height="4" fill={INK} />
+          <rect x="20" y="3" width="3" height="2" fill="var(--secondary)" />
+          {showSoftLed && (
+            <rect x="14" y="4" width="1" height="1" fill={ledFill} opacity="0.85" />
+          )}
+          <rect x="12" y="6" width="5" height="1" fill="var(--amber)" opacity="0.8" />
+
+          {/* Mini troféu dourado (com brilho sutil no Nv. 7) */}
+          <g className={effectiveLevel === 7 ? "office-anim-trophy-gleam" : undefined}>
+            <rect x="24" y="2" width="3" height="3" fill="var(--amber)" />
+            <rect x="25" y="2" width="1" height="1" fill="var(--card)" opacity="0.85" />
+            <rect x="25" y="5" width="1" height="1" fill="var(--warning)" />
+            <rect x="24" y="6" width="3" height="1" fill={INK} />
+          </g>
+
+          {/* Emblema / Flâmula Gênesis exclusivo do Nível 7 (Mestre Gênesis) */}
+          {effectiveLevel === 7 ? (
+            <g data-desk-genesis-emblem="true">
+              <rect x="2" y="1" width="1" height="6" fill="var(--amber)" />
+              <rect x="3" y="1" width="2" height="3" fill={sectorAccent} />
+              <rect x="3" y="2" width="1" height="1" fill="var(--amber)" />
+            </g>
+          ) : (
+            <rect x="3" y="5" width="2" height="2" fill="var(--amber)" opacity="0.85" />
+          )}
+        </g>
+      )}
     </svg>
   );
 }

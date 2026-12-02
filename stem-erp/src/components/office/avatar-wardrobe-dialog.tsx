@@ -12,14 +12,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { WardrobeActionResult } from "@/actions/wardrobe-actions";
+import { getWorkstationDeskTier } from "@/lib/workstation-desk";
 import type {
   AvatarCustomizationDTO,
+  DeskEvolutionProgressDTO,
   OfficeMemberDTO,
   OfficeSnapshotDTO,
   RareWardrobeItemId,
   WardrobeProgressDTO,
 } from "@/types/office";
 import { AvatarWardrobeCatalog } from "./avatar-wardrobe-catalog";
+import { PixelWorkstationDesk } from "./office-pixel-props";
 import { PixelAvatar } from "./pixel-avatar";
 import { useAvatarWardrobe } from "./use-avatar-wardrobe";
 import { wardrobeDialogStyles } from "./wardrobe-styles";
@@ -29,6 +32,7 @@ interface AvatarWardrobeDialogProps {
   onOpenChange: (open: boolean) => void;
   member: OfficeMemberDTO | null;
   progress: WardrobeProgressDTO | null;
+  deskProgress?: DeskEvolutionProgressDTO | null;
   onSnapshotUpdated: (snapshot: OfficeSnapshotDTO) => void;
   saveAction?: (input: AvatarCustomizationDTO) => Promise<WardrobeActionResult>;
   purchaseAction?: (input: {
@@ -42,6 +46,7 @@ export function AvatarWardrobeDialog({
   onOpenChange,
   member,
   progress,
+  deskProgress = null,
   onSnapshotUpdated,
   saveAction,
   purchaseAction,
@@ -56,6 +61,8 @@ export function AvatarWardrobeDialog({
   const {
     draft,
     lockedItems,
+    previewDeskLevel,
+    isSelectedDeskLocked,
     hasLockedSelection,
     hasCustomSaved,
     isSaving,
@@ -71,6 +78,7 @@ export function AvatarWardrobeDialog({
     open,
     member,
     progress,
+    deskProgress,
     onSnapshotUpdated,
     onClose: handleClose,
     saveAction,
@@ -81,6 +89,8 @@ export function AvatarWardrobeDialog({
   if (!member || !progress) {
     return null;
   }
+
+  const previewTier = getWorkstationDeskTier(previewDeskLevel);
 
   return (
     <Dialog
@@ -121,6 +131,16 @@ export function AvatarWardrobeDialog({
               <p className="text-sm font-bold text-foreground text-center">
                 {member.name}
               </p>
+              <p className="text-[11px] font-semibold text-primary">
+                Nv. {previewTier.level} · {previewTier.title}
+              </p>
+              <div className="pt-1 [--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)]">
+                <PixelWorkstationDesk
+                  level={previewDeskLevel}
+                  isActive
+                  className="mx-auto"
+                />
+              </div>
             </div>
 
             <div className={styles.statsRow()}>
@@ -163,6 +183,7 @@ export function AvatarWardrobeDialog({
             <AvatarWardrobeCatalog
               draft={draft}
               progress={progress}
+              deskProgress={deskProgress}
               purchasingItemId={purchasingItemId}
               onUpdateField={updateField}
               onPurchaseItem={handlePurchase}
@@ -174,8 +195,13 @@ export function AvatarWardrobeDialog({
                 className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs font-medium text-foreground"
               >
                 Pré-visualização bloqueada:{" "}
-                {lockedItems.map((item) => item.label).join(", ")}. Desbloqueie
-                antes de salvar.
+                {[
+                  ...lockedItems.map((item) => item.label),
+                  ...(isSelectedDeskLocked
+                    ? [`Bancada ${previewTier.title} (Nv. ${previewTier.level})`]
+                    : []),
+                ].join(", ")}
+                . Desbloqueie antes de salvar.
               </p>
             )}
 

@@ -1,4 +1,5 @@
 import { Prisma, TaskStatus, UserRole } from "@prisma/client";
+import { syncRecurringMilestonesForTeamService } from "@/services/recurring-milestone-service";
 import { prisma } from "@/lib/prisma";
 import { canManageTask } from "@/lib/task-permissions";
 import {
@@ -91,6 +92,8 @@ export async function getTaskWorkspace({
   actorJobTitle,
   canEdit,
 }: Scope): Promise<TaskWorkspace> {
+  await syncRecurringMilestonesForTeamService(teamId);
+
   const [members, tasks, edges, paths, milestones] = await prisma.$transaction([
     prisma.user.findMany({ where: { teamId, isActive: true }, select: memberSelect, orderBy: [{ name: "asc" }, { id: "asc" }] }),
     prisma.task.findMany({

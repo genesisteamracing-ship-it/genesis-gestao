@@ -386,6 +386,15 @@ div[role="dialog"][data-state="closed"] {
   }
 }
 
+@keyframes officeTrophyGleam {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .office-anim-type-left {
   animation: officeTypeLeft 0.56s steps(2, end) infinite;
   animation-delay: var(--avatar-delay, 0ms);
@@ -446,12 +455,18 @@ div[role="dialog"][data-state="closed"] {
   animation-delay: var(--avatar-delay, 0ms);
 }
 
+.office-anim-trophy-gleam {
+  animation: officeTrophyGleam 2.2s ease-in-out infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-anim-type-left,
   .office-anim-type-right,
   .office-anim-screen-glow,
   .office-anim-screen-bar,
   .office-anim-face-glow,
+  .office-anim-trophy-gleam,
   .office-anim-blink,
   .office-anim-steam,
   .office-anim-sweat,

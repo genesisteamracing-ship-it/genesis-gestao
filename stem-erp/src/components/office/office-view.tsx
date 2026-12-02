@@ -356,6 +356,7 @@ export function OfficeView({
         onOpenChange={setIsWardrobeOpen}
         member={currentUserMember}
         progress={office.snapshot.currentUserWardrobe ?? null}
+        deskProgress={office.snapshot.currentUserDeskProgress ?? null}
         onSnapshotUpdated={office.applySnapshot}
       />
     </section>
