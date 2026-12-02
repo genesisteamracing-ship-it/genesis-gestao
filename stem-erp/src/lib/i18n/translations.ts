@@ -168,13 +168,14 @@ export const PT_TO_EN_DICTIONARY: Readonly<Record<string, string>> = {
   // Constantes de domínio (constants.ts)
   "Engenharia & CAD": "Engineering & CAD",
   "Manufatura & CNC": "Manufacturing & CNC",
-  "Pit Display & Estande": "Pit Display & Booth",
+  "Pit Display & Estande": "Design",
   "Marketing & Patrocínio": "Marketing & Sponsorship",
   "Gestão do Projeto": "Project Management",
   "Projeto Social": "Social Project",
   Engenharia: "Engineering",
   Manufatura: "Manufacturing",
-  "Pit Display": "Pit Display",
+  "Pit Display": "Design",
+  Design: "Design",
   Marketing: "Marketing",
   Gestão: "Management",
 
