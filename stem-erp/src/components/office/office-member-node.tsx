@@ -85,18 +85,20 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           viewBox="0 0 18 10"
           shapeRendering="crispEdges"
           aria-hidden="true"
-          className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 opacity-90"
+          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 opacity-90"
         >
           <rect x="2" y="0" width="14" height="9" fill="var(--pixel-ink)" />
           <rect x="3" y="1" width="12" height="7" fill="var(--secondary)" />
         </svg>
 
-        <div className="relative -mt-4 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
+        <div className="relative -mt-8 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
           <PixelAvatar
             seed={member.id}
             deliveryGroup={member.deliveryGroup}
             status={member.status}
             isCelebrating={isCelebrating}
+            customConfig={member.avatarConfig ?? null}
+            isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
             size={48}
           />
         </div>
@@ -106,7 +108,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           isOverdue={isOverdue}
           isCelebrating={isCelebrating}
           animationDelayMs={animationDelayMs}
-          className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 z-20"
+          className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 z-20"
         />
       </div>
 

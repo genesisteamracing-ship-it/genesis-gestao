@@ -7,6 +7,7 @@ import {
   pickPrimaryActiveTask,
 } from "@/lib/office-layout";
 import { prisma } from "@/lib/prisma";
+import { computeTeamWardrobeState } from "@/services/wardrobe-service";
 import type { AuthenticatedUserDTO } from "@/types/auth";
 import type {
   OfficeAttendanceDTO,
@@ -187,6 +188,8 @@ export async function getOfficeSnapshotService(
     }
   }
 
+  const wardrobeState = await computeTeamWardrobeState(teamId, todayIso);
+
   const members: OfficeMemberDTO[] = users.map((member) => {
     const rawTasks = Array.from(tasksByMemberId.get(member.id)?.values() ?? []);
     const sortedTasks = rawTasks.sort((a, b) => {
@@ -236,6 +239,8 @@ export async function getOfficeSnapshotService(
         todayIso
       ),
       recentlyCompletedAt: recentDoneByMemberId.get(member.id) ?? null,
+      avatarConfig: wardrobeState.avatarConfigByUserId.get(member.id) ?? null,
+      isWeeklyHighlight: wardrobeState.weeklyHighlightMemberId === member.id,
     };
   });
 
@@ -275,12 +280,21 @@ export async function getOfficeSnapshotService(
     (task) => task.status === TaskStatus.DONE
   ).length;
 
+  const currentUserWardrobe =
+    user.role === UserRole.AUDITOR
+      ? null
+      : (wardrobeState.progressByUserId.get(user.id) ?? null);
+
   return {
     teamId,
     teamName,
     currentUserId: user.id,
     canAccessTasks: Boolean(user.permissions.tasks),
     canMarkAttendance: user.role !== UserRole.AUDITOR,
+    canEditWardrobe:
+      user.role !== UserRole.AUDITOR && currentUserWardrobe !== null,
+    currentUserWardrobe,
+    weeklyHighlightMemberId: wardrobeState.weeklyHighlightMemberId,
     hasMarkedAttendanceToday,
     todayIso,
     attendances,

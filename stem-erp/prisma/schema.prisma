@@ -101,6 +101,7 @@ model Team {
   projectCharters    ProjectCharter[]
   scheduledPosts     ScheduledPost[]
   customHolidays     CustomHoliday[]
+  wardrobePurchases  AvatarWardrobePurchase[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -210,6 +211,8 @@ model User {
   assignedPosts          ScheduledPost[]  @relation("PostAssignee")
   createdPosts           ScheduledPost[]  @relation("PostCreator")
   createdCustomHolidays  CustomHoliday[]  @relation("CustomHolidayCreator")
+  avatarConfig           UserAvatarConfig?
+  wardrobePurchases      AvatarWardrobePurchase[]
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -879,4 +882,39 @@ model CustomHoliday {
   updatedAt   DateTime @updatedAt
 
   @@index([teamId, date])
+}
+
+// ============================================================================
+// MÓDULO: ESCRITÓRIO VIRTUAL — VESTIÁRIO E CUSTOMIZAÇÃO DE AVATAR
+// ============================================================================
+
+model UserAvatarConfig {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skinTone        String
+  hairStyle       String
+  hairTone        String
+  eyewear         String   @default("none")
+  headgear        String   @default("none")
+  uniform         String   @default("standard")
+  outfitTone      String
+  weeklyHighlight String   @default("none")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AvatarWardrobePurchase {
+  id          String   @id @default(cuid())
+  teamId      String
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seasonYear  Int
+  itemId      String
+  costPoints  Int
+  purchasedAt DateTime @default(now())
+
+  @@unique([userId, teamId, seasonYear, itemId])
+  @@index([teamId, seasonYear])
 }

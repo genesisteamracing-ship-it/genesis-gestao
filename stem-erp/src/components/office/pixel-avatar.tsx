@@ -7,18 +7,30 @@ import {
   getAvatarTraits,
   type PixelSemanticTone,
 } from "@/lib/office-layout";
-import type { OfficeMemberStatus } from "@/types/office";
+import type {
+  AvatarCustomizationDTO,
+  OfficeMemberStatus,
+  PixelAvatarHairStyle,
+  PixelAvatarHairTone,
+  PixelEyewearId,
+  PixelHeadgearId,
+  PixelSkinTone,
+  PixelUniformId,
+  PixelWeeklyHighlightId,
+} from "@/types/office";
 
 interface PixelAvatarProps {
   seed: string;
   deliveryGroup: DeliveryGroup | null;
   status: OfficeMemberStatus;
   isCelebrating?: boolean;
+  customConfig?: AvatarCustomizationDTO | null;
+  isWeeklyHighlight?: boolean;
   size?: number;
   className?: string;
 }
 
-const TONE_VAR_MAP: Record<PixelSemanticTone, string> = {
+const OUTFIT_VAR_MAP: Record<PixelSemanticTone, string> = {
   primary: "var(--primary)",
   success: "var(--success)",
   warning: "var(--warning)",
@@ -28,15 +40,49 @@ const TONE_VAR_MAP: Record<PixelSemanticTone, string> = {
   "chart-4": "var(--chart-4)",
 };
 
+const HAIR_TONE_VAR_MAP: Record<PixelAvatarHairTone, string> = {
+  black: "var(--avatar-hair-black)",
+  brown: "var(--avatar-hair-brown)",
+  blonde: "var(--avatar-hair-blonde)",
+  ginger: "var(--avatar-hair-ginger)",
+  primary: "var(--primary)",
+  purple: "var(--purple)",
+  magenta: "var(--magenta)",
+  success: "var(--success)",
+};
+
+const SKIN_TONE_VAR_MAP: Record<PixelSkinTone, string> = {
+  skin_1: "var(--avatar-skin-1)",
+  skin_2: "var(--avatar-skin-2)",
+  skin_3: "var(--avatar-skin-3)",
+  skin_4: "var(--avatar-skin-4)",
+  skin_5: "var(--avatar-skin-5)",
+  skin_6: "var(--avatar-skin-6)",
+};
+
+interface ResolvedVisual {
+  skinTone: PixelSkinTone | null;
+  hairStyle: PixelAvatarHairStyle | "cap";
+  hairFill: string;
+  outfitFill: string;
+  eyewear: PixelEyewearId;
+  headgear: PixelHeadgearId;
+  uniform: PixelUniformId;
+  weeklyHighlight: PixelWeeklyHighlightId;
+  hasBadgePin: boolean;
+}
+
 export function PixelAvatar({
   seed,
   deliveryGroup,
   status,
   isCelebrating = false,
+  customConfig = null,
+  isWeeklyHighlight = false,
   size = 48,
   className,
 }: PixelAvatarProps) {
-  const traits = React.useMemo(
+  const seedTraits = React.useMemo(
     () => getAvatarTraits(seed, deliveryGroup),
     [seed, deliveryGroup]
   );
@@ -45,16 +91,56 @@ export function PixelAvatar({
     [seed]
   );
 
-  const hairFill = TONE_VAR_MAP[traits.hairTone];
-  const hairShade = `color-mix(in srgb, ${hairFill} 72%, var(--pixel-ink, var(--foreground)))`;
-  const outfitFill = TONE_VAR_MAP[traits.outfitTone];
-  const outfitShade = `color-mix(in srgb, ${outfitFill} 70%, var(--pixel-ink, var(--foreground)))`;
-  const skinBase = `color-mix(in srgb, var(--peach) 55%, var(--amber) 45%)`;
-  const skinShade = `color-mix(in srgb, var(--peach) 72%, var(--warning) 28%)`;
+  const visual: ResolvedVisual = React.useMemo(() => {
+    if (customConfig) {
+      return {
+        skinTone: customConfig.skinTone,
+        hairStyle: customConfig.hairStyle,
+        hairFill: HAIR_TONE_VAR_MAP[customConfig.hairTone],
+        outfitFill: OUTFIT_VAR_MAP[customConfig.outfitTone],
+        eyewear: customConfig.eyewear,
+        headgear: customConfig.headgear,
+        uniform: customConfig.uniform,
+        weeklyHighlight: isWeeklyHighlight
+          ? customConfig.weeklyHighlight
+          : "none",
+        hasBadgePin: customConfig.uniform === "standard" && seedTraits.hasBadgePin,
+      };
+    }
+
+    return {
+      skinTone: null,
+      hairStyle: seedTraits.hairStyle,
+      hairFill: OUTFIT_VAR_MAP[seedTraits.hairTone],
+      outfitFill: OUTFIT_VAR_MAP[seedTraits.outfitTone],
+      eyewear: seedTraits.hasGlasses ? "safety_shades" : "none",
+      headgear:
+        seedTraits.hairStyle === "cap"
+          ? "team_cap"
+          : seedTraits.hasHeadset
+            ? "pit_headset"
+            : "none",
+      uniform: "standard",
+      weeklyHighlight: "none",
+      hasBadgePin: seedTraits.hasBadgePin,
+    };
+  }, [customConfig, isWeeklyHighlight, seedTraits]);
+
   const ink = "var(--pixel-ink, var(--foreground))";
   const eyeWhite = "var(--card)";
+  const hairShade = `color-mix(in srgb, ${visual.hairFill} 72%, ${ink})`;
+  const outfitShade = `color-mix(in srgb, ${visual.outfitFill} 70%, ${ink})`;
+  const skinBase = visual.skinTone
+    ? SKIN_TONE_VAR_MAP[visual.skinTone]
+    : `color-mix(in srgb, var(--peach) 55%, var(--amber) 45%)`;
+  const skinShade = visual.skinTone
+    ? `color-mix(in srgb, ${skinBase} 78%, ${ink})`
+    : `color-mix(in srgb, var(--peach) 72%, var(--warning) 28%)`;
+
   const isActive = status === "WORKING" || status === "OVERDUE";
   const avatarState = isCelebrating ? "CELEBRATING" : status;
+  const hasFullHelmet = visual.headgear === "racing_helmet";
+  const effectiveHairStyle = hasFullHelmet ? "bald" : visual.hairStyle;
 
   return (
     <svg
@@ -64,6 +150,12 @@ export function PixelAvatar({
       shapeRendering="crispEdges"
       aria-hidden="true"
       data-avatar-state={avatarState}
+      data-avatar-skin={visual.skinTone ?? "default"}
+      data-avatar-hair={visual.hairStyle}
+      data-avatar-eyewear={hasFullHelmet ? "covered" : visual.eyewear}
+      data-avatar-headgear={visual.headgear}
+      data-avatar-uniform={visual.uniform}
+      data-avatar-highlight={visual.weeklyHighlight}
       style={{ "--avatar-delay": `${animationDelayMs}ms` } as React.CSSProperties}
       className={`[--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)] ${
         isCelebrating ? "office-anim-celebrate " : ""
@@ -74,13 +166,13 @@ export function PixelAvatar({
       <rect x="7" y="22" width="10" height="1" fill={ink} opacity="0.18" />
 
       {/* Cabelo longo traseiro (bob / ponytail / curly) */}
-      {(traits.hairStyle === "bob" || traits.hairStyle === "curly") && (
+      {(effectiveHairStyle === "bob" || effectiveHairStyle === "curly") && (
         <>
           <rect x="5" y="6" width="14" height="9" fill={ink} />
           <rect x="6" y="7" width="12" height="7" fill={hairShade} />
         </>
       )}
-      {traits.hairStyle === "ponytail" && (
+      {effectiveHairStyle === "ponytail" && (
         <>
           <rect x="16" y="6" width="4" height="7" fill={ink} />
           <rect x="17" y="7" width="2" height="5" fill={hairShade} />
@@ -89,31 +181,57 @@ export function PixelAvatar({
 
       {/* Contorno do tronco / ombros */}
       <rect x="5" y="14" width="14" height="7" fill={ink} />
-      <rect x="6" y="15" width="12" height="5" fill={outfitFill} />
-      {/* Sombra lateral da camisa */}
+      <rect x="6" y="15" width="12" height="5" fill={visual.outfitFill} />
       <rect x="6" y="18" width="12" height="2" fill={outfitShade} />
-      {/* Mangas */}
       <rect x="5" y="15" width="2" height="4" fill={outfitShade} />
       <rect x="17" y="15" width="2" height="4" fill={outfitShade} />
 
-      {/* Gola V / Crachá da equipe */}
-      <rect x="10" y="15" width="4" height="1" fill={eyeWhite} />
-      <rect x="11" y="16" width="2" height="3" fill={eyeWhite} opacity="0.75" />
-      {traits.hasBadgePin && (
-        <rect x="14" y="16" width="2" height="2" fill="var(--amber)" />
+      {/* Detalhes específicos por modelo de Uniforme */}
+      {visual.uniform === "standard" && (
+        <>
+          <rect x="10" y="15" width="4" height="1" fill={eyeWhite} />
+          <rect x="11" y="16" width="2" height="3" fill={eyeWhite} opacity="0.75" />
+          {visual.hasBadgePin && (
+            <rect x="14" y="16" width="2" height="2" fill="var(--amber)" />
+          )}
+        </>
+      )}
+      {visual.uniform === "engineering_shirt" && (
+        <g data-avatar-uniform-detail="engineering_shirt">
+          <rect x="9" y="15" width="6" height="1" fill={eyeWhite} />
+          <rect x="11" y="15" width="2" height="5" fill={eyeWhite} opacity="0.85" />
+          <rect x="7" y="16" width="3" height="2" fill={ink} opacity="0.45" />
+          <rect x="8" y="16" width="1" height="1" fill="var(--amber)" />
+          <rect x="14" y="16" width="3" height="2" fill="var(--primary)" opacity="0.9" />
+        </g>
+      )}
+      {visual.uniform === "team_hoodie" && (
+        <g data-avatar-uniform-detail="team_hoodie">
+          <rect x="8" y="14" width="8" height="2" fill={outfitShade} />
+          <rect x="10" y="16" width="1" height="3" fill={eyeWhite} opacity="0.85" />
+          <rect x="13" y="16" width="1" height="3" fill={eyeWhite} opacity="0.85" />
+          <rect x="8" y="18" width="8" height="2" fill={ink} opacity="0.25" />
+        </g>
+      )}
+      {visual.uniform === "pilot_suit" && (
+        <g data-avatar-uniform-detail="pilot_suit">
+          <rect x="6" y="16" width="12" height="1" fill={eyeWhite} opacity="0.9" />
+          <rect x="6" y="17" width="12" height="1" fill="var(--amber)" />
+          <rect x="11" y="15" width="2" height="5" fill={ink} opacity="0.55" />
+          <rect x="7" y="15" width="2" height="1" fill="var(--destructive)" />
+          <rect x="15" y="15" width="2" height="1" fill="var(--destructive)" />
+        </g>
       )}
 
       {/* Braços / Mãos */}
       {isCelebrating ? (
         <g data-avatar-pose="celebrating-arms">
-          {/* Braços erguidos comemorando */}
           <rect x="2" y="10" width="3" height="6" fill={ink} />
-          <rect x="3" y="11" width="2" height="4" fill={outfitFill} />
+          <rect x="3" y="11" width="2" height="4" fill={visual.outfitFill} />
           <rect x="3" y="9" width="2" height="2" fill={skinBase} />
           <rect x="19" y="10" width="3" height="6" fill={ink} />
-          <rect x="19" y="11" width="2" height="4" fill={outfitFill} />
+          <rect x="19" y="11" width="2" height="4" fill={visual.outfitFill} />
           <rect x="19" y="9" width="2" height="2" fill={skinBase} />
-          {/* Faíscas festivas */}
           <rect
             x="2"
             y="4"
@@ -147,125 +265,185 @@ export function PixelAvatar({
         </>
       )}
 
-      {/* Contorno da cabeça (Chibi RPG 16-bit) */}
+      {/* Contorno da cabeça */}
       <rect x="6" y="4" width="12" height="11" fill={ink} />
       <rect x="5" y="6" width="14" height="7" fill={ink} />
 
-      {/* Rosto + Sombra do queixo/bochechas */}
+      {/* Rosto + Sombra do queixo */}
       <rect x="7" y="6" width="10" height="8" fill={skinBase} />
       <rect x="6" y="7" width="12" height="5" fill={skinBase} />
       <rect x="7" y="13" width="10" height="1" fill={skinShade} />
-      {/* Blush sutil */}
-      <rect x="7" y="11" width="2" height="1" fill="var(--peach)" opacity="0.7" />
-      <rect x="15" y="11" width="2" height="1" fill="var(--peach)" opacity="0.7" />
+      {!hasFullHelmet && (
+        <>
+          <rect x="7" y="11" width="2" height="1" fill="var(--peach)" opacity="0.45" />
+          <rect x="15" y="11" width="2" height="1" fill="var(--peach)" opacity="0.45" />
+        </>
+      )}
+      {/* Reflexo suave de luz azul do monitor no rosto quando em atividade */}
+      {!isCelebrating && isActive && !hasFullHelmet && (
+        <g
+          data-avatar-face-glow="blue"
+          className="office-anim-face-glow"
+        >
+          <rect x="7" y="8" width="10" height="5" fill="var(--primary)" opacity="0.65" />
+          <rect x="9" y="9" width="6" height="3" fill="var(--primary)" opacity="0.85" />
+        </g>
+      )}
 
-      {/* Cabelo frontal / Boné */}
-      {traits.hairStyle === "short" && (
+      {/* Cabelo frontal (quando não coberto por capacete) */}
+      {effectiveHairStyle === "short" && (
         <>
           <rect x="6" y="3" width="12" height="4" fill={ink} />
-          <rect x="7" y="4" width="10" height="3" fill={hairFill} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
           <rect x="7" y="6" width="3" height="1" fill={hairShade} />
           <rect x="6" y="6" width="1" height="3" fill={hairShade} />
           <rect x="17" y="6" width="1" height="3" fill={hairShade} />
         </>
       )}
-      {traits.hairStyle === "spiky" && (
+      {effectiveHairStyle === "spiky" && (
         <>
           <rect x="7" y="2" width="3" height="2" fill={ink} />
           <rect x="11" y="1" width="3" height="3" fill={ink} />
           <rect x="15" y="2" width="2" height="2" fill={ink} />
           <rect x="6" y="3" width="12" height="4" fill={ink} />
-          <rect x="8" y="3" width="2" height="1" fill={hairFill} />
-          <rect x="12" y="2" width="2" height="2" fill={hairFill} />
-          <rect x="7" y="4" width="10" height="3" fill={hairFill} />
+          <rect x="8" y="3" width="2" height="1" fill={visual.hairFill} />
+          <rect x="12" y="2" width="2" height="2" fill={visual.hairFill} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
           <rect x="10" y="6" width="2" height="1" fill={hairShade} />
         </>
       )}
-      {traits.hairStyle === "bob" && (
+      {effectiveHairStyle === "bob" && (
         <>
           <rect x="6" y="3" width="12" height="4" fill={ink} />
-          <rect x="7" y="4" width="10" height="3" fill={hairFill} />
-          <rect x="6" y="6" width="2" height="6" fill={hairFill} />
-          <rect x="16" y="6" width="2" height="6" fill={hairFill} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="6" y="6" width="2" height="6" fill={visual.hairFill} />
+          <rect x="16" y="6" width="2" height="6" fill={visual.hairFill} />
         </>
       )}
-      {traits.hairStyle === "ponytail" && (
+      {effectiveHairStyle === "ponytail" && (
         <>
           <rect x="6" y="3" width="12" height="4" fill={ink} />
-          <rect x="7" y="4" width="10" height="3" fill={hairFill} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
           <rect x="7" y="6" width="4" height="1" fill={hairShade} />
         </>
       )}
-      {traits.hairStyle === "curly" && (
+      {effectiveHairStyle === "curly" && (
         <>
           <rect x="6" y="2" width="12" height="5" fill={ink} />
-          <rect x="7" y="3" width="10" height="4" fill={hairFill} />
-          <rect x="6" y="5" width="2" height="5" fill={hairFill} />
-          <rect x="16" y="5" width="2" height="5" fill={hairFill} />
+          <rect x="7" y="3" width="10" height="4" fill={visual.hairFill} />
+          <rect x="6" y="5" width="2" height="5" fill={visual.hairFill} />
+          <rect x="16" y="5" width="2" height="5" fill={visual.hairFill} />
           <rect x="9" y="4" width="2" height="1" fill={hairShade} />
           <rect x="13" y="4" width="2" height="1" fill={hairShade} />
         </>
       )}
-      {traits.hairStyle === "cap" && (
-        <>
+
+      {/* Olhos estilo RPG 16-bit (visíveis quando não usa capacete fechado) */}
+      {!hasFullHelmet && (
+        <g
+          className={
+            !isCelebrating && status === "IDLE" ? "office-anim-blink" : undefined
+          }
+        >
+          <rect x="8" y="9" width="2" height="2" fill={ink} />
+          <rect x="14" y="9" width="2" height="2" fill={ink} />
+          <rect x="8" y="9" width="1" height="1" fill={eyeWhite} />
+          <rect x="14" y="9" width="1" height="1" fill={eyeWhite} />
+        </g>
+      )}
+
+      {/* Slot independente de Óculos (sobreposto apenas pelo capacete) */}
+      {!hasFullHelmet && visual.eyewear === "safety_shades" && (
+        <g data-avatar-eyewear-layer="safety_shades">
+          <rect x="7" y="8" width="4" height="3" fill={ink} opacity="0.88" />
+          <rect x="13" y="8" width="4" height="3" fill={ink} opacity="0.88" />
+          <rect x="8" y="9" width="2" height="1" fill="var(--primary)" opacity="0.7" />
+          <rect x="14" y="9" width="2" height="1" fill="var(--primary)" opacity="0.7" />
+          <rect x="11" y="9" width="2" height="1" fill={ink} />
+        </g>
+      )}
+
+      {/* Slot independente de Cabeça: Boné da Equipe */}
+      {visual.headgear === "team_cap" && (
+        <g data-avatar-headgear-layer="team_cap">
           <rect x="6" y="3" width="12" height="4" fill={ink} />
-          <rect x="7" y="4" width="10" height="2" fill={outfitFill} />
-          <rect x="10" y="4" width="3" height="1" fill={eyeWhite} opacity="0.85" />
+          <rect x="7" y="4" width="10" height="2" fill={visual.outfitFill} />
+          <rect x="10" y="4" width="3" height="1" fill={eyeWhite} opacity="0.9" />
           <rect x="5" y="6" width="15" height="2" fill={ink} />
           <rect x="6" y="6" width="13" height="1" fill={outfitShade} />
-        </>
+        </g>
       )}
 
-      {/* Olhos estilo RPG 16-bit com brilho e piscar em IDLE */}
-      <g className={!isCelebrating && status === "IDLE" ? "office-anim-blink" : undefined}>
-        <rect x="8" y="9" width="2" height="2" fill={ink} />
-        <rect x="14" y="9" width="2" height="2" fill={ink} />
-        <rect x="8" y="9" width="1" height="1" fill={eyeWhite} />
-        <rect x="14" y="9" width="1" height="1" fill={eyeWhite} />
-      </g>
-
-      {/* Óculos pixelados */}
-      {traits.hasGlasses && (
-        <>
-          <rect x="7" y="8" width="4" height="1" fill={ink} opacity="0.75" />
-          <rect x="13" y="8" width="4" height="1" fill={ink} opacity="0.75" />
-          <rect x="11" y="9" width="2" height="1" fill={ink} opacity="0.75" />
-        </>
+      {/* Slot independente de Cabeça: Fone Headset de Pit-Wall */}
+      {visual.headgear === "pit_headset" && (
+        <g data-avatar-headgear-layer="pit_headset">
+          <rect x="6" y="3" width="12" height="1" fill={ink} />
+          <rect x="7" y="3" width="10" height="1" fill="var(--primary)" />
+          <rect x="4" y="7" width="2" height="5" fill={ink} />
+          <rect x="5" y="8" width="1" height="3" fill="var(--primary)" />
+          <rect x="18" y="7" width="2" height="5" fill={ink} />
+          <rect x="18" y="8" width="1" height="3" fill="var(--primary)" />
+          <rect x="5" y="12" width="4" height="1" fill={ink} />
+          <rect x="8" y="12" width="1" height="1" fill="var(--amber)" />
+        </g>
       )}
 
-      {/* Headset gamer / rádio de pista */}
-      {traits.hasHeadset && traits.hairStyle !== "cap" && (
-        <>
-          <rect x="5" y="8" width="1" height="4" fill="var(--primary)" />
-          <rect x="18" y="8" width="1" height="4" fill="var(--primary)" />
-        </>
+      {/* Slot independente de Cabeça: Capacete de Corrida (sobrepõe cabelo e óculos) */}
+      {hasFullHelmet && (
+        <g data-avatar-headgear-layer="racing_helmet">
+          <rect x="5" y="3" width="14" height="11" fill={ink} />
+          <rect x="6" y="4" width="12" height="9" fill={visual.outfitFill} />
+          <rect x="11" y="4" width="2" height="3" fill={eyeWhite} opacity="0.9" />
+          <rect x="6" y="7" width="12" height="4" fill={ink} />
+          <rect x="7" y="8" width="10" height="2" fill="var(--primary)" opacity="0.85" />
+          <rect x="8" y="8" width="3" height="1" fill={eyeWhite} opacity="0.8" />
+          <rect x="7" y="12" width="10" height="1" fill={outfitShade} />
+        </g>
       )}
 
-      {/* Boca / Expressão */}
-      {isCelebrating ? (
-        <>
-          <rect x="9" y="11" width="1" height="1" fill={ink} />
-          <rect x="10" y="12" width="4" height="1" fill={ink} />
-          <rect x="14" y="11" width="1" height="1" fill={ink} />
-          <rect x="11" y="11" width="2" height="1" fill="var(--success)" />
-        </>
-      ) : status === "OVERDUE" ? (
-        <>
-          <rect x="10" y="12" width="4" height="1" fill="var(--destructive)" />
-          {/* Gotinha de suor pixelada animada (tom bem-humorado) */}
-          <g className="office-anim-sweat">
-            <rect x="16" y="7" width="2" height="3" fill="var(--primary)" />
-            <rect x="16" y="7" width="1" height="1" fill={eyeWhite} opacity="0.85" />
-          </g>
-        </>
-      ) : status === "WORKING" ? (
-        <rect x="11" y="12" width="2" height="1" fill={ink} opacity="0.75" />
-      ) : (
-        <>
-          <rect x="10" y="11" width="1" height="1" fill={ink} opacity="0.7" />
-          <rect x="11" y="12" width="2" height="1" fill={ink} opacity="0.7" />
-          <rect x="13" y="11" width="1" height="1" fill={ink} opacity="0.7" />
-        </>
+      {/* Boca / Expressão (quando não usa capacete fechado) */}
+      {!hasFullHelmet &&
+        (isCelebrating ? (
+          <>
+            <rect x="9" y="11" width="1" height="1" fill={ink} />
+            <rect x="10" y="12" width="4" height="1" fill={ink} />
+            <rect x="14" y="11" width="1" height="1" fill={ink} />
+            <rect x="11" y="11" width="2" height="1" fill="var(--success)" />
+          </>
+        ) : status === "OVERDUE" ? (
+          <>
+            <rect x="10" y="12" width="4" height="1" fill="var(--destructive)" />
+            <g className="office-anim-sweat">
+              <rect x="16" y="7" width="2" height="3" fill="var(--primary)" />
+              <rect x="16" y="7" width="1" height="1" fill={eyeWhite} opacity="0.85" />
+            </g>
+          </>
+        ) : status === "WORKING" ? (
+          <rect x="11" y="12" width="2" height="1" fill={ink} opacity="0.75" />
+        ) : (
+          <>
+            <rect x="10" y="11" width="1" height="1" fill={ink} opacity="0.7" />
+            <rect x="11" y="12" width="2" height="1" fill={ink} opacity="0.7" />
+            <rect x="13" y="11" width="1" height="1" fill={ink} opacity="0.7" />
+          </>
+        ))}
+
+      {/* Destaque Especial (Destaque da Semana): Coroa ou Estrela discreta */}
+      {visual.weeklyHighlight === "crown" && (
+        <g data-avatar-highlight-layer="crown">
+          <rect x="8" y="0" width="1" height="2" fill="var(--amber)" />
+          <rect x="11" y="0" width="2" height="2" fill="var(--amber)" />
+          <rect x="15" y="0" width="1" height="2" fill="var(--amber)" />
+          <rect x="8" y="1" width="8" height="2" fill="var(--warning)" />
+          <rect x="9" y="2" width="6" height="1" fill="var(--amber)" />
+        </g>
+      )}
+      {visual.weeklyHighlight === "star" && (
+        <g data-avatar-highlight-layer="star">
+          <rect x="11" y="0" width="2" height="3" fill="var(--amber)" />
+          <rect x="10" y="1" width="4" height="1" fill="var(--amber)" />
+          <rect x="11" y="1" width="2" height="1" fill={eyeWhite} opacity="0.8" />
+        </g>
       )}
 
       {/* Caneca de café na mão quando disponível (IDLE) */}

@@ -107,6 +107,15 @@ describe("office-layout & office-service rules", () => {
     assert.ok(loungeZone);
     assert.equal(loungeZone.memberCount, 1);
 
+    const wardrobeZone = layout.zones.find((z) => z.id === "WARDROBE_ROOM");
+    assert.ok(wardrobeZone);
+    assert.equal(wardrobeZone.label, "Vestiário");
+    assert.equal(wardrobeZone.kind, "wardrobe");
+    assert.equal(
+      layout.zones.some((z) => z.label === "Recepção"),
+      false
+    );
+
     const diegoPlacement = layout.placements.find((p) => p.member.id === "u4");
     assert.equal(diegoPlacement?.zoneId, "LOUNGE_CAFE");
   });

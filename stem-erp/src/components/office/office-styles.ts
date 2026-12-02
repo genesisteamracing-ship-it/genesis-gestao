@@ -30,16 +30,25 @@ export const officeRoomStyles = tv({
       SOCIAL_PROJECT: {
         signAccentDot: "bg-peach",
       },
-      BRIEFING_ROOM: {
-        signAccentDot: "bg-amber",
+      WARDROBE_ROOM: {
+        signAccentDot: "bg-primary",
       },
       LOUNGE_CAFE: {
         signAccentDot: "bg-chart-4",
       },
     },
+    interactive: {
+      true: {
+        container:
+          "cursor-pointer transition-all duration-150 hover:ring-2 hover:ring-primary/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        sign: "border-primary/70 text-foreground shadow-md",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
-    zone: "BRIEFING_ROOM",
+    zone: "WARDROBE_ROOM",
+    interactive: false,
   },
 });
 
@@ -47,13 +56,13 @@ export type OfficeRoomStyleVariants = VariantProps<typeof officeRoomStyles>;
 
 export const officeDeskNodeStyles = tv({
   slots: {
-    card: "group relative flex w-[136px] h-[108px] flex-col items-center justify-end select-none cursor-pointer transition-transform duration-150 focus-visible:outline-none [--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)]",
+    card: "group relative flex w-[136px] h-[116px] flex-col items-center justify-end select-none cursor-pointer transition-transform duration-150 focus-visible:outline-none [--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)]",
     speechBubble:
       "pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 inline-flex max-w-[164px] items-center gap-1 rounded-md border-2 px-2 py-0.5 text-[10px] font-bold leading-tight shadow-sm whitespace-nowrap transition-transform duration-150 group-hover:-translate-y-0.5",
     speechTail:
       "pointer-events-none absolute -bottom-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-r-2 border-b-2",
     stage:
-      "relative flex h-[76px] w-[124px] items-center justify-center",
+      "relative flex h-[84px] w-[124px] items-center justify-center",
     selectionRing:
       "pointer-events-none absolute inset-x-1.5 bottom-1 top-3 rounded-xl border-2 transition-opacity",
     nameTag:

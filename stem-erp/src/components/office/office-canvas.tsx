@@ -39,6 +39,8 @@ interface OfficeCanvasProps {
   teamName: string;
   activeCount: number;
   totalMembers: number;
+  canEditWardrobe?: boolean;
+  onOpenWardrobe?: () => void;
   onSelectMember: (memberId: string) => void;
 }
 
@@ -52,6 +54,8 @@ function OfficeCanvasInner({
   teamName,
   activeCount,
   totalMembers,
+  canEditWardrobe = false,
+  onOpenWardrobe,
   onSelectMember,
 }: OfficeCanvasProps) {
   const { zoomIn, zoomOut, fitView, setCenter } = useReactFlow();
@@ -69,16 +73,23 @@ function OfficeCanvasInner({
     };
 
     const roomNodes: Array<Node<OfficeRoomNodeData>> = floorplan.zones.map(
-      (zone) => ({
-        id: `zone-${zone.id}`,
-        type: "officeRoom",
-        position: { x: zone.x, y: zone.y },
-        data: { zone },
-        draggable: false,
-        selectable: false,
-        focusable: false,
-        zIndex: 1,
-      })
+      (zone) => {
+        const isWardrobe = zone.kind === "wardrobe";
+        return {
+          id: `zone-${zone.id}`,
+          type: "officeRoom",
+          position: { x: zone.x, y: zone.y },
+          data: {
+            zone,
+            canEditWardrobe: isWardrobe ? canEditWardrobe : undefined,
+            onOpenWardrobe: isWardrobe ? onOpenWardrobe : undefined,
+          },
+          draggable: false,
+          selectable: isWardrobe,
+          focusable: isWardrobe,
+          zIndex: isWardrobe ? 5 : 1,
+        };
+      }
     );
 
     const memberNodes: Array<Node<OfficeMemberNodeData>> =
@@ -109,6 +120,8 @@ function OfficeCanvasInner({
     hasActiveFilters,
     filteredMemberIds,
     celebratingMemberIds,
+    canEditWardrobe,
+    onOpenWardrobe,
     onSelectMember,
   ]);
 

@@ -8,15 +8,17 @@ import {
   PixelFloorLamp,
   PixelPitCarPedestal,
   PixelPottedPlant,
-  PixelReceptionDecor,
   PixelWallBoard,
   PixelWallBookshelf,
+  PixelWardrobeDecor,
   PixelWorkstationDesk,
 } from "./office-pixel-props";
 import { officeRoomStyles } from "./office-styles";
 
 export type OfficeRoomNodeData = {
   zone: OfficeZoneLayout;
+  canEditWardrobe?: boolean;
+  onOpenWardrobe?: () => void;
 };
 
 export type OfficeRoomNodeType = Node<OfficeRoomNodeData, "officeRoom">;
@@ -236,15 +238,46 @@ function RoomPixelFloor({ zone }: { zone: OfficeZoneLayout }) {
 export const OfficeRoomNode = React.memo(function OfficeRoomNode({
   data,
 }: NodeProps<OfficeRoomNodeType>) {
-  const { zone } = data;
-  const styles = officeRoomStyles({ zone: zone.id });
+  const { zone, canEditWardrobe = false, onOpenWardrobe } = data;
+  const isWardrobe = zone.kind === "wardrobe";
+  const isInteractive = isWardrobe && Boolean(onOpenWardrobe);
+  const styles = officeRoomStyles({
+    zone: zone.id,
+    interactive: isInteractive,
+  });
   const boardAccent = SECTOR_BOARD_ACCENT[zone.id] ?? "var(--primary)";
+
+  const handleActivate = React.useCallback(() => {
+    if (isInteractive && onOpenWardrobe) {
+      onOpenWardrobe();
+    }
+  }, [isInteractive, onOpenWardrobe]);
+
+  const handleKeyDown = React.useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (!isInteractive) return;
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        onOpenWardrobe?.();
+      }
+    },
+    [isInteractive, onOpenWardrobe]
+  );
 
   return (
     <div
       className={styles.container()}
       style={{ width: zone.width, height: zone.height }}
-      aria-label={`Sala ${zone.label}`}
+      role={isInteractive ? "button" : undefined}
+      tabIndex={isInteractive ? 0 : undefined}
+      onClick={isInteractive ? handleActivate : undefined}
+      onKeyDown={isInteractive ? handleKeyDown : undefined}
+      aria-label={
+        isWardrobe
+          ? "Abrir Vestiário para personalizar seu avatar"
+          : `Sala ${zone.label}`
+      }
+      data-room-id={zone.id}
     >
       <RoomPixelFloor zone={zone} />
 
@@ -281,8 +314,10 @@ export const OfficeRoomNode = React.memo(function OfficeRoomNode({
         className="pointer-events-none absolute bottom-3 left-2.5"
       />
 
-      {/* Cenografia dedicada para Recepção */}
-      {zone.kind === "briefing" && <PixelReceptionDecor />}
+      {/* Cenografia dedicada para o Vestiário */}
+      {zone.kind === "wardrobe" && (
+        <PixelWardrobeDecor canEdit={canEditWardrobe} />
+      )}
 
       {/* Cenografia dedicada para Copa & Lounge */}
       {zone.kind === "lounge" && (

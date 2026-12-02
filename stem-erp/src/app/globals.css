@@ -45,6 +45,16 @@
   --flag-us-red: #b22234;
   --flag-us-blue: #3c3b6e;
   --flag-us-white: #ffffff;
+  --avatar-skin-1: #fde4d2;
+  --avatar-skin-2: #f5caa6;
+  --avatar-skin-3: #dfa477;
+  --avatar-skin-4: #b97a4f;
+  --avatar-skin-5: #8c5230;
+  --avatar-skin-6: #5c3420;
+  --avatar-hair-black: #23252c;
+  --avatar-hair-brown: #6b442a;
+  --avatar-hair-blonde: #e0b354;
+  --avatar-hair-ginger: #c65d2e;
 }
 
 .dark {
@@ -89,6 +99,16 @@
   --flag-us-red: #b22234;
   --flag-us-blue: #3c3b6e;
   --flag-us-white: #ffffff;
+  --avatar-skin-1: #fde4d2;
+  --avatar-skin-2: #f5caa6;
+  --avatar-skin-3: #dfa477;
+  --avatar-skin-4: #b97a4f;
+  --avatar-skin-5: #8c5230;
+  --avatar-skin-6: #5c3420;
+  --avatar-hair-black: #23252c;
+  --avatar-hair-brown: #6b442a;
+  --avatar-hair-blonde: #e0b354;
+  --avatar-hair-ginger: #c65d2e;
 }
 
 @theme inline {
@@ -357,6 +377,15 @@ div[role="dialog"][data-state="closed"] {
   }
 }
 
+@keyframes officeFaceBlueGlow {
+  0%, 100% {
+    opacity: 0.13;
+  }
+  50% {
+    opacity: 0.23;
+  }
+}
+
 .office-anim-type-left {
   animation: officeTypeLeft 0.56s steps(2, end) infinite;
   animation-delay: var(--avatar-delay, 0ms);
@@ -412,11 +441,17 @@ div[role="dialog"][data-state="closed"] {
   animation: officeFlameFlicker 1.3s ease-in-out infinite;
 }
 
+.office-anim-face-glow {
+  animation: officeFaceBlueGlow 2.8s ease-in-out infinite;
+  animation-delay: var(--avatar-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-anim-type-left,
   .office-anim-type-right,
   .office-anim-screen-glow,
   .office-anim-screen-bar,
+  .office-anim-face-glow,
   .office-anim-blink,
   .office-anim-steam,
   .office-anim-sweat,

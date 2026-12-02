@@ -315,6 +315,7 @@ export function useOffice({
     isMarkingAttendance,
     refresh,
     markAttendance,
+    applySnapshot,
     viewMode,
     setViewMode,
     search,

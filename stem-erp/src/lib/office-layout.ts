@@ -1,10 +1,13 @@
 import type { DeliveryGroup } from "@prisma/client";
 import { DELIVERY_GROUP_SHORT_LABELS } from "@/lib/constants";
 import type {
+  AvatarCustomizationDTO,
   OfficeMemberDTO,
   OfficeMemberStatus,
   OfficeTaskItemDTO,
   OfficeTaskRole,
+  PixelAvatarHairStyle,
+  PixelAvatarHairTone,
 } from "@/types/office";
 
 const ROLE_PRIORITY: Record<OfficeTaskRole, number> = {
@@ -135,7 +138,7 @@ export function pickPrimaryActiveTask(
 
 export type OfficeZoneId =
   | DeliveryGroup
-  | "BRIEFING_ROOM"
+  | "WARDROBE_ROOM"
   | "LOUNGE_CAFE";
 
 export type OfficeWing = "north" | "south";
@@ -150,7 +153,7 @@ export interface OfficeEmptySlot {
 export interface OfficeZoneLayout {
   id: OfficeZoneId;
   label: string;
-  kind: "sector" | "briefing" | "lounge";
+  kind: "sector" | "wardrobe" | "lounge";
   wing: OfficeWing;
   floorStyle: OfficeFloorStyle;
   deliveryGroup?: DeliveryGroup;
@@ -233,7 +236,7 @@ export interface OfficeFilterCriteria {
 
 interface WingRoomSpec {
   id: OfficeZoneId;
-  kind: "sector" | "briefing" | "lounge";
+  kind: "sector" | "wardrobe" | "lounge";
   label: string;
   floorStyle: OfficeFloorStyle;
   deliveryGroup?: DeliveryGroup;
@@ -241,9 +244,9 @@ interface WingRoomSpec {
 
 const NORTH_WING_SPECS: WingRoomSpec[] = [
   {
-    id: "BRIEFING_ROOM",
-    kind: "briefing",
-    label: "Recepção",
+    id: "WARDROBE_ROOM",
+    kind: "wardrobe",
+    label: "Vestiário",
     floorStyle: "wood",
   },
   {
@@ -353,6 +356,35 @@ export function getAvatarTraits(
     hasGlasses: (h >> 9) % 3 === 0,
     hasBadgePin: (h >> 11) % 2 === 0,
     hasHeadset: (h >> 13) % 3 === 0,
+  };
+}
+
+export function getDefaultAvatarCustomization(
+  seed: string,
+  deliveryGroup: DeliveryGroup | null
+): AvatarCustomizationDTO {
+  const traits = getAvatarTraits(seed, deliveryGroup);
+  const hairStyle: PixelAvatarHairStyle =
+    traits.hairStyle === "cap" ? "short" : traits.hairStyle;
+  const hairToneMap: Record<PixelSemanticTone, PixelAvatarHairTone> = {
+    primary: "primary",
+    success: "success",
+    warning: "blonde",
+    purple: "purple",
+    magenta: "magenta",
+    peach: "ginger",
+    "chart-4": "brown",
+  };
+
+  return {
+    skinTone: "skin_2",
+    hairStyle,
+    hairTone: hairToneMap[traits.hairTone] ?? "brown",
+    eyewear: "none",
+    headgear: "none",
+    uniform: "standard",
+    outfitTone: traits.outfitTone,
+    weeklyHighlight: "none",
   };
 }
 
@@ -629,14 +661,14 @@ export function buildOfficeFloorplan(
         }
       }
 
-      const isBriefing = spec.kind === "briefing";
-      const memberCount = isBriefing ? members.length : roomMembers.length;
-      const activeCount = isBriefing
+      const isWardrobe = spec.kind === "wardrobe";
+      const memberCount = isWardrobe ? members.length : roomMembers.length;
+      const activeCount = isWardrobe
         ? totalActive
         : roomMembers.filter(
             (m) => m.status === "WORKING" || m.status === "OVERDUE"
           ).length;
-      const overdueCount = isBriefing
+      const overdueCount = isWardrobe
         ? totalOverdue
         : roomMembers.filter((m) => m.status === "OVERDUE").length;
 
