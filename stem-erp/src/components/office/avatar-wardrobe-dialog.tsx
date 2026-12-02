@@ -148,8 +148,11 @@ export function AvatarWardrobeDialog({
                 <span className="text-[10px] font-medium text-muted-foreground">
                   Nível
                 </span>
-                <span className="text-sm font-extrabold text-foreground">
-                  Nv. {progress.level}
+                <span
+                  data-wardrobe-level={previewTier.level}
+                  className="text-sm font-extrabold text-foreground"
+                >
+                  Nv. {previewTier.level}
                 </span>
               </div>
               <div className={styles.statBox()}>

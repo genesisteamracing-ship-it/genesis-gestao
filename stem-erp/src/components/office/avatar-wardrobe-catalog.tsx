@@ -158,12 +158,15 @@ export function AvatarWardrobeCatalog({
 
   return (
     <Tabs defaultValue="appearance" className="w-full min-w-0">
-      <TabsList className="grid w-full grid-cols-4">
+      <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5">
         <TabsTrigger value="appearance" className="text-xs">
           Aparência
         </TabsTrigger>
+        <TabsTrigger value="hair" className="text-xs">
+          Cabelo
+        </TabsTrigger>
         <TabsTrigger value="accessories" className="text-xs">
-          Acessórios
+          Acessório
         </TabsTrigger>
         <TabsTrigger value="uniform" className="text-xs">
           Uniforme
@@ -173,7 +176,7 @@ export function AvatarWardrobeCatalog({
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="appearance" className="mt-4 space-y-4">
+      <TabsContent value="appearance" className="mt-4 space-y-5">
         <div className="space-y-2">
           <p className={dialogStyles.sectionTitle()}>Tom de Pele</p>
           <div className="flex flex-wrap gap-2">
@@ -198,29 +201,50 @@ export function AvatarWardrobeCatalog({
         </div>
 
         <div className="space-y-2">
-          <p className={dialogStyles.sectionTitle()}>Estilo de Cabelo</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {HAIR_STYLE_OPTIONS.map((option) => {
-              const isSelected = draft.hairStyle === option.id;
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-warning" />
+            <p className={dialogStyles.sectionTitle()}>Destaque da Semana</p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {highlightItems.map((item) => {
+              const value = item.id.split(":")[1] as PixelWeeklyHighlightId;
+              const isUnlocked = unlockedSet.has(
+                getCatalogItemKey("weeklyHighlight", value)
+              );
+              const isSelected = draft.weeklyHighlight === value;
               const cardStyles = wardrobeOptionCardStyles({
                 selected: isSelected,
-                locked: false,
+                locked: !isUnlocked,
               });
               return (
                 <button
-                  key={option.id}
+                  key={item.id}
                   type="button"
+                  disabled={!isUnlocked}
                   aria-pressed={isSelected}
-                  onClick={() => onUpdateField("hairStyle", option.id)}
+                  data-wardrobe-item={item.id}
+                  onClick={() => onUpdateField("weeklyHighlight", value)}
                   className={cardStyles.card()}
                 >
-                  <span className={cardStyles.title()}>{option.label}</span>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className={cardStyles.title()}>{item.label}</span>
+                    {value === "crown" ? (
+                      <Crown className="h-3.5 w-3.5 text-warning" />
+                    ) : value === "star" ? (
+                      <Star className="h-3.5 w-3.5 text-warning" />
+                    ) : null}
+                  </div>
+                  <span className={cardStyles.meta()}>
+                    {isUnlocked ? "Disponível" : "Bloqueado"}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
+      </TabsContent>
 
+      <TabsContent value="hair" className="mt-4 space-y-5">
         <div className="space-y-2">
           <p className={dialogStyles.sectionTitle()}>Cor do Cabelo</p>
           <div className="flex flex-wrap gap-2">
@@ -245,30 +269,31 @@ export function AvatarWardrobeCatalog({
         </div>
 
         <div className="space-y-2">
-          <p className={dialogStyles.sectionTitle()}>Cor do Uniforme</p>
-          <div className="flex flex-wrap gap-2">
-            {OUTFIT_TONE_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                aria-label={`Cor do uniforme ${option.label}`}
-                aria-pressed={draft.outfitTone === option.id}
-                onClick={() => onUpdateField("outfitTone", option.id)}
-                className={wardrobeSwatchStyles({
-                  selected: draft.outfitTone === option.id,
-                })}
-                style={{ backgroundColor: option.cssVar }}
-              >
-                {draft.outfitTone === option.id && (
-                  <Check className="h-4 w-4 text-primary-foreground drop-shadow-xs" />
-                )}
-              </button>
-            ))}
+          <p className={dialogStyles.sectionTitle()}>Cabelos</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {HAIR_STYLE_OPTIONS.map((option) => {
+              const isSelected = draft.hairStyle === option.id;
+              const cardStyles = wardrobeOptionCardStyles({
+                selected: isSelected,
+                locked: false,
+              });
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onUpdateField("hairStyle", option.id)}
+                  className={cardStyles.card()}
+                >
+                  <span className={cardStyles.title()}>{option.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </TabsContent>
 
-      <TabsContent value="accessories" className="mt-4 space-y-4">
+      <TabsContent value="accessories" className="mt-4 space-y-5">
         <div className="space-y-2">
           <p className={dialogStyles.sectionTitle()}>Óculos</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -320,7 +345,30 @@ export function AvatarWardrobeCatalog({
         </div>
       </TabsContent>
 
-      <TabsContent value="uniform" className="mt-4 space-y-4">
+      <TabsContent value="uniform" className="mt-4 space-y-5">
+        <div className="space-y-2">
+          <p className={dialogStyles.sectionTitle()}>Cor do Uniforme</p>
+          <div className="flex flex-wrap gap-2">
+            {OUTFIT_TONE_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-label={`Cor do uniforme ${option.label}`}
+                aria-pressed={draft.outfitTone === option.id}
+                onClick={() => onUpdateField("outfitTone", option.id)}
+                className={wardrobeSwatchStyles({
+                  selected: draft.outfitTone === option.id,
+                })}
+                style={{ backgroundColor: option.cssVar }}
+              >
+                {draft.outfitTone === option.id && (
+                  <Check className="h-4 w-4 text-primary-foreground drop-shadow-xs" />
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="space-y-2">
           <p className={dialogStyles.sectionTitle()}>Modelo de Uniforme</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -341,49 +389,6 @@ export function AvatarWardrobeCatalog({
                     isRare ? () => onPurchaseItem("pilot_suit") : undefined
                   }
                 />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="h-3.5 w-3.5 text-warning" />
-            <p className={dialogStyles.sectionTitle()}>Destaque da Semana</p>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {highlightItems.map((item) => {
-              const value = item.id.split(":")[1] as PixelWeeklyHighlightId;
-              const isUnlocked = unlockedSet.has(
-                getCatalogItemKey("weeklyHighlight", value)
-              );
-              const isSelected = draft.weeklyHighlight === value;
-              const cardStyles = wardrobeOptionCardStyles({
-                selected: isSelected,
-                locked: !isUnlocked,
-              });
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  disabled={!isUnlocked}
-                  aria-pressed={isSelected}
-                  data-wardrobe-item={item.id}
-                  onClick={() => onUpdateField("weeklyHighlight", value)}
-                  className={cardStyles.card()}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <span className={cardStyles.title()}>{item.label}</span>
-                    {value === "crown" ? (
-                      <Crown className="h-3.5 w-3.5 text-warning" />
-                    ) : value === "star" ? (
-                      <Star className="h-3.5 w-3.5 text-warning" />
-                    ) : null}
-                  </div>
-                  <span className={cardStyles.meta()}>
-                    {isUnlocked ? "Disponível" : "Bloqueado"}
-                  </span>
-                </button>
               );
             })}
           </div>

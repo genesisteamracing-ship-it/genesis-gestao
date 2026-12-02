@@ -165,7 +165,7 @@ export function PixelAvatar({
       <rect x="6" y="21" width="12" height="2" fill={ink} opacity="0.28" />
       <rect x="7" y="22" width="10" height="1" fill={ink} opacity="0.18" />
 
-      {/* Cabelo longo traseiro (bob / ponytail / curly) */}
+      {/* Cabelo longo traseiro */}
       {(effectiveHairStyle === "bob" || effectiveHairStyle === "curly") && (
         <>
           <rect x="5" y="6" width="14" height="9" fill={ink} />
@@ -176,6 +176,54 @@ export function PixelAvatar({
         <>
           <rect x="16" y="6" width="4" height="7" fill={ink} />
           <rect x="17" y="7" width="2" height="5" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "long_straight" && (
+        <>
+          <rect x="4" y="5" width="16" height="15" fill={ink} />
+          <rect x="5" y="6" width="14" height="13" fill={hairShade} />
+          <rect x="6" y="15" width="12" height="3" fill={visual.hairFill} opacity="0.6" />
+        </>
+      )}
+      {effectiveHairStyle === "long_wavy" && (
+        <>
+          <rect x="4" y="5" width="16" height="14" fill={ink} />
+          <rect x="3" y="9" width="18" height="4" fill={ink} />
+          <rect x="3" y="15" width="18" height="4" fill={ink} />
+          <rect x="5" y="6" width="14" height="12" fill={hairShade} />
+          <rect x="4" y="10" width="16" height="2" fill={hairShade} />
+          <rect x="4" y="16" width="16" height="2" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "long_curly" && (
+        <>
+          <rect x="3" y="4" width="18" height="15" fill={ink} />
+          <rect x="4" y="5" width="16" height="13" fill={hairShade} />
+          <rect x="3" y="7" width="1" height="3" fill={ink} />
+          <rect x="20" y="7" width="1" height="3" fill={ink} />
+          <rect x="3" y="13" width="1" height="4" fill={ink} />
+          <rect x="20" y="13" width="1" height="4" fill={ink} />
+        </>
+      )}
+      {effectiveHairStyle === "twin_tails" && (
+        <>
+          <rect x="2" y="6" width="4" height="12" fill={ink} />
+          <rect x="3" y="7" width="2" height="10" fill={hairShade} />
+          <rect x="18" y="6" width="4" height="12" fill={ink} />
+          <rect x="19" y="7" width="2" height="10" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "braids" && (
+        <>
+          <rect x="5" y="6" width="14" height="8" fill={ink} />
+          <rect x="6" y="7" width="12" height="6" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "bun" && (
+        <>
+          <rect x="9" y="0" width="6" height="4" fill={ink} />
+          <rect x="10" y="1" width="4" height="2" fill={visual.hairFill} />
+          <rect x="10" y="3" width="4" height="1" fill={hairShade} />
         </>
       )}
 
@@ -335,6 +383,89 @@ export function PixelAvatar({
           <rect x="16" y="5" width="2" height="5" fill={visual.hairFill} />
           <rect x="9" y="4" width="2" height="1" fill={hairShade} />
           <rect x="13" y="4" width="2" height="1" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "long_straight" && (
+        <>
+          <rect x="6" y="3" width="12" height="4" fill={ink} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="5" y="6" width="2" height="13" fill={visual.hairFill} />
+          <rect x="17" y="6" width="2" height="13" fill={visual.hairFill} />
+          <rect x="5" y="17" width="2" height="2" fill={hairShade} />
+          <rect x="17" y="17" width="2" height="2" fill={hairShade} />
+          <rect x="8" y="6" width="3" height="1" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "long_wavy" && (
+        <>
+          <rect x="6" y="3" width="12" height="4" fill={ink} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="5" y="6" width="2" height="5" fill={visual.hairFill} />
+          <rect x="4" y="10" width="2" height="4" fill={visual.hairFill} />
+          <rect x="5" y="14" width="2" height="5" fill={visual.hairFill} />
+          <rect x="17" y="6" width="2" height="5" fill={visual.hairFill} />
+          <rect x="18" y="10" width="2" height="4" fill={visual.hairFill} />
+          <rect x="17" y="14" width="2" height="5" fill={visual.hairFill} />
+          <rect x="9" y="6" width="6" height="1" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "long_curly" && (
+        <>
+          <rect x="5" y="2" width="14" height="5" fill={ink} />
+          <rect x="6" y="3" width="12" height="4" fill={visual.hairFill} />
+          <rect x="4" y="5" width="3" height="13" fill={visual.hairFill} />
+          <rect x="17" y="5" width="3" height="13" fill={visual.hairFill} />
+          <rect x="8" y="4" width="2" height="1" fill={hairShade} />
+          <rect x="14" y="4" width="2" height="1" fill={hairShade} />
+          <rect x="5" y="9" width="1" height="2" fill={hairShade} />
+          <rect x="5" y="14" width="1" height="2" fill={hairShade} />
+          <rect x="18" y="9" width="1" height="2" fill={hairShade} />
+          <rect x="18" y="14" width="1" height="2" fill={hairShade} />
+        </>
+      )}
+      {effectiveHairStyle === "twin_tails" && (
+        <>
+          <rect x="6" y="3" width="12" height="4" fill={ink} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="6" y="6" width="1" height="4" fill={visual.hairFill} />
+          <rect x="17" y="6" width="1" height="4" fill={visual.hairFill} />
+          <rect x="4" y="7" width="1" height="1" fill={visual.outfitFill} />
+          <rect x="19" y="7" width="1" height="1" fill={visual.outfitFill} />
+          <rect x="3" y="9" width="2" height="7" fill={visual.hairFill} />
+          <rect x="19" y="9" width="2" height="7" fill={visual.hairFill} />
+        </>
+      )}
+      {effectiveHairStyle === "braids" && (
+        <>
+          <rect x="6" y="3" width="12" height="4" fill={ink} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="5" y="6" width="2" height="13" fill={ink} />
+          <rect x="17" y="6" width="2" height="13" fill={ink} />
+          <rect x="5" y="7" width="2" height="2" fill={visual.hairFill} />
+          <rect x="5" y="10" width="2" height="2" fill={visual.hairFill} />
+          <rect x="5" y="13" width="2" height="2" fill={visual.hairFill} />
+          <rect x="5" y="16" width="2" height="2" fill={visual.hairFill} />
+          <rect x="5" y="9" width="2" height="1" fill={hairShade} />
+          <rect x="5" y="12" width="2" height="1" fill={hairShade} />
+          <rect x="5" y="15" width="2" height="1" fill={hairShade} />
+          <rect x="5" y="18" width="2" height="1" fill={visual.outfitFill} />
+          <rect x="17" y="7" width="2" height="2" fill={visual.hairFill} />
+          <rect x="17" y="10" width="2" height="2" fill={visual.hairFill} />
+          <rect x="17" y="13" width="2" height="2" fill={visual.hairFill} />
+          <rect x="17" y="16" width="2" height="2" fill={visual.hairFill} />
+          <rect x="17" y="9" width="2" height="1" fill={hairShade} />
+          <rect x="17" y="12" width="2" height="1" fill={hairShade} />
+          <rect x="17" y="15" width="2" height="1" fill={hairShade} />
+          <rect x="17" y="18" width="2" height="1" fill={visual.outfitFill} />
+        </>
+      )}
+      {effectiveHairStyle === "bun" && (
+        <>
+          <rect x="6" y="3" width="12" height="4" fill={ink} />
+          <rect x="7" y="4" width="10" height="3" fill={visual.hairFill} />
+          <rect x="6" y="6" width="1" height="3" fill={visual.hairFill} />
+          <rect x="17" y="6" width="1" height="3" fill={visual.hairFill} />
+          <rect x="9" y="6" width="6" height="1" fill={hairShade} />
         </>
       )}
 

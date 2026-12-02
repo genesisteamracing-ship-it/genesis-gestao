@@ -243,6 +243,11 @@ test("Aba Bancada no AvatarWardrobeDialog bloqueia níveis não atingidos para i
   assert.equal(lvl7Admin?.getAttribute("data-locked"), "false");
   fireEvent.click(lvl7Admin!);
 
+  assert.equal(
+    document.querySelector("[data-wardrobe-level]")?.textContent?.trim(),
+    "Nv. 7"
+  );
+
   const saveBtnAdmin = getByRole("button", {
     name: "Salvar Avatar",
   }) as HTMLButtonElement;

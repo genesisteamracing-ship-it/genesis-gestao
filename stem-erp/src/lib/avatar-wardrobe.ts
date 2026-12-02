@@ -28,6 +28,12 @@ export const HAIR_STYLE_VALUES: readonly PixelAvatarHairStyle[] = [
   "bob",
   "ponytail",
   "curly",
+  "long_straight",
+  "long_wavy",
+  "long_curly",
+  "twin_tails",
+  "braids",
+  "bun",
   "bald",
 ] as const;
 
@@ -232,6 +238,12 @@ export const HAIR_STYLE_OPTIONS: ReadonlyArray<{
   { id: "bob", label: "Médio" },
   { id: "ponytail", label: "Rabo de Cavalo" },
   { id: "curly", label: "Cacheado" },
+  { id: "long_straight", label: "Longo Liso" },
+  { id: "long_wavy", label: "Longo Ondulado" },
+  { id: "long_curly", label: "Longo Cacheado" },
+  { id: "twin_tails", label: "Maria-Chiquinha" },
+  { id: "braids", label: "Tranças Longas" },
+  { id: "bun", label: "Coque Alto" },
   { id: "bald", label: "Raspado" },
 ];
 

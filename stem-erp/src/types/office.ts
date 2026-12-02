@@ -18,6 +18,12 @@ export type PixelAvatarHairStyle =
   | "bob"
   | "ponytail"
   | "curly"
+  | "long_straight"
+  | "long_wavy"
+  | "long_curly"
+  | "twin_tails"
+  | "braids"
+  | "bun"
   | "bald";
 
 export type PixelAvatarHairTone =
