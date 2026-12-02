@@ -15,16 +15,19 @@ import {
 import { getDefaultAvatarCustomization } from "@/lib/office-layout";
 import type {
   AvatarCustomizationDTO,
+  DeskEvolutionProgressDTO,
   OfficeMemberDTO,
   OfficeSnapshotDTO,
   RareWardrobeItemId,
   WardrobeProgressDTO,
+  WorkstationDeskLevel,
 } from "@/types/office";
 
 interface UseAvatarWardrobeParams {
   open: boolean;
   member: OfficeMemberDTO | null;
   progress: WardrobeProgressDTO | null;
+  deskProgress?: DeskEvolutionProgressDTO | null;
   onSnapshotUpdated: (snapshot: OfficeSnapshotDTO) => void;
   onClose: () => void;
   saveAction?: (input: AvatarCustomizationDTO) => Promise<WardrobeActionResult>;
@@ -34,20 +37,31 @@ interface UseAvatarWardrobeParams {
   resetAction?: () => Promise<WardrobeActionResult>;
 }
 
-function buildInitialConfig(member: OfficeMemberDTO | null): AvatarCustomizationDTO {
+function buildInitialConfig(
+  member: OfficeMemberDTO | null,
+  deskProgress?: DeskEvolutionProgressDTO | null
+): AvatarCustomizationDTO {
   if (!member) {
-    return getDefaultAvatarCustomization("default", null);
+    return {
+      ...getDefaultAvatarCustomization("default", null),
+      deskLevel: null,
+    };
   }
-  if (member.avatarConfig) {
-    return { ...member.avatarConfig };
-  }
-  return getDefaultAvatarCustomization(member.id, member.deliveryGroup);
+  const base = member.avatarConfig
+    ? { ...member.avatarConfig }
+    : getDefaultAvatarCustomization(member.id, member.deliveryGroup);
+  return {
+    ...base,
+    deskLevel:
+      member.avatarConfig?.deskLevel ?? deskProgress?.preferredLevel ?? null,
+  };
 }
 
 export function useAvatarWardrobe({
   open,
   member,
   progress,
+  deskProgress = null,
   onSnapshotUpdated,
   onClose,
   saveAction = saveAvatarConfigAction,
@@ -55,8 +69,8 @@ export function useAvatarWardrobe({
   resetAction = resetAvatarConfigAction,
 }: UseAvatarWardrobeParams) {
   const initialConfig = React.useMemo(
-    () => buildInitialConfig(member),
-    [member]
+    () => buildInitialConfig(member, deskProgress),
+    [member, deskProgress]
   );
   const [draftOverride, setDraftOverride] =
     React.useState<AvatarCustomizationDTO | null>(null);
@@ -79,7 +93,13 @@ export function useAvatarWardrobe({
     return getLockedItemsInConfig(draft, progress);
   }, [draft, progress]);
 
-  const hasLockedSelection = lockedItems.length > 0;
+  const previewDeskLevel: WorkstationDeskLevel =
+    (draft.deskLevel ?? deskProgress?.effectiveLevel ?? 1) as WorkstationDeskLevel;
+  const maxUnlockedDeskLevel = deskProgress?.unlockedLevel ?? 1;
+  const isSelectedDeskLocked =
+    draft.deskLevel != null && draft.deskLevel > maxUnlockedDeskLevel;
+
+  const hasLockedSelection = lockedItems.length > 0 || isSelectedDeskLocked;
   const hasCustomSaved = Boolean(member?.avatarConfig);
 
   const updateField = React.useCallback(
@@ -192,6 +212,8 @@ export function useAvatarWardrobe({
   return {
     draft,
     lockedItems,
+    previewDeskLevel,
+    isSelectedDeskLocked,
     hasLockedSelection,
     hasCustomSaved,
     isSaving,

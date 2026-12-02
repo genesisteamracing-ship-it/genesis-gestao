@@ -5,7 +5,11 @@ import type { Node, NodeProps } from "@xyflow/react";
 import { AlertTriangle, Coffee, Pencil, Sparkles } from "lucide-react";
 import { getAvatarAnimationDelayMs } from "@/lib/office-layout";
 import type { OfficeMemberDTO } from "@/types/office";
-import { PixelStreakFlame, PixelWorkstationDesk } from "./office-pixel-props";
+import {
+  PixelStreakFlame,
+  PixelWorkstationChair,
+  PixelWorkstationDesk,
+} from "./office-pixel-props";
 import { officeDeskNodeStyles, officeRaciBadgeStyles } from "./office-styles";
 import { PixelAvatar } from "./pixel-avatar";
 
@@ -18,6 +22,15 @@ export type OfficeMemberNodeData = {
 };
 
 export type OfficeMemberNodeType = Node<OfficeMemberNodeData, "officeMember">;
+
+const SECTOR_ACCENT_VAR: Record<string, string> = {
+  ENGINEERING_CAD: "var(--primary)",
+  MANUFACTURING_CNC: "var(--warning)",
+  PIT_DISPLAY: "var(--purple)",
+  MARKETING_SPONSOR: "var(--magenta)",
+  PROJECT_MANAGEMENT: "var(--success)",
+  SOCIAL_PROJECT: "var(--peach)",
+};
 
 export const OfficeMemberNode = React.memo(function OfficeMemberNode({
   data,
@@ -84,18 +97,16 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
       <div className={styles.stage()}>
         <span className={styles.selectionRing()} aria-hidden="true" />
 
-        {/* Encosto da cadeira ergonômica atrás do avatar */}
-        <svg
-          width="36"
-          height="20"
-          viewBox="0 0 18 10"
-          shapeRendering="crispEdges"
-          aria-hidden="true"
+        {/* Encosto da cadeira ergonômica evoluindo conforme o nível */}
+        <PixelWorkstationChair
+          level={member.deskLevel ?? 1}
+          sectorAccent={
+            member.deliveryGroup
+              ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
+              : "var(--primary)"
+          }
           className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 opacity-90"
-        >
-          <rect x="2" y="0" width="14" height="9" fill="var(--pixel-ink)" />
-          <rect x="3" y="1" width="12" height="7" fill="var(--secondary)" />
-        </svg>
+        />
 
         <div className="relative -mt-5 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
           <PixelAvatar
@@ -113,6 +124,12 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
           isActive={isActive}
           isOverdue={isOverdue}
           isCelebrating={isCelebrating}
+          level={member.deskLevel ?? 1}
+          sectorAccent={
+            member.deliveryGroup
+              ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
+              : "var(--primary)"
+          }
           animationDelayMs={animationDelayMs}
           className="pointer-events-none absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-20"
         />

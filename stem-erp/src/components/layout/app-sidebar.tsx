@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
+  Award,
   Building2,
   CalendarCheck2,
   CalendarClock,
@@ -111,7 +112,12 @@ export const DOCUMENTS_SUB_ITEMS = [
   },
 ] as const;
 
-export const TEAM_SUB_ITEMS = [
+export const TEAM_SUB_ITEMS: ReadonlyArray<{
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  superAdminOnly?: boolean;
+}> = [
   {
     href: "/equipe",
     label: "Equipes",
@@ -132,7 +138,13 @@ export const TEAM_SUB_ITEMS = [
     label: "Permissões de Acesso",
     icon: ShieldCheck,
   },
-] as const;
+  {
+    href: "/marcos-recorrentes",
+    label: "Marcos Recorrentes",
+    icon: Award,
+    superAdminOnly: true,
+  },
+];
 
 interface AppSidebarProps {
   currentUser: AuthenticatedUserDTO;
@@ -541,7 +553,9 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
 
               {isEquipeOpen && (
                 <div className="mt-1 ml-4 space-y-1 border-l border-border pl-2.5">
-                  {TEAM_SUB_ITEMS.map((item) => {
+                  {TEAM_SUB_ITEMS.filter(
+                    (item) => !item.superAdminOnly || isSuperAdmin
+                  ).map((item) => {
                     const Icon = item.icon;
                     const isActive =
                       pathname === item.href ||

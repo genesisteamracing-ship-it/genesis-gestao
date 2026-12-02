@@ -10,11 +10,15 @@ import {
 } from "@/lib/avatar-wardrobe";
 import { computeAttendanceStreakDays } from "@/lib/office-layout";
 import { prisma } from "@/lib/prisma";
+import { buildDeskEvolutionProgress } from "@/lib/workstation-desk";
+import { getTeamSectorMilestoneProgressService } from "@/services/recurring-milestone-service";
 import type { AuthenticatedUserDTO } from "@/types/auth";
 import type {
   AvatarCustomizationDTO,
+  DeskEvolutionProgressDTO,
   RareWardrobeItemId,
   WardrobeProgressDTO,
+  WorkstationDeskLevel,
 } from "@/types/office";
 
 function getTodayIsoDate(): string {
@@ -34,6 +38,7 @@ export interface TeamWardrobeState {
   weeklyHighlightMemberId: string | null;
   progressByUserId: Map<string, WardrobeProgressDTO>;
   avatarConfigByUserId: Map<string, AvatarCustomizationDTO>;
+  deskProgressByUserId: Map<string, DeskEvolutionProgressDTO>;
 }
 
 export async function computeTeamWardrobeState(
@@ -42,52 +47,59 @@ export async function computeTeamWardrobeState(
 ): Promise<TeamWardrobeState> {
   const seasonYear = resolveSeasonYear(todayIso);
 
-  const [users, doneTasks, presentAttendances, avatarConfigs, purchases] =
-    await prisma.$transaction([
-      prisma.user.findMany({
-        where: { teamId, isActive: true },
-        select: { id: true },
-      }),
-      prisma.task.findMany({
-        where: {
-          teamId,
-          status: TaskStatus.DONE,
+  const [
+    users,
+    doneTasks,
+    presentAttendances,
+    avatarConfigs,
+    purchases,
+    sectorMilestonesMap,
+  ] = await Promise.all([
+    prisma.user.findMany({
+      where: { teamId, isActive: true },
+      select: { id: true, role: true, deliveryGroup: true },
+    }),
+    prisma.task.findMany({
+      where: {
+        teamId,
+        status: TaskStatus.DONE,
+      },
+      select: {
+        id: true,
+        endDate: true,
+        completedAt: true,
+        updatedAt: true,
+        assignments: {
+          where: { role: "R" },
+          select: { userId: true, memberKey: true },
         },
-        select: {
-          id: true,
-          endDate: true,
-          completedAt: true,
-          updatedAt: true,
-          assignments: {
-            where: { role: "R" },
-            select: { userId: true, memberKey: true },
-          },
-        },
-      }),
-      prisma.trainingAttendance.findMany({
-        where: {
-          teamId,
-          status: TrainingAttendanceStatus.PRESENT,
-        },
-        select: {
-          userId: true,
-          date: true,
-        },
-      }),
-      prisma.userAvatarConfig.findMany({
-        where: {
-          user: { teamId, isActive: true },
-        },
-      }),
-      prisma.avatarWardrobePurchase.findMany({
-        where: { teamId, seasonYear },
-        select: {
-          userId: true,
-          itemId: true,
-          costPoints: true,
-        },
-      }),
-    ]);
+      },
+    }),
+    prisma.trainingAttendance.findMany({
+      where: {
+        teamId,
+        status: TrainingAttendanceStatus.PRESENT,
+      },
+      select: {
+        userId: true,
+        date: true,
+      },
+    }),
+    prisma.userAvatarConfig.findMany({
+      where: {
+        user: { teamId, isActive: true },
+      },
+    }),
+    prisma.avatarWardrobePurchase.findMany({
+      where: { teamId, seasonYear },
+      select: {
+        userId: true,
+        itemId: true,
+        costPoints: true,
+      },
+    }),
+    getTeamSectorMilestoneProgressService(teamId),
+  ]);
 
   const doneTasksByUser = new Map<
     string,
@@ -183,10 +195,31 @@ export async function computeTeamWardrobeState(
       uniform: cfg.uniform,
       outfitTone: cfg.outfitTone,
       weeklyHighlight: cfg.weeklyHighlight,
+      deskLevel: cfg.deskLevel ?? null,
     });
     if (parsed.success) {
-      avatarConfigByUserId.set(cfg.userId, parsed.data);
+      avatarConfigByUserId.set(cfg.userId, {
+        ...parsed.data,
+        deskLevel: (parsed.data.deskLevel ?? null) as WorkstationDeskLevel | null,
+      });
     }
+  }
+
+  const deskProgressByUserId = new Map<string, DeskEvolutionProgressDTO>();
+  for (const u of users) {
+    const savedConfig = avatarConfigByUserId.get(u.id);
+    const sectorMilestones = u.deliveryGroup
+      ? (sectorMilestonesMap.get(u.deliveryGroup) ?? [])
+      : [];
+    deskProgressByUserId.set(
+      u.id,
+      buildDeskEvolutionProgress({
+        role: u.role,
+        deliveryGroup: u.deliveryGroup,
+        preferredLevel: savedConfig?.deskLevel ?? null,
+        sectorMilestones,
+      })
+    );
   }
 
   return {
@@ -194,6 +227,7 @@ export async function computeTeamWardrobeState(
     weeklyHighlightMemberId: winnerUserId,
     progressByUserId,
     avatarConfigByUserId,
+    deskProgressByUserId,
   };
 }
 
@@ -234,18 +268,53 @@ export async function saveUserAvatarConfigService(
     );
   }
 
+  const requestedDeskLevel =
+    (parsed.data.deskLevel ?? null) as WorkstationDeskLevel | null;
+  const deskProgress = state.deskProgressByUserId.get(user.id);
+  const maxUnlockedDesk =
+    user.role === UserRole.SUPER_ADMIN
+      ? 7
+      : (deskProgress?.unlockedLevel ?? 1);
+
+  if (requestedDeskLevel !== null && requestedDeskLevel > maxUnlockedDesk) {
+    throw new Error(
+      `A bancada de Nível ${requestedDeskLevel} ainda não foi desbloqueada pelos marcos do seu setor no Gantt.`
+    );
+  }
+
+  const sanitizedData: AvatarCustomizationDTO = {
+    ...parsed.data,
+    deskLevel: requestedDeskLevel,
+  };
+
   await prisma.userAvatarConfig.upsert({
     where: { userId: user.id },
     create: {
       userId: user.id,
-      ...parsed.data,
+      skinTone: sanitizedData.skinTone,
+      hairStyle: sanitizedData.hairStyle,
+      hairTone: sanitizedData.hairTone,
+      eyewear: sanitizedData.eyewear,
+      headgear: sanitizedData.headgear,
+      uniform: sanitizedData.uniform,
+      outfitTone: sanitizedData.outfitTone,
+      weeklyHighlight: sanitizedData.weeklyHighlight,
+      deskLevel: requestedDeskLevel,
     },
     update: {
-      ...parsed.data,
+      skinTone: sanitizedData.skinTone,
+      hairStyle: sanitizedData.hairStyle,
+      hairTone: sanitizedData.hairTone,
+      eyewear: sanitizedData.eyewear,
+      headgear: sanitizedData.headgear,
+      uniform: sanitizedData.uniform,
+      outfitTone: sanitizedData.outfitTone,
+      weeklyHighlight: sanitizedData.weeklyHighlight,
+      deskLevel: requestedDeskLevel,
     },
   });
 
-  return parsed.data;
+  return sanitizedData;
 }
 
 export async function purchaseWardrobeItemService(

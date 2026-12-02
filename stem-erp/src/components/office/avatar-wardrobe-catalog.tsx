@@ -13,14 +13,17 @@ import {
   WARDROBE_CATALOG,
   type WardrobeCatalogItem,
 } from "@/lib/avatar-wardrobe";
+import { WORKSTATION_DESK_TIERS } from "@/lib/workstation-desk";
 import type {
   AvatarCustomizationDTO,
+  DeskEvolutionProgressDTO,
   PixelEyewearId,
   PixelHeadgearId,
   PixelUniformId,
   PixelWeeklyHighlightId,
   RareWardrobeItemId,
   WardrobeProgressDTO,
+  WorkstationDeskLevel,
 } from "@/types/office";
 import {
   wardrobeDialogStyles,
@@ -31,6 +34,7 @@ import {
 interface AvatarWardrobeCatalogProps {
   draft: AvatarCustomizationDTO;
   progress: WardrobeProgressDTO;
+  deskProgress?: DeskEvolutionProgressDTO | null;
   purchasingItemId: RareWardrobeItemId | null;
   onUpdateField: <K extends keyof AvatarCustomizationDTO>(
     field: K,
@@ -124,6 +128,7 @@ function UnlockableItemCard({
 export function AvatarWardrobeCatalog({
   draft,
   progress,
+  deskProgress = null,
   purchasingItemId,
   onUpdateField,
   onPurchaseItem,
@@ -153,7 +158,7 @@ export function AvatarWardrobeCatalog({
 
   return (
     <Tabs defaultValue="appearance" className="w-full min-w-0">
-      <TabsList className="grid w-full grid-cols-3">
+      <TabsList className="grid w-full grid-cols-4">
         <TabsTrigger value="appearance" className="text-xs">
           Aparência
         </TabsTrigger>
@@ -162,6 +167,9 @@ export function AvatarWardrobeCatalog({
         </TabsTrigger>
         <TabsTrigger value="uniform" className="text-xs">
           Uniforme
+        </TabsTrigger>
+        <TabsTrigger value="desk" className="text-xs">
+          Bancada
         </TabsTrigger>
       </TabsList>
 
@@ -379,6 +387,69 @@ export function AvatarWardrobeCatalog({
               );
             })}
           </div>
+        </div>
+      </TabsContent>
+
+      <TabsContent value="desk" className="mt-4 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className={dialogStyles.sectionTitle()}>
+            Evolução da Bancada (7 Níveis)
+          </p>
+          <span className="text-[11px] font-semibold text-muted-foreground">
+            {deskProgress?.isSuperAdminOverride
+              ? "Modo SuperAdmin · 7/7 liberadas"
+              : `${deskProgress?.completedMilestonesCount ?? 0} / 6 marcos do setor`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {WORKSTATION_DESK_TIERS.map((tier) => {
+            const maxUnlocked = deskProgress?.unlockedLevel ?? 1;
+            const isUnlocked =
+              Boolean(deskProgress?.isSuperAdminOverride) ||
+              tier.level <= maxUnlocked;
+            const selectedLevel =
+              draft.deskLevel ?? deskProgress?.effectiveLevel ?? 1;
+            const isSelected = selectedLevel === tier.level;
+            const cardStyles = wardrobeOptionCardStyles({
+              selected: isSelected,
+              locked: !isUnlocked,
+            });
+
+            return (
+              <button
+                key={tier.level}
+                type="button"
+                aria-pressed={isSelected}
+                data-desk-option={tier.level}
+                data-locked={!isUnlocked}
+                onClick={() =>
+                  onUpdateField("deskLevel", tier.level as WorkstationDeskLevel)
+                }
+                className={cardStyles.card()}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className={cardStyles.title()}>
+                    Nv. {tier.level} · {tier.title}
+                  </span>
+                  {isUnlocked ? (
+                    isSelected ? (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    ) : null
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  )}
+                </div>
+                <span className={cardStyles.meta()}>
+                  {isUnlocked
+                    ? tier.summary
+                    : tier.requiredMilestones === 1
+                      ? "1 marco do setor no Gantt"
+                      : `${tier.requiredMilestones} marcos do setor no Gantt`}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </TabsContent>
     </Tabs>

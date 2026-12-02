@@ -212,6 +212,9 @@ export function OfficeHudPanel({
                       (selectedMember.deliveryGroup
                         ? DELIVERY_GROUP_SHORT_LABELS[selectedMember.deliveryGroup]
                         : "Equipe")}
+                    {selectedMember.deskTitle
+                      ? ` · ${selectedMember.deskTitle}`
+                      : ""}
                   </p>
                 </div>
               </div>
