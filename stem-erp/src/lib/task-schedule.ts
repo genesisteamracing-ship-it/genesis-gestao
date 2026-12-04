@@ -63,6 +63,21 @@ export function calculateEndDateFromPert(
   return dayLabel(taskDay(startDate) + durationDays);
 }
 
+export function calculateEndDateFromPessimistic(
+  startDate: string,
+  pessimisticDays?: number | null,
+): string | null {
+  if (!parseTaskDate(startDate)) return null;
+  if (
+    typeof pessimisticDays !== "number" ||
+    !Number.isInteger(pessimisticDays) ||
+    pessimisticDays < 1
+  ) {
+    return null;
+  }
+  return dayLabel(taskDay(startDate) + pessimisticDays);
+}
+
 export function formatTaskDate(date: string): string {
   const [year, month, day] = date.split("-");
   return [day, month, year].join("/");
