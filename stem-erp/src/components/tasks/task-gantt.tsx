@@ -290,6 +290,8 @@ export function TaskGantt({
           end: taskDay(preview.endDate),
           baseStart,
           baseEnd,
+          baselineStartDate,
+          baselineEndDate,
         };
       }
       return {
@@ -298,6 +300,8 @@ export function TaskGantt({
         end: taskDay(task.endDate),
         baseStart,
         baseEnd,
+        baselineStartDate,
+        baselineEndDate,
       };
     });
     const milestoneDays = milestoneControls.currentMilestones
@@ -315,14 +319,18 @@ export function TaskGantt({
     const span = Math.max(1, last - from + 1);
     const dayWidth = Math.min(week ? 15 : 44, 160_000 / span);
     const tickStep = (week ? 7 : 1) * Math.max(1, Math.ceil(span / (week ? 1400 : 200)));
-    const rows = ranges.map(({ task, start, end, baseStart, baseEnd }, index) => ({
-      task,
-      left: (start - from) * dayWidth,
-      width: (end - start + 1) * dayWidth,
-      baseLeft: (baseStart - from) * dayWidth,
-      baseWidth: (baseEnd - baseStart + 1) * dayWidth,
-      y: index * ROW_HEIGHT + 34,
-    }));
+    const rows = ranges.map(
+      ({ task, start, end, baseStart, baseEnd, baselineStartDate, baselineEndDate }, index) => ({
+        task,
+        left: (start - from) * dayWidth,
+        width: (end - start + 1) * dayWidth,
+        baseLeft: (baseStart - from) * dayWidth,
+        baseWidth: (baseEnd - baseStart + 1) * dayWidth,
+        baselineStartDate,
+        baselineEndDate,
+        y: index * ROW_HEIGHT + 34,
+      }),
+    );
     return { rows, span, from, dayWidth, tickStep };
   }, [orderedVisible, week, resizing, milestoneControls.currentMilestones]);
 
@@ -894,7 +902,20 @@ export function TaskGantt({
                     />
                   );
                 })}
-              {view.rows.map(({ task, left, width: duration, baseLeft, baseWidth, y }, index) => {
+              {view.rows.map(
+                (
+                  {
+                    task,
+                    left,
+                    width: duration,
+                    baseLeft,
+                    baseWidth,
+                    baselineStartDate,
+                    baselineEndDate,
+                    y,
+                  },
+                  index,
+                ) => {
                 const metrics = metricsMap.get(task.id);
                 const signal = metrics?.signal ?? "ON_TRACK";
                 const isCritical =
@@ -962,10 +983,10 @@ export function TaskGantt({
                         backgroundSize: view.dayWidth * view.tickStep + "px 100%",
                       }}
                     >
-                      {/* Barra Cinza: Linha de Base (Planejado) */}
+                      {/* Barra Cinza: Linha de Base (Planejado — Prazo Pessimista) */}
                       <div
                         aria-hidden="true"
-                        title={`Linha de base: ${formatTaskDate(task.baselineStartDate ?? task.startDate)} — ${formatTaskDate(task.baselineEndDate ?? task.endDate)}`}
+                        title={`Linha de base: ${formatTaskDate(baselineStartDate)} — ${formatTaskDate(baselineEndDate)}`}
                         className="pointer-events-none absolute top-2 z-[5] h-3.5 rounded-sm bg-muted-foreground/30"
                         style={{ left: baseLeft, width: baselineBarWidth }}
                       />
@@ -1079,7 +1100,7 @@ export function TaskGantt({
                         title={
                           `${shortId} — ${task.title}\n` +
                           `Atual: ${formatTaskDate(task.startDate)} — ${formatTaskDate(task.endDate)}\n` +
-                          `Linha de base: ${formatTaskDate(task.baselineStartDate ?? task.startDate)} — ${formatTaskDate(task.baselineEndDate ?? task.endDate)}\n` +
+                          `Linha de base: ${formatTaskDate(baselineStartDate)} — ${formatTaskDate(baselineEndDate)}\n` +
                           `Status: ${metrics?.signalLabel ?? TASK_STATUS_LABELS[task.status]}` +
                           (isCritical ? " · Crítica" : "")
                         }

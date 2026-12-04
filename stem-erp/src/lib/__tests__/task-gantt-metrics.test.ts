@@ -7,6 +7,7 @@ import {
   evaluateTaskScheduleSignal,
   formatDeviationDays,
   formatTaskShortId,
+  resolveBaselineDates,
   type GanttMetricTaskInput,
 } from "../task-gantt-metrics";
 
@@ -26,6 +27,46 @@ function makeTask(overrides: Partial<GanttMetricTaskInput> & { id: string }): Ga
 }
 
 describe("task-gantt-metrics", () => {
+  describe("resolveBaselineDates", () => {
+    it("usa o prazo pessimista (P) na linha de base quando pessimisticDays está definido", () => {
+      const resolved = resolveBaselineDates(
+        makeTask({
+          id: "pert-1",
+          startDate: "2026-11-20",
+          endDate: "2026-11-24", // TE de (1, 3, 9) = 4 dias
+          baselineStartDate: "2026-11-20",
+          baselineEndDate: "2026-11-24",
+          optimisticDays: 1,
+          mostLikelyDays: 3,
+          pessimisticDays: 9,
+        }),
+      );
+
+      assert.deepEqual(resolved, {
+        baselineStartDate: "2026-11-20",
+        baselineEndDate: "2026-11-29",
+      });
+    });
+
+    it("mantém baselineEndDate/endDate quando pessimisticDays não está definido", () => {
+      const resolved = resolveBaselineDates(
+        makeTask({
+          id: "legacy-1",
+          startDate: "2026-11-20",
+          endDate: "2026-11-24",
+          baselineStartDate: "2026-11-20",
+          baselineEndDate: "2026-11-25",
+          pessimisticDays: null,
+        }),
+      );
+
+      assert.deepEqual(resolved, {
+        baselineStartDate: "2026-11-20",
+        baselineEndDate: "2026-11-25",
+      });
+    });
+  });
+
   describe("formatTaskShortId", () => {
     it("gera A..Z e continua em AA, AB sem duplicação", () => {
       assert.equal(formatTaskShortId(0), "A");

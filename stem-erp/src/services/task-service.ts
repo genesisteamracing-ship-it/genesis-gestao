@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { canManageTask } from "@/lib/task-permissions";
 import {
   calculateEndDateFromPert,
+  calculateEndDateFromPessimistic,
   createsCycle,
   missingLinks,
   parseTaskDate,
@@ -265,11 +266,17 @@ export async function saveTask(scope: Scope, input: CreateTaskInput | EditTaskIn
     } else {
       const last = await tx.task.aggregate({ where: { teamId }, _max: { sortOrder: true } });
       const sortOrder = (last._max.sortOrder ?? -1) + 1;
+      const derivedPessimisticEnd = calculateEndDateFromPessimistic(
+        input.startDate,
+        input.pessimisticDays,
+      );
+      const initialBaselineEnd =
+        (derivedPessimisticEnd ? parseTaskDate(derivedPessimisticEnd) : null) ?? endDate;
       const task = await tx.task.create({
         data: {
           ...fields,
           baselineStartDate: startDate,
-          baselineEndDate: endDate,
+          baselineEndDate: initialBaselineEnd,
           isAtRisk: input.isAtRisk ?? false,
           isCritical: input.isCritical ?? false,
           teamId,

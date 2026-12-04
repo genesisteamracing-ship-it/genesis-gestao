@@ -1,4 +1,4 @@
-import { taskDay } from "@/lib/task-schedule";
+import { calculateEndDateFromPessimistic, taskDay } from "@/lib/task-schedule";
 import type { TaskEdge, TaskRecord } from "@/types/tasks";
 
 export type TaskScheduleSignal = "ON_TRACK" | "AT_RISK" | "DELAYED" | "COMPLETED" | "CANCELLED";
@@ -43,6 +43,9 @@ export type GanttMetricTaskInput = Pick<
 > & {
   baselineStartDate?: string | null;
   baselineEndDate?: string | null;
+  optimisticDays?: number | null;
+  mostLikelyDays?: number | null;
+  pessimisticDays?: number | null;
   isAtRisk?: boolean;
   isCritical?: boolean;
 };
@@ -73,9 +76,14 @@ export function resolveBaselineDates(task: GanttMetricTaskInput): {
   baselineStartDate: string;
   baselineEndDate: string;
 } {
+  const baselineStartDate = task.baselineStartDate || task.startDate;
+  const pessimisticEndDate = calculateEndDateFromPessimistic(
+    baselineStartDate,
+    task.pessimisticDays,
+  );
   return {
-    baselineStartDate: task.baselineStartDate || task.startDate,
-    baselineEndDate: task.baselineEndDate || task.endDate,
+    baselineStartDate,
+    baselineEndDate: pessimisticEndDate || task.baselineEndDate || task.endDate,
   };
 }
 
