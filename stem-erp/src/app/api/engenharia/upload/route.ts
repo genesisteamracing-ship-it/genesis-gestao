@@ -66,7 +66,7 @@ export async function POST(request: Request) {
 
     if (rawFile.size <= 0 || rawFile.size > MAX_ENGINEERING_IMAGE_BYTES) {
       return NextResponse.json(
-        { error: "A imagem deve ter entre 1 byte e 5 MB." },
+        { error: "A imagem deve ter entre 1 byte e 10 MB." },
         { status: 400 }
       );
     }

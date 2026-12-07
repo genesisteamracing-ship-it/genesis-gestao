@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import sharp from "sharp";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { UploadedEngineeringImageDTO } from "@/types/engineering";
 
@@ -11,13 +12,22 @@ export const ALLOWED_ENGINEERING_IMAGE_MIME_TYPES = [
 export type AllowedEngineeringImageMimeType =
   (typeof ALLOWED_ENGINEERING_IMAGE_MIME_TYPES)[number];
 
-export const MAX_ENGINEERING_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+/** Limite aceito na entrada (ex.: fotos direto da câmera do celular). */
+export const MAX_ENGINEERING_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-const MIME_TO_EXTENSION: Record<AllowedEngineeringImageMimeType, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
+/** Limite máximo garantido após conversão para WebP antes de enviar ao bucket. */
+export const MAX_ENGINEERING_STORED_IMAGE_BYTES = 500 * 1024; // 500 KB
+
+const WEBP_COMPRESSION_PROFILES: ReadonlyArray<{
+  maxDimension: number;
+  quality: number;
+}> = [
+  { maxDimension: 1280, quality: 80 },
+  { maxDimension: 1280, quality: 70 },
+  { maxDimension: 1024, quality: 65 },
+  { maxDimension: 800, quality: 58 },
+  { maxDimension: 640, quality: 50 },
+];
 
 export type EngineeringStorageCategory = "wheels" | "bodies" | "wings" | "cars";
 
@@ -65,10 +75,52 @@ export function isAllowedEngineeringImageMime(
 export function buildEngineeringImagePath(params: {
   teamId: string;
   category: EngineeringStorageCategory;
-  mimeType: AllowedEngineeringImageMimeType;
 }): string {
-  const ext = MIME_TO_EXTENSION[params.mimeType];
-  return `${params.teamId}/${params.category}/${randomUUID()}.${ext}`;
+  return `${params.teamId}/${params.category}/${randomUUID()}.webp`;
+}
+
+/**
+ * Converte a imagem de entrada (JPG, PNG ou WebP) para WebP otimizado,
+ * corrigindo orientação EXIF, removendo metadados e garantindo tamanho <= 500 KB.
+ */
+export async function optimizeEngineeringImageToWebp(
+  inputBuffer: Buffer,
+  maxStoredBytes: number = MAX_ENGINEERING_STORED_IMAGE_BYTES
+): Promise<Buffer> {
+  if (inputBuffer.byteLength === 0) {
+    throw new Error("O arquivo de imagem enviado está vazio.");
+  }
+
+  let lastOutput: Buffer | null = null;
+
+  for (const profile of WEBP_COMPRESSION_PROFILES) {
+    const output = await sharp(inputBuffer)
+      .rotate()
+      .resize({
+        width: profile.maxDimension,
+        height: profile.maxDimension,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({
+        quality: profile.quality,
+        effort: 5,
+      })
+      .toBuffer();
+
+    lastOutput = output;
+    if (output.byteLength <= maxStoredBytes) {
+      return output;
+    }
+  }
+
+  throw new Error(
+    `Não foi possível comprimir a imagem para menos de ${Math.round(
+      maxStoredBytes / 1024
+    )} KB (menor tamanho atingido: ${Math.round(
+      (lastOutput?.byteLength ?? 0) / 1024
+    )} KB).`
+  );
 }
 
 export async function uploadEngineeringImage(params: {
@@ -88,20 +140,21 @@ export async function uploadEngineeringImage(params: {
   }
 
   if (params.buffer.byteLength > MAX_ENGINEERING_IMAGE_BYTES) {
-    throw new Error("A imagem excede o limite máximo permitido de 5 MB.");
+    throw new Error("A imagem excede o limite máximo de entrada de 10 MB.");
   }
+
+  const webpBuffer = await optimizeEngineeringImageToWebp(params.buffer);
 
   const { client, bucket } = createServerStorageClient();
   const imagePath = buildEngineeringImagePath({
     teamId: params.teamId,
     category: params.category,
-    mimeType: params.mimeType,
   });
 
   const { error: uploadError } = await client.storage
     .from(bucket)
-    .upload(imagePath, params.buffer, {
-      contentType: params.mimeType,
+    .upload(imagePath, webpBuffer, {
+      contentType: "image/webp",
       upsert: false,
       cacheControl: "31536000",
     });

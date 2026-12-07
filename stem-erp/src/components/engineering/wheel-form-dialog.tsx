@@ -203,7 +203,7 @@ function WheelFormBody({
 
       <div className="space-y-1.5">
         <Label htmlFor="wheel-photo" className="text-xs font-semibold">
-          Foto da Roda (JPG, PNG ou WebP até 5 MB)
+          Foto da Roda (JPG, PNG ou WebP até 10 MB — salva em WebP otimizado)
         </Label>
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:flex-row sm:items-center">
           {imageUrl ? (
