@@ -45,7 +45,7 @@ export const DISCIPLINE_SELECT_OPTIONS: DisciplineSelectOption[] = [
   },
   {
     value: "PIT_DISPLAY",
-    label: "3. Empreendimento & Marketing (Pit Display & Estande)",
+    label: "3. Empreendimento & Marketing (Design)",
     codePrefix: "3",
   },
   {

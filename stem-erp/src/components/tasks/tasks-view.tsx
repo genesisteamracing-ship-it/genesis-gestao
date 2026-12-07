@@ -217,6 +217,7 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
                 visible={visible}
                 tasks={workspace.tasks}
                 edges={workspace.edges}
+                phases={workspace.phases}
                 milestones={workspace.milestones}
                 path={highlighted}
                 open={openTask}

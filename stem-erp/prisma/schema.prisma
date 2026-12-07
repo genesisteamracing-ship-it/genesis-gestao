@@ -97,6 +97,7 @@ model Team {
   riskItems          RiskItem[]
   riskReviews        RiskReview[]
   trainingAttendances TrainingAttendance[]
+  ganttPhases        GanttPhase[]
   ganttMilestones    GanttMilestone[]
   projectCharters    ProjectCharter[]
   scheduledPosts     ScheduledPost[]
@@ -594,6 +595,34 @@ enum MilestoneCheckStatus {
   REJECTED
 }
 
+enum GanttPhaseColor {
+  PRIMARY
+  SUCCESS
+  PURPLE
+  WARNING
+  MAGENTA
+  AMBER
+  PEACH
+  DESTRUCTIVE
+}
+
+model GanttPhase {
+  id         String           @id @default(cuid())
+  teamId     String
+  team       Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name       String
+  startDate  DateTime         @db.Date
+  endDate    DateTime         @db.Date
+  color      GanttPhaseColor  @default(PRIMARY)
+  sortOrder  Int              @default(0)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  milestones GanttMilestone[]
+
+  @@unique([teamId, id])
+  @@index([teamId, sortOrder, startDate])
+}
+
 model GanttMilestone {
   id            String                    @id @default(cuid())
   teamId        String
@@ -614,10 +643,13 @@ model GanttMilestone {
   recurringMilestoneId String?
   recurringMilestone   RecurringSectorMilestone? @relation(fields: [recurringMilestoneId], references: [id], onDelete: SetNull)
   deliveryGroup        DeliveryGroup?
+  phaseId              String?
+  phase                GanttPhase?               @relation(fields: [phaseId], references: [id], onDelete: SetNull)
 
   @@unique([teamId, id])
   @@index([teamId, targetDate])
   @@index([teamId, recurringMilestoneId])
+  @@index([teamId, phaseId])
 }
 
 model MilestoneCriterion {
@@ -913,7 +945,8 @@ model UserAvatarConfig {
 
 model RecurringSectorMilestone {
   id              String           @id @default(cuid())
-  deliveryGroup   DeliveryGroup
+  deliveryGroup   DeliveryGroup?
+  phaseName       String?
   title           String
   description     String?          @db.Text
   defaultCriteria Json             @default("[]")

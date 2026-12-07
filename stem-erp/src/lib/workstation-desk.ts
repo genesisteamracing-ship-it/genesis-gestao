@@ -62,7 +62,15 @@ export const DELIVERY_GROUP_VALUES = [
 ] as const;
 
 export const createRecurringMilestoneSchema = z.object({
-  deliveryGroup: z.enum(DELIVERY_GROUP_VALUES),
+  deliveryGroup: z.enum(DELIVERY_GROUP_VALUES).nullable(),
+  phaseName: z
+    .string()
+    .trim()
+    .min(2, "Informe uma fase com pelo menos 2 caracteres.")
+    .max(80, "O nome da fase pode ter no máximo 80 caracteres.")
+    .optional()
+    .nullable()
+    .or(z.literal("").transform(() => null)),
   title: z
     .string()
     .trim()

@@ -202,6 +202,7 @@ export const saveMilestoneSchema = z
     title: z.string().trim().min(1, "Informe o título do marco.").max(160),
     description: z.string().trim().max(2000).optional(),
     targetDate: day,
+    phaseId: id.nullable().optional(),
     criteria: z
       .array(milestoneCriterionSchema)
       .min(1, "Adicione ao menos um critério de aceitação.")

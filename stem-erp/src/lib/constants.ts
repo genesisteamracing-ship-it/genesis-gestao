@@ -15,7 +15,7 @@ export const PLATFORM_TAGLINE = "Gestão STEM Racing";
 export const DELIVERY_GROUP_LABELS: Record<DeliveryGroup, string> = {
   ENGINEERING_CAD: "Engenharia & CAD",
   MANUFACTURING_CNC: "Manufatura & CNC",
-  PIT_DISPLAY: "Pit Display & Estande",
+  PIT_DISPLAY: "Design",
   MARKETING_SPONSOR: "Marketing & Patrocínio",
   PROJECT_MANAGEMENT: "Gestão do Projeto",
   SOCIAL_PROJECT: "Projeto Social",
@@ -24,7 +24,7 @@ export const DELIVERY_GROUP_LABELS: Record<DeliveryGroup, string> = {
 export const DELIVERY_GROUP_SHORT_LABELS: Record<DeliveryGroup, string> = {
   ENGINEERING_CAD: "Engenharia",
   MANUFACTURING_CNC: "Manufatura",
-  PIT_DISPLAY: "Pit Display",
+  PIT_DISPLAY: "Design",
   MARKETING_SPONSOR: "Marketing",
   PROJECT_MANAGEMENT: "Gestão",
   SOCIAL_PROJECT: "Projeto Social",

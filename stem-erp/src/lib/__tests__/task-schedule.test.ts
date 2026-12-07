@@ -2,6 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
   calculateEndDateFromPert,
+  calculateEndDateFromPessimistic,
   computePertDurationDays,
   computePertExpectedDays,
   createsCycle,
@@ -47,4 +48,14 @@ test("calcula média PERT Te = (O + M + P) / 3 e data de término a partir da da
   assert.equal(calculateEndDateFromPert("2024-02-28", 1, 1, 1), "2024-02-29");
   assert.equal(calculateEndDateFromPert("2025-02-29", 1, 2, 3), null);
   assert.equal(calculateEndDateFromPert("2026-11-28", 2, null, 9), null);
+});
+
+test("calcula data de término pessimista somando pessimisticDays à data de início", () => {
+  assert.equal(calculateEndDateFromPessimistic("2026-11-20", 9), "2026-11-29");
+  assert.equal(calculateEndDateFromPessimistic("2026-11-28", 9), "2026-12-07");
+  assert.equal(calculateEndDateFromPessimistic("2026-11-20", 1), "2026-11-21");
+  assert.equal(calculateEndDateFromPessimistic("2026-11-20", 0), null);
+  assert.equal(calculateEndDateFromPessimistic("2026-11-20", 1.5), null);
+  assert.equal(calculateEndDateFromPessimistic("2026-11-20", null), null);
+  assert.equal(calculateEndDateFromPessimistic("2025-02-29", 9), null);
 });
