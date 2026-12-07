@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  Wrench,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
@@ -40,6 +41,7 @@ import {
   ROI_SUB_ITEMS,
   COMMUNICATION_SUB_ITEMS,
   DOCUMENTS_SUB_ITEMS,
+  ENGINEERING_SUB_ITEMS,
   TEAM_SUB_ITEMS,
 } from "@/components/layout/app-sidebar";
 import { canAccessTrainingAttendance } from "@/lib/attendance-permissions";
@@ -85,6 +87,13 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
   const isDocumentosRouteActive =
     pathname === "/documentos" || pathname.startsWith("/documentos/");
   const [isDocumentosOpen, setIsDocumentosOpen] = React.useState<boolean>(false);
+
+  const isEngineeringRouteActive = ENGINEERING_SUB_ITEMS.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+  const [isEngineeringOpen, setIsEngineeringOpen] = React.useState<boolean>(
+    isEngineeringRouteActive
+  );
 
   const permissions = currentUser.permissions ?? {
     finance: true,
@@ -378,6 +387,52 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
               <span className="flex-1 text-left">Gestão de Riscos</span>
             </Link>
           )}
+
+          {/* Grupo: Engenharia */}
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={() => setIsEngineeringOpen((prev) => !prev)}
+              aria-expanded={isEngineeringOpen}
+              className={sidebarItemStyles({
+                isActive: isEngineeringRouteActive && !isEngineeringOpen,
+              })}
+            >
+              <Wrench className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left">Engenharia</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                  isEngineeringOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {isEngineeringOpen && (
+              <div className="ml-4 space-y-1 border-l border-border pl-2.5">
+                {ENGINEERING_SUB_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsMobileOpen(false)}
+                      className={sidebarItemStyles({
+                        isActive,
+                        isSubItem: true,
+                      })}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Módulo: Presença nos Treinos (Acesso direto para Gestores) */}
           {hasStandaloneAttendanceAccess && (
