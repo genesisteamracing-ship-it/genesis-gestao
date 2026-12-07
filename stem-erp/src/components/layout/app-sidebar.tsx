@@ -9,7 +9,9 @@ import {
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
+  CarFront,
   ChevronDown,
+  CircleDot,
   FileText,
   Flag,
   FolderGit2,
@@ -26,6 +28,8 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  Wind,
+  Wrench,
 } from "lucide-react";
 import type { AuthenticatedUserDTO } from "@/types/auth";
 import { canAccessTrainingAttendance } from "@/lib/attendance-permissions";
@@ -112,6 +116,29 @@ export const DOCUMENTS_SUB_ITEMS = [
   },
 ] as const;
 
+export const ENGINEERING_SUB_ITEMS = [
+  {
+    href: "/engenharia/rodas",
+    label: "Rodas",
+    icon: CircleDot,
+  },
+  {
+    href: "/engenharia/corpo",
+    label: "Corpo",
+    icon: Layers,
+  },
+  {
+    href: "/engenharia/aerofolio",
+    label: "Aerofólio",
+    icon: Wind,
+  },
+  {
+    href: "/engenharia/carro-completo",
+    label: "Carro Completo",
+    icon: CarFront,
+  },
+] as const;
+
 export const TEAM_SUB_ITEMS: ReadonlyArray<{
   href: string;
   label: string;
@@ -174,6 +201,13 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
   const isDocumentosRouteActive =
     pathname === "/documentos" || pathname.startsWith("/documentos/");
   const [isDocumentosOpen, setIsDocumentosOpen] = React.useState<boolean>(false);
+
+  const isEngineeringRouteActive = ENGINEERING_SUB_ITEMS.some(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
+  const [isEngineeringOpen, setIsEngineeringOpen] = React.useState<boolean>(
+    isEngineeringRouteActive
+  );
 
   const permissions = currentUser.permissions ?? {
     finance: true,
@@ -501,6 +535,58 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
               </Link>
             </div>
           )}
+
+          {/* Combo / Grupo: Engenharia */}
+          <div className="relative px-5">
+            {isEngineeringRouteActive && !isEngineeringOpen && (
+              <span
+                aria-hidden="true"
+                className="absolute left-0 top-0 bottom-0 w-1.5 rounded-r-md bg-primary"
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={() => setIsEngineeringOpen((prev) => !prev)}
+              aria-expanded={isEngineeringOpen}
+              className={sidebarItemStyles({
+                isActive: isEngineeringRouteActive && !isEngineeringOpen,
+              })}
+            >
+              <Wrench className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left">Engenharia</span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
+                  isEngineeringOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {isEngineeringOpen && (
+              <div className="mt-1 ml-4 space-y-1 border-l border-border pl-2.5">
+                {ENGINEERING_SUB_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={sidebarItemStyles({
+                        isActive,
+                        isSubItem: true,
+                      })}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Módulo: Presença nos Treinos (Acesso direto para Gestores) */}
           {hasStandaloneAttendanceAccess && (

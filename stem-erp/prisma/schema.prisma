@@ -103,6 +103,7 @@ model Team {
   scheduledPosts     ScheduledPost[]
   customHolidays     CustomHoliday[]
   wardrobePurchases  AvatarWardrobePurchase[]
+  engineeringWheels  EngineeringWheel[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -973,4 +974,40 @@ model AvatarWardrobePurchase {
 
   @@unique([userId, teamId, seasonYear, itemId])
   @@index([teamId, seasonYear])
+}
+
+// ============================================================================
+// MÓDULO: ENGENHARIA — RODAS E LEITURAS DE TACÔMETRO
+// ============================================================================
+
+model EngineeringWheel {
+  id                 String                    @id @default(cuid())
+  teamId             String
+  team               Team                      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name               String
+  normalizedName     String
+  notes              String?                   @db.Text
+  weightGrams        Float
+  diameterMm         Float
+  imageUrl           String
+  imagePath          String
+  peakRpm            Float
+  decayRateRpmPerSec Float
+  spinDurationSec    Float
+  readings           EngineeringWheelReading[]
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+
+  @@unique([teamId, normalizedName])
+  @@index([teamId])
+}
+
+model EngineeringWheelReading {
+  id          String           @id @default(cuid())
+  wheelId     String
+  wheel       EngineeringWheel @relation(fields: [wheelId], references: [id], onDelete: Cascade)
+  timeSeconds Float
+  rpm         Float
+
+  @@index([wheelId, timeSeconds])
 }
