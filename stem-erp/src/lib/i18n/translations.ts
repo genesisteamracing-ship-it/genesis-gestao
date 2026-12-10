@@ -183,6 +183,11 @@ export const PT_TO_EN_DICTIONARY: Readonly<Record<string, string>> = {
   "Patrocínio Financeiro": "Financial Sponsorship",
   "Permuta / Parceria Técnica": "Barter / Technical Partnership",
   "Recursos Próprios / Rifa": "Own Funds / Raffle",
+  Essencial: "Essential",
+  Opcional: "Optional",
+  CLASSIFICAÇÃO: "CLASSIFICATION",
+  "Todas as Classificações": "All Classifications",
+  "Classificação do Recurso": "Resource Classification",
 
   "Origem (Receita / Aporte)": "Origin (Revenue / Contribution)",
   "Aplicação (Despesa / Saída)": "Application (Expense / Outflow)",

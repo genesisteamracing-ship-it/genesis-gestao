@@ -19,11 +19,13 @@ import { useDynamicTranslations } from "@/hooks/use-dynamic-translations";
 import {
   ACQUISITION_STRATEGY_LABELS,
   DELIVERY_GROUP_LABELS,
+  RESOURCE_CLASSIFICATION_LABELS,
 } from "@/lib/constants";
 import { translateUiText } from "@/lib/i18n/translations";
 import {
   acquisitionStrategyValues,
   deliveryGroupValues,
+  resourceClassificationValues,
 } from "@/lib/validations/financial";
 import { formatCurrencyFromCents } from "@/lib/utils";
 import {
@@ -81,6 +83,12 @@ function getStrategyBadgeVariant(
     default:
       return "secondary";
   }
+}
+
+function getClassificationBadgeVariant(
+  classification: BudgetResourceDTO["classification"]
+): BadgeProps["variant"] {
+  return classification === "ESSENTIAL" ? "default" : "outline";
 }
 
 export function ResourcesDataTable({
@@ -203,6 +211,25 @@ export function ResourcesDataTable({
         },
       },
       {
+        accessorKey: "classification",
+        header: isEn ? "CLASSIFICATION" : "CLASSIFICAÇÃO",
+        filterFn: "equalsString",
+        cell: ({ row }) => {
+          const classification = row.original.classification;
+          return (
+            <Badge
+              variant={getClassificationBadgeVariant(classification)}
+              className="min-w-[88px]"
+            >
+              {translateUiText(
+                RESOURCE_CLASSIFICATION_LABELS[classification],
+                locale
+              )}
+            </Badge>
+          );
+        },
+      },
+      {
         accessorKey: "acquisitionStrategy",
         header: "STATUS / AQUISIÇÃO",
         filterFn: "equalsString",
@@ -240,6 +267,7 @@ export function ResourcesDataTable({
     selectedMonth,
     selectedDeliveryGroup,
     selectedStrategy,
+    selectedClassification,
     totalFiltered,
     startRow,
     formattedEndRow,
@@ -351,7 +379,30 @@ export function ResourcesDataTable({
           </Select>
         </div>
 
-        <div className="flex-1 min-w-[160px] rounded-lg lg:rounded-none border lg:border-0 lg:border-r border-border bg-card sm:col-span-2 lg:col-span-1">
+        <div className="flex-1 min-w-[150px] rounded-lg lg:rounded-none border lg:border-0 lg:border-r border-border bg-card">
+          <Select
+            value={selectedClassification}
+            onValueChange={(val) =>
+              table
+                .getColumn("classification")
+                ?.setFilterValue(val === "ALL" ? undefined : val)
+            }
+          >
+            <SelectTrigger className="h-10 lg:h-full w-full rounded-none border-0 bg-transparent px-3 py-2 text-xs font-bold text-foreground shadow-none focus:ring-0">
+              <SelectValue placeholder="Classificação" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todas as Classificações</SelectItem>
+              {resourceClassificationValues.map((classification) => (
+                <SelectItem key={classification} value={classification}>
+                  {RESOURCE_CLASSIFICATION_LABELS[classification]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="flex-1 min-w-[160px] rounded-lg lg:rounded-none border lg:border-0 lg:border-r border-border bg-card">
           <Select
             value={selectedStrategy}
             onValueChange={(val) =>

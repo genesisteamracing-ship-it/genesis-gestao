@@ -1,6 +1,7 @@
 import {
   ACQUISITION_STRATEGY_LABELS,
   DELIVERY_GROUP_LABELS,
+  RESOURCE_CLASSIFICATION_LABELS,
 } from "@/lib/constants";
 import type { AppLocale } from "@/lib/i18n/locale-types";
 import { translateUiText } from "@/lib/i18n/translations";
@@ -148,6 +149,12 @@ export function buildBudgetPlanningData({
         ACQUISITION_STRATEGY_LABELS[item.acquisitionStrategy] ||
         item.acquisitionStrategy;
 
+    const rawClassificationLabel =
+      RESOURCE_CLASSIFICATION_LABELS[item.classification] || item.classification;
+    const classificationLabel = isEn
+      ? translateUiText(rawClassificationLabel, locale)
+      : rawClassificationLabel;
+
     const allocatedLabel = isEn
       ? translateUiText(item.allocatedTo, locale)
       : item.allocatedTo;
@@ -155,6 +162,7 @@ export function buildBudgetPlanningData({
     const secondaryParts = [
       sectorLabel,
       item.categoryName,
+      classificationLabel,
       `${isEn ? "Owner" : "Resp."}: ${allocatedLabel}`,
       `${item.utilizationForecast}% ${isEn ? "usage" : "uso"}`,
     ];
