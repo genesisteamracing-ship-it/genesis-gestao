@@ -58,6 +58,20 @@ export const createEngineeringWheelSchema = z.object({
     .finite("Diâmetro inválido.")
     .positive("O diâmetro deve ser maior que zero.")
     .max(1000, "O diâmetro máximo permitido é 1.000 mm."),
+  momentOfInertiaGmm2: z
+    .number({
+      invalid_type_error:
+        "Informe um momento de inércia válido em g·mm².",
+    })
+    .finite("Momento de inércia inválido.")
+    .positive("O momento de inércia deve ser maior que zero.")
+    .max(
+      10_000_000,
+      "O momento de inércia máximo permitido é 10.000.000 g·mm²."
+    )
+    .nullable()
+    .optional()
+    .transform((val) => (val === undefined ? null : val)),
   notes: z
     .string()
     .trim()

@@ -187,8 +187,9 @@ export function WheelsPageClient({
             Nenhuma versão de roda cadastrada
           </h2>
           <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-            Cadastre as versões de rodas com peso, diâmetro, foto e leituras do
-            tacômetro para comparar o desempenho entre protótipos.
+            Cadastre as versões de rodas com peso, diâmetro, momento de inércia,
+            foto e leituras do tacômetro para comparar o desempenho entre
+            protótipos.
           </p>
           {canEdit && (
             <Button

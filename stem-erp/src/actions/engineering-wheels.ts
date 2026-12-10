@@ -29,6 +29,7 @@ function mapWheelToDTO(wheel: {
   notes: string | null;
   weightGrams: number;
   diameterMm: number;
+  momentOfInertiaGmm2: number | null;
   imageUrl: string;
   imagePath: string;
   peakRpm: number;
@@ -45,6 +46,7 @@ function mapWheelToDTO(wheel: {
     notes: wheel.notes,
     weightGrams: wheel.weightGrams,
     diameterMm: wheel.diameterMm,
+    momentOfInertiaGmm2: wheel.momentOfInertiaGmm2,
     imageUrl: wheel.imageUrl,
     imagePath: wheel.imagePath,
     peakRpm: wheel.peakRpm,
@@ -176,6 +178,7 @@ export async function createEngineeringWheelAction(
         notes: data.notes,
         weightGrams: data.weightGrams,
         diameterMm: data.diameterMm,
+        momentOfInertiaGmm2: data.momentOfInertiaGmm2 ?? null,
         imageUrl: data.imageUrl,
         imagePath: data.imagePath,
         peakRpm: metrics.peakRpm,
@@ -286,6 +289,7 @@ export async function updateEngineeringWheelAction(
           notes: data.notes,
           weightGrams: data.weightGrams,
           diameterMm: data.diameterMm,
+          momentOfInertiaGmm2: data.momentOfInertiaGmm2 ?? null,
           imageUrl: data.imageUrl,
           imagePath: data.imagePath,
           peakRpm: metrics.peakRpm,

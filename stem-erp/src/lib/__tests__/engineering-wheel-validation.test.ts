@@ -6,6 +6,7 @@ const VALID_INPUT = {
   name: "Roda V1 - Delrin",
   weightGrams: 18.4,
   diameterMm: 32.5,
+  momentOfInertiaGmm2: 2450.5,
   notes: "Rolamento cerâmico lubrificado",
   imageUrl:
     "https://demo.supabase.co/storage/v1/object/public/engineering-assets/t1/wheels/w1.webp",
@@ -58,5 +59,32 @@ describe("engineering-wheel validation schema", () => {
     });
     assert.equal(onePoint.success, false);
     assert.equal(duplicateTime.success, false);
+  });
+
+  it("aceita momento de inércia nulo/omitido e rejeita valores menores ou iguais a zero", () => {
+    const withNull = createEngineeringWheelSchema.safeParse({
+      ...VALID_INPUT,
+      momentOfInertiaGmm2: null,
+    });
+    const withoutField = createEngineeringWheelSchema.safeParse({
+      ...VALID_INPUT,
+      momentOfInertiaGmm2: undefined,
+    });
+    const zeroInertia = createEngineeringWheelSchema.safeParse({
+      ...VALID_INPUT,
+      momentOfInertiaGmm2: 0,
+    });
+    const negativeInertia = createEngineeringWheelSchema.safeParse({
+      ...VALID_INPUT,
+      momentOfInertiaGmm2: -150,
+    });
+
+    assert.equal(withNull.success, true);
+    assert.equal(withoutField.success, true);
+    if (withoutField.success) {
+      assert.equal(withoutField.data.momentOfInertiaGmm2, null);
+    }
+    assert.equal(zeroInertia.success, false);
+    assert.equal(negativeInertia.success, false);
   });
 });

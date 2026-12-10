@@ -21,6 +21,7 @@ export interface EngineeringWheelDTO extends EngineeringWheelMetricsDTO {
   notes: string | null;
   weightGrams: number;
   diameterMm: number;
+  momentOfInertiaGmm2: number | null;
   imageUrl: string;
   imagePath: string;
   readings: EngineeringWheelReadingDTO[];
@@ -32,6 +33,7 @@ export interface WheelComparisonHighlightDTO {
   bestPeakRpmIds: string[];
   bestDecayIds: string[];
   bestWeightIds: string[];
+  bestInertiaIds: string[];
 }
 
 export interface UploadedEngineeringImageDTO {

@@ -26,6 +26,7 @@ import {
   ENGINEERING_SERIES_COLORS,
   metricHighlightStyles,
 } from "./wheel-styles";
+import { WheelInertiaCharts } from "./wheel-inertia-charts";
 
 export interface WheelComparatorPanelProps {
   wheels: EngineeringWheelDTO[];
@@ -339,12 +340,16 @@ export function WheelComparatorPanel({
         </div>
       </div>
 
+      {/* Gráficos de Momento de Inércia */}
+      <WheelInertiaCharts wheels={wheels} />
+
       {/* Resumo Lado a Lado */}
       <div className={styles.cardsGrid()}>
         {wheels.map((wheel) => {
           const isBestPeak = highlights.bestPeakRpmIds.includes(wheel.id);
           const isBestDecay = highlights.bestDecayIds.includes(wheel.id);
           const isBestWeight = highlights.bestWeightIds.includes(wheel.id);
+          const isBestInertia = highlights.bestInertiaIds.includes(wheel.id);
 
           return (
             <article key={wheel.id} className={styles.wheelCard()}>
@@ -411,6 +416,24 @@ export function WheelComparatorPanel({
                   <span className="text-muted-foreground">Diâmetro</span>
                   <span className="font-medium tabular-nums text-foreground">
                     {wheel.diameterMm.toLocaleString("pt-BR")} mm
+                  </span>
+                </div>
+                <div className={styles.metricRow()}>
+                  <span className="text-muted-foreground">
+                    Momento de Inércia
+                  </span>
+                  <span
+                    className={metricHighlightStyles({ best: isBestInertia })}
+                  >
+                    {isBestInertia && (
+                      <Trophy
+                        className="mr-1 inline h-3.5 w-3.5"
+                        aria-label="Menor momento de inércia"
+                      />
+                    )}
+                    {wheel.momentOfInertiaGmm2 != null
+                      ? `${wheel.momentOfInertiaGmm2.toLocaleString("pt-BR")} g·mm²`
+                      : "—"}
                   </span>
                 </div>
                 <div className={styles.metricRow()}>

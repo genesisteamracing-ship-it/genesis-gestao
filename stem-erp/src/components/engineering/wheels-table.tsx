@@ -143,6 +143,20 @@ export function WheelsTable({
         ),
       },
       {
+        accessorKey: "momentOfInertiaGmm2",
+        header: "Inércia",
+        cell: ({ row }) => {
+          const inertia = row.original.momentOfInertiaGmm2;
+          return (
+            <span className="text-sm tabular-nums text-foreground">
+              {inertia != null
+                ? `${inertia.toLocaleString("pt-BR")} g·mm²`
+                : "—"}
+            </span>
+          );
+        },
+      },
+      {
         accessorKey: "peakRpm",
         header: "RPM Máx",
         cell: ({ row }) => (

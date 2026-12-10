@@ -61,6 +61,11 @@ function WheelFormBody({
   const [diameterMm, setDiameterMm] = React.useState(
     editingWheel ? String(editingWheel.diameterMm) : ""
   );
+  const [momentOfInertiaGmm2, setMomentOfInertiaGmm2] = React.useState(
+    editingWheel?.momentOfInertiaGmm2 != null
+      ? String(editingWheel.momentOfInertiaGmm2)
+      : ""
+  );
   const [notes, setNotes] = React.useState(editingWheel?.notes ?? "");
   const [imageUrl, setImageUrl] = React.useState(editingWheel?.imageUrl ?? "");
   const [imagePath, setImagePath] = React.useState(
@@ -119,10 +124,15 @@ function WheelFormBody({
     event.preventDefault();
     setFormError(null);
 
+    const trimmedInertia = momentOfInertiaGmm2.trim();
+    const parsedInertia =
+      trimmedInertia === "" ? null : Number(trimmedInertia.replace(",", "."));
+
     const parsed = createEngineeringWheelSchema.safeParse({
       name,
       weightGrams: Number(weightGrams),
       diameterMm: Number(diameterMm),
+      momentOfInertiaGmm2: parsedInertia,
       notes,
       imageUrl,
       imagePath,
@@ -157,7 +167,7 @@ function WheelFormBody({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex flex-col justify-between space-y-1.5">
           <Label
             htmlFor="wheel-weight"
@@ -196,6 +206,26 @@ function WheelFormBody({
               onChange={(e) => setDiameterMm(e.target.value)}
               placeholder="Ex: 32.0"
               required
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between space-y-1.5">
+          <Label
+            htmlFor="wheel-inertia"
+            className="flex min-h-[2rem] items-end text-xs font-semibold leading-tight"
+          >
+            Momento de Inércia (g·mm²)
+          </Label>
+          <div className="mt-auto">
+            <Input
+              id="wheel-inertia"
+              type="number"
+              step="any"
+              min={0.01}
+              value={momentOfInertiaGmm2}
+              onChange={(e) => setMomentOfInertiaGmm2(e.target.value)}
+              placeholder="Ex: 2450.5"
             />
           </div>
         </div>
