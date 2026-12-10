@@ -5,6 +5,7 @@ import { UserRole } from "@prisma/client";
 import {
   createBudgetResourceSchema,
   createCategorySchema,
+  createOwnFundsMethodSchema,
   createReturnActionSchema,
   createSponsorSchema,
   createTransactionSchema,
@@ -16,6 +17,7 @@ import {
   updateTransactionSchema,
   type CreateBudgetResourceInput,
   type CreateCategoryInput,
+  type CreateOwnFundsMethodInput,
   type CreateReturnActionInput,
   type CreateSponsorInput,
   type CreateTransactionInput,
@@ -30,6 +32,7 @@ import { requireAuthUser } from "@/services/auth-service";
 import {
   createBudgetResourceService,
   createCategoryService,
+  createOwnFundsMethodService,
   createReturnActionService,
   createSponsorService,
   createTransactionService,
@@ -45,6 +48,7 @@ import {
 import type {
   CategoryDTO,
   DashboardMetricsDTO,
+  OwnFundsMethodDTO,
   ReturnActionDTO,
   SponsorDTO,
 } from "@/types/financial";
@@ -383,6 +387,54 @@ export async function createCategoryAction(
       error instanceof Error
         ? error.message
         : "Não foi possível cadastrar a categoria.";
+    return {
+      success: false,
+      message,
+    };
+  }
+}
+
+export async function createOwnFundsMethodAction(
+  rawData: CreateOwnFundsMethodInput
+): Promise<ActionResponse<OwnFundsMethodDTO>> {
+  const user = await requireAuthUser();
+
+  if (user.role === UserRole.AUDITOR) {
+    return {
+      success: false,
+      message: "Acesso negado: o perfil Auditor possui permissão somente de leitura.",
+    };
+  }
+
+  const parsed = createOwnFundsMethodSchema.safeParse(rawData);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message:
+        parsed.error.issues[0]?.message ||
+        "Verifique o nome do novo método de recursos próprios.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  try {
+    const { activeTeam } = await resolveActiveTeam(user);
+    const created = await createOwnFundsMethodService(activeTeam.id, parsed.data);
+
+    revalidatePath("/dashboard");
+    revalidatePath("/planejamento");
+
+    return {
+      success: true,
+      message: `Método "${created.name}" cadastrado com sucesso!`,
+      data: created,
+    };
+  } catch (error) {
+    console.error("[createOwnFundsMethodAction] Erro:", error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Não foi possível cadastrar o método.";
     return {
       success: false,
       message,

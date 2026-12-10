@@ -110,7 +110,7 @@ describe("Planejamento Orçamentário PDF (buildBudgetPlanningData)", () => {
     assert.equal(data.rows[0].kind, "RESOURCE");
     assert.equal(data.rows[0].code, "ENG-01");
     assert.equal(data.rows[0].monthLabel, "Out/26");
-    assert.equal(data.rows[0].strategyLabel, "Compra Direta");
+    assert.equal(data.rows[0].strategyLabel, "Rec. Próprios");
     assert.match(data.rows[0].resourceSecondary, /Essencial/);
     assert.equal(data.rows[0].plannedFormatted, formatCurrencyBRL(150000));
 

@@ -25,6 +25,8 @@ export default async function PlanejamentoPage() {
       headerAction={
         <CreateBudgetResourceDialog
           categories={metrics.categories}
+          ownFundsMethods={metrics.ownFundsMethods}
+          sponsorStakeholders={metrics.sponsorStakeholders}
           teamMembers={metrics.teamMembers}
           currentUser={metrics.currentUser}
           triggerLabel="+ Planejar Recurso"
@@ -34,6 +36,8 @@ export default async function PlanejamentoPage() {
       <ResourcesDataTable
         resources={metrics.budgetResources}
         categories={metrics.categories}
+        ownFundsMethods={metrics.ownFundsMethods}
+        sponsorStakeholders={metrics.sponsorStakeholders}
         teamMembers={metrics.teamMembers}
         teamName={metrics.activeTeam.name}
         seasonLabel={metrics.activeTeam.season.label}

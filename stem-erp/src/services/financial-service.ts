@@ -2,6 +2,7 @@ import {
   DeliveryGroup,
   ReturnActionCategory,
   SponsorTier,
+  StakeholderGroup,
   TrackingMethod,
   TransactionType,
   UserRole,
@@ -14,19 +15,22 @@ import {
   formatSeasonDateBR,
   getSeasonMonthIndex,
 } from "@/lib/season";
-import type {
-  CreateBudgetResourceInput,
-  CreateCategoryInput,
-  CreateReturnActionInput,
-  CreateSponsorInput,
-  CreateTransactionInput,
-  DeleteBudgetResourceInput,
-  DeleteReturnActionInput,
-  DeleteSponsorInput,
-  DeleteTransactionInput,
-  UpdateBudgetResourceInput,
-  UpdateSponsorInput,
-  UpdateTransactionInput,
+import {
+  isSponsorAcquisitionStrategy,
+  normalizeAcquisitionStrategy,
+  type CreateBudgetResourceInput,
+  type CreateCategoryInput,
+  type CreateOwnFundsMethodInput,
+  type CreateReturnActionInput,
+  type CreateSponsorInput,
+  type CreateTransactionInput,
+  type DeleteBudgetResourceInput,
+  type DeleteReturnActionInput,
+  type DeleteSponsorInput,
+  type DeleteTransactionInput,
+  type UpdateBudgetResourceInput,
+  type UpdateSponsorInput,
+  type UpdateTransactionInput,
 } from "@/lib/validations/financial";
 import type { AuthenticatedUserDTO } from "@/types/auth";
 import type {
@@ -38,14 +42,23 @@ import type {
   DashboardKPIsDTO,
   DashboardMetricsDTO,
   DeliveryGroupScheduleRow,
+  OwnFundsMethodDTO,
   ReturnActionDTO,
   ScheduleAlertStatus,
   SeasonMonthDTO,
   SponsorDTO,
   SponsorRoiSummaryDTO,
+  SponsorStakeholderOptionDTO,
   TeamMemberOptionDTO,
   TransactionDTO,
 } from "@/types/financial";
+
+const DEFAULT_OWN_FUNDS_METHODS = [
+  "Rifa",
+  "Vendas",
+  "Eventos",
+  "Caixa da Equipe",
+] as const;
 
 const ALL_DELIVERY_GROUPS: DeliveryGroup[] = [
   DeliveryGroup.ENGINEERING_CAD,
@@ -337,6 +350,94 @@ async function generateNextBudgetCode(teamId: string): Promise<string> {
   return `ORC-${String(nextNum).padStart(3, "0")}`;
 }
 
+async function resolveBudgetAcquisitionLinks(
+  teamId: string,
+  acquisitionStrategy: string,
+  ownFundsMethodId?: string | null,
+  stakeholderId?: string | null
+): Promise<{ ownFundsMethodId: string | null; stakeholderId: string | null }> {
+  const normalized = normalizeAcquisitionStrategy(acquisitionStrategy);
+
+  if (normalized === "OWN_FUNDS_RAFFLE") {
+    const cleanMethodId =
+      ownFundsMethodId && ownFundsMethodId !== "NONE" && ownFundsMethodId.trim().length > 0
+        ? ownFundsMethodId.trim()
+        : null;
+
+    if (cleanMethodId) {
+      const method = await prisma.ownFundsMethod.findFirst({
+        where: { id: cleanMethodId, teamId },
+        select: { id: true },
+      });
+      if (!method) {
+        throw new Error("O método de recursos próprios selecionado não pertence à sua equipe.");
+      }
+    }
+
+    return {
+      ownFundsMethodId: cleanMethodId,
+      stakeholderId: null,
+    };
+  }
+
+  if (isSponsorAcquisitionStrategy(normalized)) {
+    const cleanStakeholderId =
+      stakeholderId && stakeholderId !== "NONE" && stakeholderId.trim().length > 0
+        ? stakeholderId.trim()
+        : null;
+
+    if (cleanStakeholderId) {
+      const stakeholder = await prisma.stakeholder.findFirst({
+        where: { id: cleanStakeholderId, teamId },
+        select: { id: true },
+      });
+      if (!stakeholder) {
+        throw new Error("O stakeholder patrocinador selecionado não pertence à sua equipe.");
+      }
+    }
+
+    return {
+      ownFundsMethodId: null,
+      stakeholderId: cleanStakeholderId,
+    };
+  }
+
+  return { ownFundsMethodId: null, stakeholderId: null };
+}
+
+export async function createOwnFundsMethodService(
+  teamId: string,
+  input: CreateOwnFundsMethodInput
+): Promise<OwnFundsMethodDTO> {
+  const cleanName = input.name.trim();
+
+  const existing = await prisma.ownFundsMethod.findFirst({
+    where: {
+      teamId,
+      name: {
+        equals: cleanName,
+        mode: "insensitive",
+      },
+    },
+  });
+
+  if (existing) {
+    throw new Error(`Já existe um método chamado "${existing.name}" na sua equipe.`);
+  }
+
+  const created = await prisma.ownFundsMethod.create({
+    data: {
+      teamId,
+      name: cleanName,
+    },
+  });
+
+  return {
+    id: created.id,
+    name: created.name,
+  };
+}
+
 export async function createBudgetResourceService(
   teamId: string,
   input: CreateBudgetResourceInput
@@ -352,6 +453,17 @@ export async function createBudgetResourceService(
     throw new Error("A categoria selecionada não pertence à sua equipe.");
   }
 
+  const normalizedStrategy = normalizeAcquisitionStrategy(
+    input.acquisitionStrategy
+  );
+  const { ownFundsMethodId, stakeholderId } =
+    await resolveBudgetAcquisitionLinks(
+      teamId,
+      normalizedStrategy,
+      input.ownFundsMethodId,
+      input.stakeholderId
+    );
+
   const code = await generateNextBudgetCode(teamId);
   await assertPlannedMonthInSeason(teamId, input.plannedMonth);
   return prisma.budgetResource.create({
@@ -362,7 +474,9 @@ export async function createBudgetResourceService(
       categoryId: input.categoryId,
       resourceName: input.resourceName.trim(),
       classification: input.classification,
-      acquisitionStrategy: input.acquisitionStrategy,
+      acquisitionStrategy: normalizedStrategy,
+      ownFundsMethodId,
+      stakeholderId,
       allocatedTo: input.allocatedTo.trim(),
       plannedMonth: input.plannedMonth,
       utilizationForecast: input.utilizationForecast,
@@ -513,6 +627,17 @@ export async function updateBudgetResourceService(
 
   await assertPlannedMonthInSeason(teamId, input.plannedMonth);
 
+  const normalizedStrategy = normalizeAcquisitionStrategy(
+    input.acquisitionStrategy
+  );
+  const { ownFundsMethodId, stakeholderId } =
+    await resolveBudgetAcquisitionLinks(
+      teamId,
+      normalizedStrategy,
+      input.ownFundsMethodId,
+      input.stakeholderId
+    );
+
   return prisma.budgetResource.update({
     where: { id: input.id },
     data: {
@@ -520,7 +645,9 @@ export async function updateBudgetResourceService(
       categoryId: input.categoryId,
       resourceName: input.resourceName.trim(),
       classification: input.classification,
-      acquisitionStrategy: input.acquisitionStrategy,
+      acquisitionStrategy: normalizedStrategy,
+      ownFundsMethodId,
+      stakeholderId,
       allocatedTo: input.allocatedTo.trim(),
       plannedMonth: input.plannedMonth,
       utilizationForecast: input.utilizationForecast,
@@ -874,6 +1001,8 @@ export async function getDashboardMetricsService(
 
   const [
     rawCategories,
+    initialOwnFundsMethods,
+    rawSponsorStakeholders,
     rawBudgetResources,
     rawTransactions,
     rawMembers,
@@ -884,10 +1013,40 @@ export async function getDashboardMetricsService(
       where: whereTeam,
       orderBy: [{ deliveryGroup: "asc" }, { name: "asc" }],
     }),
+    prisma.ownFundsMethod.findMany({
+      where: whereTeam,
+      orderBy: { name: "asc" },
+    }),
+    prisma.stakeholder.findMany({
+      where: {
+        teamId: activeTeam.id,
+        group: StakeholderGroup.SPONSORS,
+      },
+      select: {
+        id: true,
+        name: true,
+        organization: true,
+        roleOrJobTitle: true,
+      },
+      orderBy: [{ organization: "asc" }, { name: "asc" }],
+    }),
     prisma.budgetResource.findMany({
       where: whereTeam,
       include: {
         category: true,
+        ownFundsMethod: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        stakeholder: {
+          select: {
+            id: true,
+            name: true,
+            organization: true,
+          },
+        },
         transactions: {
           where: { type: TransactionType.APPLICATION },
           select: { amountCents: true },
@@ -957,11 +1116,39 @@ export async function getDashboardMetricsService(
     }),
   ]);
 
+  let rawOwnFundsMethods = initialOwnFundsMethods;
+  if (rawOwnFundsMethods.length === 0) {
+    await prisma.ownFundsMethod.createMany({
+      data: DEFAULT_OWN_FUNDS_METHODS.map((name) => ({
+        teamId: activeTeam.id,
+        name,
+      })),
+      skipDuplicates: true,
+    });
+    rawOwnFundsMethods = await prisma.ownFundsMethod.findMany({
+      where: whereTeam,
+      orderBy: { name: "asc" },
+    });
+  }
+
   const categories: CategoryDTO[] = rawCategories.map((c) => ({
     id: c.id,
     name: c.name,
     deliveryGroup: c.deliveryGroup,
   }));
+
+  const ownFundsMethods: OwnFundsMethodDTO[] = rawOwnFundsMethods.map((m) => ({
+    id: m.id,
+    name: m.name,
+  }));
+
+  const sponsorStakeholders: SponsorStakeholderOptionDTO[] =
+    rawSponsorStakeholders.map((s) => ({
+      id: s.id,
+      name: s.name,
+      organization: s.organization,
+      roleOrJobTitle: s.roleOrJobTitle,
+    }));
 
   const teamMembers: TeamMemberOptionDTO[] = rawMembers.map((m) => ({
     id: m.id,
@@ -981,7 +1168,12 @@ export async function getDashboardMetricsService(
       categoryName: b.category.name,
       resourceName: b.resourceName,
       classification: b.classification,
-      acquisitionStrategy: b.acquisitionStrategy,
+      acquisitionStrategy: normalizeAcquisitionStrategy(b.acquisitionStrategy),
+      ownFundsMethodId: b.ownFundsMethodId ?? null,
+      ownFundsMethodName: b.ownFundsMethod?.name ?? null,
+      stakeholderId: b.stakeholderId ?? null,
+      stakeholderName: b.stakeholder?.name ?? null,
+      stakeholderOrganization: b.stakeholder?.organization ?? null,
       allocatedTo: b.allocatedTo,
       plannedMonth: b.plannedMonth,
       utilizationForecast: b.utilizationForecast,
@@ -1106,6 +1298,8 @@ export async function getDashboardMetricsService(
     cashFlow,
     schedule,
     categories,
+    ownFundsMethods,
+    sponsorStakeholders,
     teamMembers,
     seasonMonths,
     budgetResources,

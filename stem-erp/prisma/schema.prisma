@@ -18,10 +18,10 @@ enum DeliveryGroup {
 }
 
 enum AcquisitionStrategy {
-  DIRECT_PURCHASE     // Compra Direta
+  DIRECT_PURCHASE     // Legado: consolidado em OWN_FUNDS_RAFFLE (Recursos Próprios)
   FINANCIAL_SPONSOR   // Patrocínio Financeiro
   BARTER_PARTNERSHIP  // Permuta / Parceria Técnica
-  OWN_FUNDS_RAFFLE    // Recursos Próprios / Rifa / Evento
+  OWN_FUNDS_RAFFLE    // Recursos Próprios (Rifa, Vendas, Eventos, etc.)
 }
 
 enum ResourceClassification {
@@ -89,6 +89,7 @@ model Team {
   isActive        Boolean          @default(true)
   users           User[]
   categories      Category[]
+  ownFundsMethods OwnFundsMethod[]
   budgetResources BudgetResource[]
   transactions    Transaction[]
   sponsors        Sponsor[]
@@ -127,28 +128,47 @@ model Category {
   @@unique([teamId, name])
 }
 
+// 1.1. Métodos de Arrecadação para Recursos Próprios (Isolados por Equipe)
+model OwnFundsMethod {
+  id              String           @id @default(cuid())
+  teamId          String
+  team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name            String           // Ex: Rifa, Vendas, Eventos, Caixa da Equipe
+  budgetResources BudgetResource[]
+  createdAt       DateTime         @default(now())
+
+  @@unique([teamId, name])
+  @@index([teamId])
+}
+
 // 2. Planejamento de Recursos e Orçamento (PREVISTO — Isolado por Equipe)
 model BudgetResource {
-  id                  String              @id @default(cuid())
+  id                  String                 @id @default(cuid())
   teamId              String
-  team                Team                @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  code                String              // Ex: ORC-001 (sequencial por Equipe)
-  deliveryGroup       DeliveryGroup       // Setor interno da equipe
+  team                Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  code                String                 // Ex: ORC-001 (sequencial por Equipe)
+  deliveryGroup       DeliveryGroup          // Setor interno da equipe
   categoryId          String
-  category            Category            @relation(fields: [categoryId], references: [id])
+  category            Category               @relation(fields: [categoryId], references: [id])
   resourceName        String                 // Ex: Blocos de Poliuretano Oficial
   classification      ResourceClassification @default(ESSENTIAL)
   acquisitionStrategy AcquisitionStrategy
-  allocatedTo         String              // Responsável (Ex: Líder de Manufatura)
-  plannedMonth        Int                 // 1 a 6
-  utilizationForecast Int                 // 0 a 100 (%)
-  plannedAmountCents  Int                 // Valor previsto em centavos
-  transactions        Transaction[]       // Transações reais atreladas a este item planejado
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
+  ownFundsMethodId    String?                // Método cadastrado quando estratégia = Recursos Próprios
+  ownFundsMethod      OwnFundsMethod?        @relation(fields: [ownFundsMethodId], references: [id], onDelete: SetNull)
+  stakeholderId       String?                // Stakeholder (patrocinador) quando Patrocínio Financeiro ou Permuta
+  stakeholder         Stakeholder?           @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
+  allocatedTo         String                 // Responsável (Ex: Líder de Manufatura)
+  plannedMonth        Int                    // 1 a 6
+  utilizationForecast Int                    // 0 a 100 (%)
+  plannedAmountCents  Int                    // Valor previsto em centavos
+  transactions        Transaction[]          // Transações reais atreladas a este item planejado
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
 
   @@unique([teamId, code])
   @@index([teamId, deliveryGroup, plannedMonth])
+  @@index([teamId, ownFundsMethodId])
+  @@index([teamId, stakeholderId])
 }
 
 // 3. Lançamentos Financeiros e Fluxo de Caixa (REALIZADO — Isolado por Equipe)
@@ -374,6 +394,7 @@ model Stakeholder {
   notes                String?                // Abordagem personalizada / requisitos especiais
   plans                CommunicationPlan[]
   communications       CommunicationLog[]
+  budgetResources      BudgetResource[]
   createdAt            DateTime               @default(now())
   updatedAt            DateTime               @updatedAt
 

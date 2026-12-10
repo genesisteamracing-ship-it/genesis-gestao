@@ -97,7 +97,7 @@ describe("PDF i18n layouts (en-US)", () => {
     });
 
     assert.equal(data.rows[0].monthLabel, "Month 2");
-    assert.equal(data.rows[0].strategyLabel, "Direct Purchase");
+    assert.equal(data.rows[0].strategyLabel, "Own Funds");
     assert.match(data.rows[0].resourceSecondary, /Essential/);
     assert.match(data.rows[0].resourceSecondary, /Owner: Ana/);
     assert.match(data.rows[0].resourceSecondary, /100% usage/);

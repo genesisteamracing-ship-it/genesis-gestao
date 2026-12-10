@@ -49,7 +49,7 @@ const SHORT_STRATEGY_LABELS: Record<
   BudgetResourceDTO["acquisitionStrategy"],
   string
 > = {
-  DIRECT_PURCHASE: "Compra Direta",
+  DIRECT_PURCHASE: "Rec. Próprios",
   FINANCIAL_SPONSOR: "Patrocínio",
   BARTER_PARTNERSHIP: "Permuta",
   OWN_FUNDS_RAFFLE: "Rec. Próprios",
@@ -59,7 +59,7 @@ const SHORT_STRATEGY_LABELS_EN: Record<
   BudgetResourceDTO["acquisitionStrategy"],
   string
 > = {
-  DIRECT_PURCHASE: "Direct Purchase",
+  DIRECT_PURCHASE: "Own Funds",
   FINANCIAL_SPONSOR: "Sponsorship",
   BARTER_PARTNERSHIP: "Barter",
   OWN_FUNDS_RAFFLE: "Own Funds",
@@ -159,10 +159,17 @@ export function buildBudgetPlanningData({
       ? translateUiText(item.allocatedTo, locale)
       : item.allocatedTo;
 
+    const acquisitionDetail =
+      item.acquisitionStrategy === "OWN_FUNDS_RAFFLE" ||
+      item.acquisitionStrategy === "DIRECT_PURCHASE"
+        ? item.ownFundsMethodName
+        : item.stakeholderOrganization || item.stakeholderName;
+
     const secondaryParts = [
       sectorLabel,
       item.categoryName,
       classificationLabel,
+      ...(acquisitionDetail ? [acquisitionDetail] : []),
       `${isEn ? "Owner" : "Resp."}: ${allocatedLabel}`,
       `${item.utilizationForecast}% ${isEn ? "usage" : "uso"}`,
     ];

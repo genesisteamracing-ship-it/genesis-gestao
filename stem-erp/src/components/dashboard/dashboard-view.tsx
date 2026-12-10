@@ -32,6 +32,8 @@ export function DashboardView({ initialMetrics }: DashboardViewProps) {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
           <CreateBudgetResourceDialog
             categories={data.categories}
+            ownFundsMethods={data.ownFundsMethods}
+            sponsorStakeholders={data.sponsorStakeholders}
             teamMembers={data.teamMembers}
             currentUser={data.currentUser}
             triggerLabel="+ Planejar Recurso"

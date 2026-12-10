@@ -35,6 +35,8 @@ import {
 import type {
   BudgetResourceDTO,
   CategoryDTO,
+  OwnFundsMethodDTO,
+  SponsorStakeholderOptionDTO,
   TeamMemberOptionDTO,
 } from "@/types/financial";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -62,6 +64,8 @@ import { ResourceRowActions } from "@/components/tables/resource-row-actions";
 interface ResourcesDataTableProps {
   resources: BudgetResourceDTO[];
   categories?: CategoryDTO[];
+  ownFundsMethods?: OwnFundsMethodDTO[];
+  sponsorStakeholders?: SponsorStakeholderOptionDTO[];
   teamMembers?: TeamMemberOptionDTO[];
   teamName?: string;
   seasonLabel?: string;
@@ -74,10 +78,9 @@ function getStrategyBadgeVariant(
   switch (strategy) {
     case "FINANCIAL_SPONSOR":
       return "success";
-    case "DIRECT_PURCHASE":
-      return "purple";
     case "BARTER_PARTNERSHIP":
       return "warning";
+    case "DIRECT_PURCHASE":
     case "OWN_FUNDS_RAFFLE":
       return "magenta";
     default:
@@ -94,6 +97,8 @@ function getClassificationBadgeVariant(
 export function ResourcesDataTable({
   resources,
   categories = [],
+  ownFundsMethods = [],
+  sponsorStakeholders = [],
   teamMembers = [],
   teamName,
   seasonLabel,
@@ -235,13 +240,25 @@ export function ResourcesDataTable({
         filterFn: "equalsString",
         cell: ({ row }) => {
           const strategy = row.original.acquisitionStrategy;
+          const detail =
+            strategy === "OWN_FUNDS_RAFFLE" || strategy === "DIRECT_PURCHASE"
+              ? row.original.ownFundsMethodName
+              : row.original.stakeholderOrganization ||
+                row.original.stakeholderName;
           return (
-            <Badge
-              variant={getStrategyBadgeVariant(strategy)}
-              className="min-w-[140px]"
-            >
-              {ACQUISITION_STRATEGY_LABELS[strategy]}
-            </Badge>
+            <div className="space-y-1">
+              <Badge
+                variant={getStrategyBadgeVariant(strategy)}
+                className="min-w-[140px]"
+              >
+                {translateUiText(ACQUISITION_STRATEGY_LABELS[strategy], locale)}
+              </Badge>
+              {detail && (
+                <div className="text-xs text-muted-foreground truncate max-w-[180px]">
+                  {detail}
+                </div>
+              )}
+            </div>
           );
         },
       },
@@ -252,12 +269,23 @@ export function ResourcesDataTable({
           <ResourceRowActions
             resource={row.original}
             categories={categories}
+            ownFundsMethods={ownFundsMethods}
+            sponsorStakeholders={sponsorStakeholders}
             teamMembers={teamMembers}
           />
         ),
       },
     ],
-    [categories, teamMembers, getMonthLabel, isEn, locale, translateResourceText]
+    [
+      categories,
+      ownFundsMethods,
+      sponsorStakeholders,
+      teamMembers,
+      getMonthLabel,
+      isEn,
+      locale,
+      translateResourceText,
+    ]
   );
 
   const {

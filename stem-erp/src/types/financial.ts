@@ -37,6 +37,18 @@ export interface CategoryDTO {
   deliveryGroup: DeliveryGroup;
 }
 
+export interface OwnFundsMethodDTO {
+  id: string;
+  name: string;
+}
+
+export interface SponsorStakeholderOptionDTO {
+  id: string;
+  name: string;
+  organization: string | null;
+  roleOrJobTitle: string | null;
+}
+
 export interface TeamMemberOptionDTO {
   id: string;
   name: string;
@@ -54,6 +66,11 @@ export interface BudgetResourceDTO {
   resourceName: string;
   classification: ResourceClassification;
   acquisitionStrategy: AcquisitionStrategy;
+  ownFundsMethodId?: string | null;
+  ownFundsMethodName?: string | null;
+  stakeholderId?: string | null;
+  stakeholderName?: string | null;
+  stakeholderOrganization?: string | null;
   allocatedTo: string;
   plannedMonth: number;
   utilizationForecast: number;
@@ -177,6 +194,8 @@ export interface DashboardMetricsDTO {
   cashFlow: CashFlowSummaryDTO;
   schedule: DeliveryGroupScheduleRow[];
   categories: CategoryDTO[];
+  ownFundsMethods: OwnFundsMethodDTO[];
+  sponsorStakeholders: SponsorStakeholderOptionDTO[];
   teamMembers: TeamMemberOptionDTO[];
   seasonMonths: SeasonMonthDTO[];
   budgetResources: BudgetResourceDTO[];
