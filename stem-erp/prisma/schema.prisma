@@ -987,9 +987,10 @@ model EngineeringWheel {
   name               String
   normalizedName     String
   notes              String?                   @db.Text
-  weightGrams        Float
-  diameterMm         Float
-  imageUrl           String
+  weightGrams         Float
+  diameterMm          Float
+  momentOfInertiaGmm2 Float?
+  imageUrl            String
   imagePath          String
   peakRpm            Float
   decayRateRpmPerSec Float

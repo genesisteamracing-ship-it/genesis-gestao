@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildComparisonChartData,
+  buildInertiaComparisonData,
   calculateWheelMetrics,
   computeComparisonHighlights,
   normalizeWheelName,
@@ -75,6 +76,7 @@ describe("engineering-wheel-metrics", () => {
       notes: null,
       weightGrams: 18,
       diameterMm: 32,
+      momentOfInertiaGmm2: 2600,
       imageUrl: "https://example.supabase.co/storage/v1/object/public/engineering-assets/a.jpg",
       imagePath: "team-1/wheels/a.jpg",
       peakRpm: 12000,
@@ -98,6 +100,7 @@ describe("engineering-wheel-metrics", () => {
       id: "w2",
       name: "Roda V2",
       weightGrams: 16,
+      momentOfInertiaGmm2: 2150,
       peakRpm: 13000,
       decayRateRpmPerSec: 800,
       readings: [
@@ -117,5 +120,17 @@ describe("engineering-wheel-metrics", () => {
     assert.deepEqual(highlights.bestPeakRpmIds, ["w2"]);
     assert.deepEqual(highlights.bestDecayIds, ["w2"]);
     assert.deepEqual(highlights.bestWeightIds, ["w2"]);
+    assert.deepEqual(highlights.bestInertiaIds, ["w2"]);
+
+    const inertiaSeries = buildInertiaComparisonData([
+      w1,
+      { ...w2, id: "w3", name: "Roda V3", momentOfInertiaGmm2: null },
+      w2,
+    ]);
+    assert.equal(inertiaSeries.length, 2);
+    assert.equal(inertiaSeries[0]?.id, "w1");
+    assert.equal(inertiaSeries[0]?.colorIndex, 0);
+    assert.equal(inertiaSeries[1]?.id, "w2");
+    assert.equal(inertiaSeries[1]?.colorIndex, 2);
   });
 });

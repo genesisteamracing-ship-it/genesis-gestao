@@ -1,10 +1,10 @@
-import { describe, it, beforeEach, afterEach } from "node:test";
+import { describe, it, before, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import * as React from "react";
 import { render, fireEvent, cleanup } from "@testing-library/react";
-import { WheelsPageClient } from "../wheels-page-client";
 import type { EngineeringWheelDTO } from "@/types/engineering";
+import type { WheelsPageClientProps } from "../wheels-page-client";
 
 function setupDom() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -22,8 +22,36 @@ function setupDom() {
     value: dom.window.HTMLElement,
     configurable: true,
   });
+  Object.defineProperty(globalThis, "Element", {
+    value: dom.window.Element,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "Node", {
+    value: dom.window.Node,
+    configurable: true,
+  });
   Object.defineProperty(globalThis, "SVGElement", {
     value: dom.window.SVGElement,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "getComputedStyle", {
+    value: dom.window.getComputedStyle.bind(dom.window),
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "MutationObserver", {
+    value: dom.window.MutationObserver,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "Event", {
+    value: dom.window.Event,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "CustomEvent", {
+    value: dom.window.CustomEvent,
+    configurable: true,
+  });
+  Object.defineProperty(globalThis, "NodeFilter", {
+    value: dom.window.NodeFilter,
     configurable: true,
   });
   Object.defineProperty(globalThis, "ResizeObserver", {
@@ -45,6 +73,7 @@ function makeWheel(index: number): EngineeringWheelDTO {
     notes: `Protótipo ${index}`,
     weightGrams: 18 + index,
     diameterMm: 32,
+    momentOfInertiaGmm2: 2000 + index * 150,
     imageUrl: `https://demo.supabase.co/storage/v1/object/public/engineering-assets/team-1/wheels/w${index}.webp`,
     imagePath: `team-1/wheels/w${index}.webp`,
     peakRpm: 11000 + index * 500,
@@ -60,8 +89,16 @@ function makeWheel(index: number): EngineeringWheelDTO {
   };
 }
 
+let WheelsPageClient: React.ComponentType<WheelsPageClientProps>;
+
 describe("WheelsPageClient UI", () => {
   let dom: JSDOM;
+
+  before(async () => {
+    setupDom();
+    const mod = await import("../wheels-page-client");
+    WheelsPageClient = mod.WheelsPageClient;
+  });
 
   beforeEach(() => {
     dom = setupDom();
@@ -139,5 +176,43 @@ describe("WheelsPageClient UI", () => {
       view.getByRole("region", { name: "Comparador de versões de rodas" })
     );
     assert.ok(view.getByText("Comparativo de Rodas (6)"));
+    assert.ok(view.getByText("Momento de Inércia (g·mm²)"));
+    assert.ok(view.getByText("Peso (g) × Momento de Inércia (g·mm²)"));
+    assert.ok(view.getByLabelText("Menor momento de inércia"));
+  });
+
+  it("exibe o campo de momento de inércia ao abrir o formulário de cadastro", async () => {
+    const view = render(
+      <WheelsPageClient initialWheels={[makeWheel(1)]} canEdit={true} />
+    );
+
+    fireEvent.click(view.getByRole("button", { name: /Nova Roda/i }));
+    assert.ok(await view.findByLabelText("Momento de Inércia (g·mm²)"));
+  });
+
+  it("exibe estado vazio nos gráficos de inércia quando nenhuma roda selecionada possui valor", () => {
+    const wheels = [
+      { ...makeWheel(1), momentOfInertiaGmm2: null },
+      { ...makeWheel(2), momentOfInertiaGmm2: null },
+    ];
+    const view = render(
+      <WheelsPageClient initialWheels={wheels} canEdit={true} />
+    );
+
+    fireEvent.click(
+      view.getByRole("checkbox", { name: "Selecionar Roda V1 para comparação" })
+    );
+    fireEvent.click(
+      view.getByRole("checkbox", { name: "Selecionar Roda V2 para comparação" })
+    );
+    fireEvent.click(
+      view.getByRole("button", { name: /Comparar selecionadas/i })
+    );
+
+    assert.ok(
+      view.getByText(
+        "Nenhuma roda selecionada possui momento de inércia cadastrado."
+      )
+    );
   });
 });

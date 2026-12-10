@@ -172,6 +172,44 @@ export function buildComparisonChartData(
   });
 }
 
+export interface WheelInertiaPoint {
+  id: string;
+  name: string;
+  momentOfInertiaGmm2: number;
+  weightGrams: number;
+  diameterMm: number;
+  peakRpm: number;
+  decayRateRpmPerSec: number;
+  colorIndex: number;
+}
+
+export function buildInertiaComparisonData(
+  wheels: ReadonlyArray<EngineeringWheelDTO>
+): WheelInertiaPoint[] {
+  const result: WheelInertiaPoint[] = [];
+
+  wheels.forEach((wheel, index) => {
+    if (
+      wheel.momentOfInertiaGmm2 !== null &&
+      Number.isFinite(wheel.momentOfInertiaGmm2) &&
+      wheel.momentOfInertiaGmm2 > 0
+    ) {
+      result.push({
+        id: wheel.id,
+        name: wheel.name,
+        momentOfInertiaGmm2: wheel.momentOfInertiaGmm2,
+        weightGrams: wheel.weightGrams,
+        diameterMm: wheel.diameterMm,
+        peakRpm: wheel.peakRpm,
+        decayRateRpmPerSec: wheel.decayRateRpmPerSec,
+        colorIndex: index,
+      });
+    }
+  });
+
+  return result;
+}
+
 export function computeComparisonHighlights(
   wheels: ReadonlyArray<EngineeringWheelDTO>
 ): WheelComparisonHighlightDTO {
@@ -180,12 +218,22 @@ export function computeComparisonHighlights(
       bestPeakRpmIds: [],
       bestDecayIds: [],
       bestWeightIds: [],
+      bestInertiaIds: [],
     };
   }
 
   const maxPeak = Math.max(...wheels.map((w) => w.peakRpm));
   const minDecay = Math.min(...wheels.map((w) => w.decayRateRpmPerSec));
   const minWeight = Math.min(...wheels.map((w) => w.weightGrams));
+
+  const wheelsWithInertia = wheels.filter(
+    (w): w is EngineeringWheelDTO & { momentOfInertiaGmm2: number } =>
+      w.momentOfInertiaGmm2 !== null && w.momentOfInertiaGmm2 > 0
+  );
+  const minInertia =
+    wheelsWithInertia.length > 0
+      ? Math.min(...wheelsWithInertia.map((w) => w.momentOfInertiaGmm2))
+      : null;
 
   return {
     bestPeakRpmIds: wheels
@@ -197,5 +245,11 @@ export function computeComparisonHighlights(
     bestWeightIds: wheels
       .filter((w) => w.weightGrams === minWeight)
       .map((w) => w.id),
+    bestInertiaIds:
+      minInertia !== null
+        ? wheelsWithInertia
+            .filter((w) => w.momentOfInertiaGmm2 === minInertia)
+            .map((w) => w.id)
+        : [],
   };
 }
