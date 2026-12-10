@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { downloadCsvFile } from "@/lib/export-utils";
 import { exportBudgetPlanningToPdf } from "@/lib/budget-planning-pdf-export";
+import { exportResourceManagementToPdf } from "@/lib/resource-management-pdf-export";
 import { formatCurrencyFromCents } from "@/lib/utils";
 import type { BudgetResourceDTO } from "@/types/financial";
 
@@ -32,6 +33,10 @@ export function useResourcesTable(
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
   const [isExportingPdf, setIsExportingPdf] = React.useState(false);
+  const [
+    isExportingResourceManagementPdf,
+    setIsExportingResourceManagementPdf,
+  ] = React.useState(false);
 
   const table = useReactTable({
     data: resources,
@@ -135,6 +140,40 @@ export function useResourcesTable(
     }
   }, [table, options?.teamName, options?.seasonLabel, options?.monthLabels]);
 
+  const handleExportResourceManagementPdf = React.useCallback(async () => {
+    const filteredRows = table.getFilteredRowModel().rows.map((r) => r.original);
+    if (filteredRows.length === 0) {
+      toast.error("Não há recursos planejados para exportar.");
+      return;
+    }
+
+    try {
+      setIsExportingResourceManagementPdf(true);
+      const { filename, translationFallback, translationFallbackReason } =
+        await exportResourceManagementToPdf({
+          resources: filteredRows,
+          teamName: options?.teamName,
+          seasonLabel: options?.seasonLabel,
+          monthLabels: options?.monthLabels,
+        });
+      if (translationFallback) {
+        toast.warning(
+          translationFallbackReason === "MISSING_API_KEY"
+            ? `PDF exported (${filename}), but GEMINI_API_KEY is not configured — some custom texts remained in Portuguese.`
+            : `PDF exported (${filename}), but the translation API was temporarily unavailable for some custom texts.`
+        );
+      } else {
+        toast.success(`Gestão de Recursos exportada: ${filename}`);
+      }
+    } catch {
+      toast.error(
+        "Não foi possível gerar o relatório de gestão de recursos em PDF."
+      );
+    } finally {
+      setIsExportingResourceManagementPdf(false);
+    }
+  }, [table, options?.teamName, options?.seasonLabel, options?.monthLabels]);
+
   const resetFilters = React.useCallback(() => {
     setColumnFilters([]);
     setGlobalFilter("");
@@ -154,6 +193,8 @@ export function useResourcesTable(
     handleExportCsv,
     triggerPdf: handleExportPdf,
     isExportingPdf,
+    triggerResourceManagementPdf: handleExportResourceManagementPdf,
+    isExportingResourceManagementPdf,
     resetFilters,
   };
 }

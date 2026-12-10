@@ -7,6 +7,7 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  ClipboardList,
   Download,
   FileText,
   Filter,
@@ -302,6 +303,8 @@ export function ResourcesDataTable({
     handleExportCsv,
     triggerPdf,
     isExportingPdf,
+    triggerResourceManagementPdf,
+    isExportingResourceManagementPdf,
     resetFilters,
   } = useResourcesTable(resources, columns, {
     teamName,
@@ -347,6 +350,23 @@ export function ResourcesDataTable({
               <FileText className="h-4 w-4" />
             )}
             <span>{isExportingPdf ? "Exportando..." : "Relatório PDF"}</span>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={triggerResourceManagementPdf}
+            disabled={isExportingResourceManagementPdf || totalFiltered === 0}
+            className="h-10 sm:h-11 w-full sm:w-auto rounded-xl border-border bg-card font-semibold text-foreground hover:bg-muted px-4"
+          >
+            {isExportingResourceManagementPdf ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ClipboardList className="h-4 w-4" />
+            )}
+            <span>
+              {isExportingResourceManagementPdf
+                ? "Exportando..."
+                : "PDF Gestão de Recursos"}
+            </span>
           </Button>
         </div>
       </div>
