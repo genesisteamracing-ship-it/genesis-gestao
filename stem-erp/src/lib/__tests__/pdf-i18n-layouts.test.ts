@@ -83,6 +83,7 @@ describe("PDF i18n layouts (en-US)", () => {
           deliveryGroup: "ENGINEERING_CAD",
           categoryId: "c1",
           categoryName: "Prototyping",
+          classification: "ESSENTIAL",
           acquisitionStrategy: "DIRECT_PURCHASE",
           allocatedTo: "Ana",
           plannedMonth: 2,
@@ -97,6 +98,7 @@ describe("PDF i18n layouts (en-US)", () => {
 
     assert.equal(data.rows[0].monthLabel, "Month 2");
     assert.equal(data.rows[0].strategyLabel, "Direct Purchase");
+    assert.match(data.rows[0].resourceSecondary, /Essential/);
     assert.match(data.rows[0].resourceSecondary, /Owner: Ana/);
     assert.match(data.rows[0].resourceSecondary, /100% usage/);
     assert.equal(data.rows[2].resourcePrimary, "T O T A L   B U D G E T");
@@ -117,6 +119,7 @@ describe("PDF i18n layouts (en-US)", () => {
           deliveryGroup: "MANUFACTURING_CNC",
           categoryId: "c2",
           categoryName: "Painting",
+          classification: "ESSENTIAL",
           acquisitionStrategy: "DIRECT_PURCHASE",
           allocatedTo: "Engenharia",
           plannedMonth: 1,
@@ -133,6 +136,7 @@ describe("PDF i18n layouts (en-US)", () => {
           deliveryGroup: "MANUFACTURING_CNC",
           categoryId: "c2",
           categoryName: "Finishing",
+          classification: "OPTIONAL",
           acquisitionStrategy: "OWN_FUNDS_RAFFLE",
           allocatedTo: "Lucas",
           plannedMonth: 2,
@@ -149,6 +153,7 @@ describe("PDF i18n layouts (en-US)", () => {
     assert.equal(withSeasonMonths.rows[1].monthLabel, "Dec/2026");
     assert.equal(withSeasonMonths.scopeLabel, "Oct/26 to Dec/2026");
     assert.match(withSeasonMonths.rows[0].resourceSecondary, /Owner: Engineering/);
+    assert.match(withSeasonMonths.rows[1].resourceSecondary, /Optional/);
     assert.match(withSeasonMonths.rows[1].resourceSecondary, /Owner: Lucas/);
   });
 

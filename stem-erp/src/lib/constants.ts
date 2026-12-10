@@ -2,6 +2,7 @@ import type {
   AcquisitionStrategy,
   AuthEventType,
   DeliveryGroup,
+  ResourceClassification,
   ReturnActionCategory,
   SponsorTier,
   TrackingMethod,
@@ -35,6 +36,14 @@ export const ACQUISITION_STRATEGY_LABELS: Record<AcquisitionStrategy, string> = 
   FINANCIAL_SPONSOR: "Patrocínio Financeiro",
   BARTER_PARTNERSHIP: "Permuta / Parceria Técnica",
   OWN_FUNDS_RAFFLE: "Recursos Próprios / Rifa",
+};
+
+export const RESOURCE_CLASSIFICATION_LABELS: Record<
+  ResourceClassification,
+  string
+> = {
+  ESSENTIAL: "Essencial",
+  OPTIONAL: "Opcional",
 };
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {

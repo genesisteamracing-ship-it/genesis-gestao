@@ -24,6 +24,11 @@ enum AcquisitionStrategy {
   OWN_FUNDS_RAFFLE    // Recursos Próprios / Rifa / Evento
 }
 
+enum ResourceClassification {
+  ESSENTIAL           // Recurso Essencial
+  OPTIONAL            // Recurso Opcional
+}
+
 enum TransactionType {
   ORIGIN              // Origem (Entrada / Ganho / Patrocínio)
   APPLICATION         // Aplicação (Saída / Despesa)
@@ -131,7 +136,8 @@ model BudgetResource {
   deliveryGroup       DeliveryGroup       // Setor interno da equipe
   categoryId          String
   category            Category            @relation(fields: [categoryId], references: [id])
-  resourceName        String              // Ex: Blocos de Poliuretano Oficial
+  resourceName        String                 // Ex: Blocos de Poliuretano Oficial
+  classification      ResourceClassification @default(ESSENTIAL)
   acquisitionStrategy AcquisitionStrategy
   allocatedTo         String              // Responsável (Ex: Líder de Manufatura)
   plannedMonth        Int                 // 1 a 6

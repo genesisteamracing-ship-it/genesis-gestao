@@ -24,6 +24,7 @@ function makeResource(
     deliveryGroup: "ENGINEERING_CAD",
     categoryId: "cat-1",
     categoryName: "CAD & Simulação",
+    classification: "ESSENTIAL",
     acquisitionStrategy: "DIRECT_PURCHASE",
     allocatedTo: "Maria Silva",
     plannedMonth: 1,
@@ -71,6 +72,7 @@ describe("Planejamento Orçamentário PDF (buildBudgetPlanningData)", () => {
         deliveryGroup: "ENGINEERING_CAD",
         categoryName: "Prototipagem",
         resourceName: "Filamento Impressão 3D",
+        classification: "OPTIONAL",
         acquisitionStrategy: "BARTER_PARTNERSHIP",
         allocatedTo: "Ana",
         plannedMonth: 2,
@@ -109,12 +111,14 @@ describe("Planejamento Orçamentário PDF (buildBudgetPlanningData)", () => {
     assert.equal(data.rows[0].code, "ENG-01");
     assert.equal(data.rows[0].monthLabel, "Out/26");
     assert.equal(data.rows[0].strategyLabel, "Compra Direta");
+    assert.match(data.rows[0].resourceSecondary, /Essencial/);
     assert.equal(data.rows[0].plannedFormatted, formatCurrencyBRL(150000));
 
     assert.equal(data.rows[1].kind, "RESOURCE");
     assert.equal(data.rows[1].code, "ENG-02");
     assert.equal(data.rows[1].monthLabel, "Nov/26");
     assert.equal(data.rows[1].strategyLabel, "Permuta");
+    assert.match(data.rows[1].resourceSecondary, /Opcional/);
     assert.equal(data.rows[1].plannedFormatted, formatCurrencyBRL(50000));
 
     assert.equal(data.rows[2].kind, "GROUP_SUBTOTAL");

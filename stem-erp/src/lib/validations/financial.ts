@@ -16,6 +16,11 @@ export const acquisitionStrategyValues = [
   "OWN_FUNDS_RAFFLE",
 ] as const;
 
+export const resourceClassificationValues = [
+  "ESSENTIAL",
+  "OPTIONAL",
+] as const;
+
 export const transactionTypeValues = ["ORIGIN", "APPLICATION"] as const;
 
 export const trackingMethodValues = [
@@ -47,6 +52,11 @@ export const createBudgetResourceSchema = z.object({
   }),
   categoryId: z.string().min(1, "Selecione uma categoria"),
   resourceName: z.string().min(3, "Mínimo de 3 caracteres"),
+  classification: z
+    .enum(resourceClassificationValues, {
+      required_error: "Selecione a classificação do recurso",
+    })
+    .default("ESSENTIAL"),
   acquisitionStrategy: z.enum(acquisitionStrategyValues, {
     required_error: "Selecione uma estratégia de aquisição",
   }),

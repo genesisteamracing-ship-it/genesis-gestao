@@ -9,10 +9,12 @@ import { toast } from "sonner";
 import {
   ACQUISITION_STRATEGY_LABELS,
   DELIVERY_GROUP_LABELS,
+  RESOURCE_CLASSIFICATION_LABELS,
 } from "@/lib/constants";
 import {
   acquisitionStrategyValues,
   deliveryGroupValues,
+  resourceClassificationValues,
 } from "@/lib/validations/financial";
 import { formatCurrencyFromCents, parseReaisToCents } from "@/lib/utils";
 import {
@@ -59,6 +61,9 @@ const budgetFormSchema = z.object({
   }),
   categoryId: z.string().min(1, "Selecione uma categoria"),
   resourceName: z.string().min(3, "Informe ao menos 3 caracteres"),
+  classification: z.enum(resourceClassificationValues, {
+    required_error: "Selecione a classificação do recurso",
+  }),
   acquisitionStrategy: z.enum(acquisitionStrategyValues, {
     required_error: "Selecione uma estratégia de aquisição",
   }),
@@ -130,6 +135,7 @@ export function CreateBudgetResourceDialog({
       deliveryGroup: defaultGroup,
       categoryId: "",
       resourceName: "",
+      classification: "ESSENTIAL",
       acquisitionStrategy: "DIRECT_PURCHASE",
       allocatedTo: defaultResponsible,
       plannedMonth: 1,
@@ -196,6 +202,7 @@ export function CreateBudgetResourceDialog({
         deliveryGroup: values.deliveryGroup,
         categoryId: values.categoryId,
         resourceName: values.resourceName,
+        classification: values.classification,
         acquisitionStrategy: values.acquisitionStrategy,
         allocatedTo: values.allocatedTo,
         plannedMonth: values.plannedMonth,
@@ -214,6 +221,7 @@ export function CreateBudgetResourceDialog({
         deliveryGroup: defaultGroup,
         categoryId: filteredCategories[0]?.id ?? "",
         resourceName: "",
+        classification: "ESSENTIAL",
         acquisitionStrategy: "DIRECT_PURCHASE",
         allocatedTo: defaultResponsible,
         plannedMonth: 1,
@@ -364,22 +372,57 @@ export function CreateBudgetResourceDialog({
               />
             </div>
 
-            <FormField
-              control={form.control}
-              name="resourceName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Especificação do Recurso</FormLabel>
-                  <FormControl>
-                    <Input
-                      placeholder="Ex: Blocos de Poliuretano Oficial / Rolamentos Cerâmicos"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <FormField
+                control={form.control}
+                name="resourceName"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col justify-between space-y-1.5 sm:col-span-2">
+                    <FormLabel className="min-h-[2rem] flex items-end leading-tight">
+                      Especificação do Recurso
+                    </FormLabel>
+                    <div className="mt-auto">
+                      <FormControl>
+                        <Input
+                          placeholder="Ex: Blocos de Poliuretano Oficial / Rolamentos Cerâmicos"
+                          {...field}
+                        />
+                      </FormControl>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="classification"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col justify-between space-y-1.5">
+                    <FormLabel className="min-h-[2rem] flex items-end leading-tight">
+                      Classificação
+                    </FormLabel>
+                    <div className="mt-auto">
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {resourceClassificationValues.map((classification) => (
+                            <SelectItem key={classification} value={classification}>
+                              {RESOURCE_CLASSIFICATION_LABELS[classification]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField

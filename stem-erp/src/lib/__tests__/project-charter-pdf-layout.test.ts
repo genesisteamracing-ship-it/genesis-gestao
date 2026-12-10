@@ -80,6 +80,7 @@ function buildFixtureBundle(): ProjectCharterBundleDTO {
         categoryId: "cat-1",
         categoryName: "Matéria-Prima",
         resourceName: "Blocos de Poliuretano",
+        classification: "ESSENTIAL",
         acquisitionStrategy: "DIRECT_PURCHASE",
         allocatedTo: "Manufatura",
         plannedMonth: 1,

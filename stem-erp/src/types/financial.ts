@@ -1,6 +1,7 @@
 import type {
   AcquisitionStrategy,
   DeliveryGroup,
+  ResourceClassification,
   ReturnActionCategory,
   SponsorTier,
   TrackingMethod,
@@ -51,6 +52,7 @@ export interface BudgetResourceDTO {
   categoryId: string;
   categoryName: string;
   resourceName: string;
+  classification: ResourceClassification;
   acquisitionStrategy: AcquisitionStrategy;
   allocatedTo: string;
   plannedMonth: number;

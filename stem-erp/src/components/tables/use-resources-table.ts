@@ -12,6 +12,7 @@ import {
 import {
   ACQUISITION_STRATEGY_LABELS,
   DELIVERY_GROUP_LABELS,
+  RESOURCE_CLASSIFICATION_LABELS,
 } from "@/lib/constants";
 import { toast } from "sonner";
 import { downloadCsvFile } from "@/lib/export-utils";
@@ -58,6 +59,8 @@ export function useResourcesTable(
     (table.getColumn("deliveryGroup")?.getFilterValue() as string) ?? "ALL";
   const selectedStrategy =
     (table.getColumn("acquisitionStrategy")?.getFilterValue() as string) ?? "ALL";
+  const selectedClassification =
+    (table.getColumn("classification")?.getFilterValue() as string) ?? "ALL";
 
   const totalFiltered = table.getFilteredRowModel().rows.length;
   const pageIndex = table.getState().pagination.pageIndex;
@@ -76,6 +79,7 @@ export function useResourcesTable(
         "Grupo de Entrega",
         "Categoria",
         "Recurso",
+        "Classificação",
         "Estrategia de Aquisicao",
         "Responsavel",
         "Mes Planejado",
@@ -88,6 +92,7 @@ export function useResourcesTable(
         DELIVERY_GROUP_LABELS[item.deliveryGroup],
         item.categoryName,
         item.resourceName,
+        RESOURCE_CLASSIFICATION_LABELS[item.classification],
         ACQUISITION_STRATEGY_LABELS[item.acquisitionStrategy],
         item.allocatedTo,
         `Mês ${item.plannedMonth}`,
@@ -142,6 +147,7 @@ export function useResourcesTable(
     selectedMonth,
     selectedDeliveryGroup,
     selectedStrategy,
+    selectedClassification,
     totalFiltered,
     startRow,
     formattedEndRow,
