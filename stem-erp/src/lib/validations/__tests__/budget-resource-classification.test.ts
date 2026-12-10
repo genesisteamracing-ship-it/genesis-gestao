@@ -12,7 +12,7 @@ const validBasePayload = {
   deliveryGroup: "MANUFACTURING_CNC",
   categoryId: "cat-1",
   resourceName: "Blocos de Poliuretano Oficial",
-  acquisitionStrategy: "DIRECT_PURCHASE",
+  acquisitionStrategy: "OWN_FUNDS_RAFFLE",
   allocatedTo: "Líder de Manufatura",
   plannedMonth: 1,
   utilizationForecast: 100,

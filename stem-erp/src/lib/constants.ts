@@ -32,10 +32,10 @@ export const DELIVERY_GROUP_SHORT_LABELS: Record<DeliveryGroup, string> = {
 };
 
 export const ACQUISITION_STRATEGY_LABELS: Record<AcquisitionStrategy, string> = {
-  DIRECT_PURCHASE: "Compra Direta",
+  DIRECT_PURCHASE: "Recursos Próprios",
   FINANCIAL_SPONSOR: "Patrocínio Financeiro",
   BARTER_PARTNERSHIP: "Permuta / Parceria Técnica",
-  OWN_FUNDS_RAFFLE: "Recursos Próprios / Rifa",
+  OWN_FUNDS_RAFFLE: "Recursos Próprios",
 };
 
 export const RESOURCE_CLASSIFICATION_LABELS: Record<

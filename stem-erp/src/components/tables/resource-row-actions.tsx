@@ -5,6 +5,8 @@ import { Pencil, Settings, Trash2 } from "lucide-react";
 import type {
   BudgetResourceDTO,
   CategoryDTO,
+  OwnFundsMethodDTO,
+  SponsorStakeholderOptionDTO,
   TeamMemberOptionDTO,
 } from "@/types/financial";
 import { Button } from "@/components/ui/button";
@@ -21,12 +23,16 @@ import { DeleteBudgetResourceDialog } from "@/components/modals/delete-budget-re
 interface ResourceRowActionsProps {
   resource: BudgetResourceDTO;
   categories: CategoryDTO[];
+  ownFundsMethods?: OwnFundsMethodDTO[];
+  sponsorStakeholders?: SponsorStakeholderOptionDTO[];
   teamMembers?: TeamMemberOptionDTO[];
 }
 
 export function ResourceRowActions({
   resource,
   categories,
+  ownFundsMethods = [],
+  sponsorStakeholders = [],
   teamMembers = [],
 }: ResourceRowActionsProps) {
   const [isEditOpen, setIsEditOpen] = React.useState(false);
@@ -70,6 +76,8 @@ export function ResourceRowActions({
       <EditBudgetResourceDialog
         resource={resource}
         categories={categories}
+        ownFundsMethods={ownFundsMethods}
+        sponsorStakeholders={sponsorStakeholders}
         teamMembers={teamMembers}
         open={isEditOpen}
         onOpenChange={setIsEditOpen}

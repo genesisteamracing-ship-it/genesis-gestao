@@ -7,14 +7,16 @@ import { z } from "zod";
 import { Check, Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  ACQUISITION_STRATEGY_LABELS,
   DELIVERY_GROUP_LABELS,
   RESOURCE_CLASSIFICATION_LABELS,
 } from "@/lib/constants";
 import {
   acquisitionStrategyValues,
   deliveryGroupValues,
+  isSponsorAcquisitionStrategy,
+  normalizeAcquisitionStrategy,
   resourceClassificationValues,
+  type ActiveAcquisitionStrategy,
 } from "@/lib/validations/financial";
 import {
   formatCentsToReais,
@@ -30,8 +32,11 @@ import { useSeasonMonths } from "@/providers/season-provider";
 import type {
   BudgetResourceDTO,
   CategoryDTO,
+  OwnFundsMethodDTO,
+  SponsorStakeholderOptionDTO,
   TeamMemberOptionDTO,
 } from "@/types/financial";
+import { BudgetAcquisitionFields } from "@/components/modals/budget-acquisition-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,32 +67,60 @@ import {
 
 const NEW_CATEGORY_SENTINEL = "__NEW_CATEGORY__";
 
-const budgetFormSchema = z.object({
-  deliveryGroup: z.enum(deliveryGroupValues, {
-    required_error: "Selecione um setor / grupo de entrega",
-  }),
-  categoryId: z.string().min(1, "Selecione uma categoria"),
-  resourceName: z.string().min(3, "Informe ao menos 3 caracteres"),
-  classification: z.enum(resourceClassificationValues, {
-    required_error: "Selecione a classificação do recurso",
-  }),
-  acquisitionStrategy: z.enum(acquisitionStrategyValues, {
-    required_error: "Selecione uma estratégia de aquisição",
-  }),
-  allocatedTo: z.string().min(2, "Selecione o responsável pela alocação"),
-  plannedMonth: z.coerce.number().int().min(1).max(24),
-  utilizationForecast: z.coerce.number().int().min(1).max(100),
-  plannedAmountReais: z
-    .string()
-    .min(1, "Informe o valor previsto")
-    .refine((val) => parseReaisToCents(val) >= 0, "Valor inválido"),
-});
+const budgetFormSchema = z
+  .object({
+    deliveryGroup: z.enum(deliveryGroupValues, {
+      required_error: "Selecione um setor / grupo de entrega",
+    }),
+    categoryId: z.string().min(1, "Selecione uma categoria"),
+    resourceName: z.string().min(3, "Informe ao menos 3 caracteres"),
+    classification: z.enum(resourceClassificationValues, {
+      required_error: "Selecione a classificação do recurso",
+    }),
+    acquisitionStrategy: z.enum(acquisitionStrategyValues, {
+      required_error: "Selecione uma estratégia de aquisição",
+    }),
+    ownFundsMethodId: z.string().optional(),
+    stakeholderId: z.string().optional(),
+    allocatedTo: z.string().min(2, "Selecione o responsável pela alocação"),
+    plannedMonth: z.coerce.number().int().min(1).max(24),
+    utilizationForecast: z.coerce.number().int().min(1).max(100),
+    plannedAmountReais: z
+      .string()
+      .min(1, "Informe o valor previsto")
+      .refine((val) => parseReaisToCents(val) >= 0, "Valor inválido"),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.acquisitionStrategy === "OWN_FUNDS_RAFFLE" &&
+      (!data.ownFundsMethodId || data.ownFundsMethodId.trim().length === 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["ownFundsMethodId"],
+        message: "Selecione ou cadastre o método de recursos próprios",
+      });
+    }
+
+    if (
+      isSponsorAcquisitionStrategy(data.acquisitionStrategy) &&
+      (!data.stakeholderId || data.stakeholderId.trim().length === 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stakeholderId"],
+        message: "Selecione o stakeholder patrocinador",
+      });
+    }
+  });
 
 type BudgetFormValues = z.infer<typeof budgetFormSchema>;
 
 interface EditBudgetResourceDialogProps {
   resource: BudgetResourceDTO;
   categories: CategoryDTO[];
+  ownFundsMethods?: OwnFundsMethodDTO[];
+  sponsorStakeholders?: SponsorStakeholderOptionDTO[];
   teamMembers?: TeamMemberOptionDTO[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -96,6 +129,8 @@ interface EditBudgetResourceDialogProps {
 export function EditBudgetResourceDialog({
   resource,
   categories,
+  ownFundsMethods = [],
+  sponsorStakeholders = [],
   teamMembers = [],
   open,
   onOpenChange,
@@ -106,6 +141,8 @@ export function EditBudgetResourceDialog({
 
   const [localCategories, setLocalCategories] =
     React.useState<CategoryDTO[]>(categories);
+  const [localOwnFundsMethods, setLocalOwnFundsMethods] =
+    React.useState<OwnFundsMethodDTO[]>(ownFundsMethods);
   const [isCreatingCategory, setIsCreatingCategory] = React.useState(false);
   const [newCategoryName, setNewCategoryName] = React.useState("");
   const [isSavingCategory, startCategoryTransition] = React.useTransition();
@@ -113,6 +150,34 @@ export function EditBudgetResourceDialog({
   React.useEffect(() => {
     setLocalCategories(categories);
   }, [categories]);
+
+  React.useEffect(() => {
+    setLocalOwnFundsMethods(ownFundsMethods);
+  }, [ownFundsMethods]);
+
+  const effectiveStakeholders = React.useMemo(() => {
+    if (
+      resource.stakeholderId &&
+      resource.stakeholderName &&
+      !sponsorStakeholders.some((s) => s.id === resource.stakeholderId)
+    ) {
+      return [
+        ...sponsorStakeholders,
+        {
+          id: resource.stakeholderId,
+          name: resource.stakeholderName,
+          organization: resource.stakeholderOrganization ?? null,
+          roleOrJobTitle: null,
+        },
+      ];
+    }
+    return sponsorStakeholders;
+  }, [
+    sponsorStakeholders,
+    resource.stakeholderId,
+    resource.stakeholderName,
+    resource.stakeholderOrganization,
+  ]);
 
   const memberOptions = React.useMemo(() => {
     const map = new Map<string, { name: string; label: string }>();
@@ -131,6 +196,10 @@ export function EditBudgetResourceDialog({
     return Array.from(map.values());
   }, [teamMembers, resource.allocatedTo]);
 
+  const normalizedStrategy = normalizeAcquisitionStrategy(
+    resource.acquisitionStrategy
+  );
+
   const form = useForm<BudgetFormValues>({
     resolver: zodResolver(budgetFormSchema),
     defaultValues: {
@@ -138,7 +207,9 @@ export function EditBudgetResourceDialog({
       categoryId: resource.categoryId,
       resourceName: resource.resourceName,
       classification: resource.classification,
-      acquisitionStrategy: resource.acquisitionStrategy,
+      acquisitionStrategy: normalizedStrategy,
+      ownFundsMethodId: resource.ownFundsMethodId ?? "",
+      stakeholderId: resource.stakeholderId ?? "",
       allocatedTo: resource.allocatedTo,
       plannedMonth: resource.plannedMonth,
       utilizationForecast: resource.utilizationForecast,
@@ -153,7 +224,11 @@ export function EditBudgetResourceDialog({
         categoryId: resource.categoryId,
         resourceName: resource.resourceName,
         classification: resource.classification,
-        acquisitionStrategy: resource.acquisitionStrategy,
+        acquisitionStrategy: normalizeAcquisitionStrategy(
+          resource.acquisitionStrategy
+        ),
+        ownFundsMethodId: resource.ownFundsMethodId ?? "",
+        stakeholderId: resource.stakeholderId ?? "",
         allocatedTo: resource.allocatedTo,
         plannedMonth: resource.plannedMonth,
         utilizationForecast: resource.utilizationForecast,
@@ -165,6 +240,7 @@ export function EditBudgetResourceDialog({
   }, [open, resource, form]);
 
   const selectedDeliveryGroup = form.watch("deliveryGroup");
+  const watchedStrategy = form.watch("acquisitionStrategy");
   const watchedReais = form.watch("plannedAmountReais");
 
   const filteredCategories = React.useMemo(() => {
@@ -213,6 +289,13 @@ export function EditBudgetResourceDialog({
         resourceName: values.resourceName,
         classification: values.classification,
         acquisitionStrategy: values.acquisitionStrategy,
+        ownFundsMethodId:
+          values.acquisitionStrategy === "OWN_FUNDS_RAFFLE"
+            ? values.ownFundsMethodId || null
+            : null,
+        stakeholderId: isSponsorAcquisitionStrategy(values.acquisitionStrategy)
+          ? values.stakeholderId || null
+          : null,
         allocatedTo: values.allocatedTo,
         plannedMonth: values.plannedMonth,
         utilizationForecast: values.utilizationForecast,
@@ -416,57 +499,66 @@ export function EditBudgetResourceDialog({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                control={form.control}
-                name="acquisitionStrategy"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Estratégia de Aquisição</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione a estratégia" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {acquisitionStrategyValues.map((strategy) => (
-                          <SelectItem key={strategy} value={strategy}>
-                            {ACQUISITION_STRATEGY_LABELS[strategy]}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <BudgetAcquisitionFields
+              control={form.control}
+              strategy={watchedStrategy}
+              ownFundsMethods={localOwnFundsMethods}
+              sponsorStakeholders={effectiveStakeholders}
+              onStrategyChange={(next: ActiveAcquisitionStrategy) => {
+                if (next === "OWN_FUNDS_RAFFLE") {
+                  form.setValue("stakeholderId", "");
+                  if (
+                    !form.getValues("ownFundsMethodId") &&
+                    localOwnFundsMethods[0]
+                  ) {
+                    form.setValue(
+                      "ownFundsMethodId",
+                      localOwnFundsMethods[0].id
+                    );
+                  }
+                } else {
+                  form.setValue("ownFundsMethodId", "");
+                }
+                form.clearErrors(["ownFundsMethodId", "stakeholderId"]);
+              }}
+              onSelectOwnFundsMethod={(methodId) => {
+                form.setValue("ownFundsMethodId", methodId, {
+                  shouldValidate: true,
+                });
+              }}
+              onOwnFundsMethodCreated={(created) => {
+                setLocalOwnFundsMethods((prev) =>
+                  [...prev, created].sort((a, b) =>
+                    a.name.localeCompare(b.name, "pt-BR")
+                  )
+                );
+              }}
+            />
 
-              <FormField
-                control={form.control}
-                name="allocatedTo"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Responsável (Alocação)</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione o integrante da equipe" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {memberOptions.map((member) => (
-                          <SelectItem key={member.name} value={member.name}>
-                            {member.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="allocatedTo"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Responsável (Alocação)</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o integrante da equipe" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {memberOptions.map((member) => (
+                        <SelectItem key={member.name} value={member.name}>
+                          {member.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField

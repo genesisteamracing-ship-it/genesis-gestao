@@ -10,11 +10,31 @@ export const deliveryGroupValues = [
 ] as const;
 
 export const acquisitionStrategyValues = [
-  "DIRECT_PURCHASE",
+  "OWN_FUNDS_RAFFLE",
   "FINANCIAL_SPONSOR",
   "BARTER_PARTNERSHIP",
-  "OWN_FUNDS_RAFFLE",
 ] as const;
+
+export type ActiveAcquisitionStrategy =
+  (typeof acquisitionStrategyValues)[number];
+
+/**
+ * Normaliza estratégias legadas (como DIRECT_PURCHASE) para o domínio consolidado.
+ */
+export function normalizeAcquisitionStrategy(
+  strategy: string
+): ActiveAcquisitionStrategy {
+  if (strategy === "FINANCIAL_SPONSOR" || strategy === "BARTER_PARTNERSHIP") {
+    return strategy;
+  }
+  return "OWN_FUNDS_RAFFLE";
+}
+
+export function isSponsorAcquisitionStrategy(strategy: string): boolean {
+  return (
+    strategy === "FINANCIAL_SPONSOR" || strategy === "BARTER_PARTNERSHIP"
+  );
+}
 
 export const resourceClassificationValues = [
   "ESSENTIAL",
@@ -60,6 +80,8 @@ export const createBudgetResourceSchema = z.object({
   acquisitionStrategy: z.enum(acquisitionStrategyValues, {
     required_error: "Selecione uma estratégia de aquisição",
   }),
+  ownFundsMethodId: z.string().trim().optional().nullable(),
+  stakeholderId: z.string().trim().optional().nullable(),
   allocatedTo: z.string().min(2, "Informe o responsável"),
   plannedMonth: z.coerce
     .number()
@@ -133,7 +155,16 @@ export const createCategorySchema = z.object({
   }),
 });
 
+export const createOwnFundsMethodSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "O nome do método deve ter ao menos 2 caracteres")
+    .max(80, "Nome muito longo"),
+});
+
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type CreateOwnFundsMethodInput = z.infer<typeof createOwnFundsMethodSchema>;
 export type CreateBudgetResourceInput = z.infer<typeof createBudgetResourceSchema>;
 export type UpdateBudgetResourceInput = z.infer<typeof updateBudgetResourceSchema>;
 export type DeleteBudgetResourceInput = z.infer<typeof deleteBudgetResourceSchema>;
