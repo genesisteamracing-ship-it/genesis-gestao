@@ -76,6 +76,7 @@ export const RETURN_ACTION_CATEGORY_LABELS: Record<ReturnActionCategory, string>
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: "SuperAdmin (Global)",
+  TEAM_COACH: "Técnico da Equipe",
   FINANCE_MANAGER: "Gestor Financeiro",
   TEAM_LEAD: "Líder / Integrante de Setor",
   AUDITOR: "Auditor (Somente Leitura)",

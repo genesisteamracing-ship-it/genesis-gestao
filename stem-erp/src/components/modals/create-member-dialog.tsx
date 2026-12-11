@@ -5,10 +5,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import type { UserRole } from "@prisma/client";
 import { DELIVERY_GROUP_LABELS, USER_ROLE_LABELS } from "@/lib/constants";
+import { getAssignableRolesForActor } from "@/lib/permissions";
 import {
   createMemberSchema,
-  userRoleValues,
   type CreateMemberInput,
 } from "@/lib/validations/auth";
 import { deliveryGroupValues } from "@/lib/validations/financial";
@@ -45,11 +46,19 @@ import {
 
 interface CreateMemberDialogProps {
   teams: TeamDTO[];
+  actorRole?: UserRole;
 }
 
-export function CreateMemberDialog({ teams }: CreateMemberDialogProps) {
+export function CreateMemberDialog({
+  teams,
+  actorRole = "SUPER_ADMIN",
+}: CreateMemberDialogProps) {
   const [open, setOpen] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
+  const assignableRoles = React.useMemo(
+    () => getAssignableRolesForActor(actorRole),
+    [actorRole]
+  );
 
   const defaultTeamId = teams[0]?.id ?? "";
 
@@ -232,7 +241,7 @@ export function CreateMemberDialog({ teams }: CreateMemberDialogProps) {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {userRoleValues.map((role) => (
+                        {assignableRoles.map((role) => (
                           <SelectItem key={role} value={role}>
                             {USER_ROLE_LABELS[role]}
                           </SelectItem>

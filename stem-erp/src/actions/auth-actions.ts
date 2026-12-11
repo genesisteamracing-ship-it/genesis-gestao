@@ -37,6 +37,7 @@ import {
   logoutUserService,
   requireAuthUser,
   requireSuperAdmin,
+  requireTeamAdmin,
   resetMemberPasswordService,
   toggleUserModulePermissionService,
   unlockUserAccountService,
@@ -174,7 +175,7 @@ export async function switchSuperAdminTeamAction(
 export async function createTeamMemberAction(
   rawData: CreateMemberInput
 ): Promise<ActionResponse> {
-  const superAdmin = await requireSuperAdmin();
+  const actor = await requireTeamAdmin();
 
   const parsed = createMemberSchema.safeParse(rawData);
   if (!parsed.success) {
@@ -186,7 +187,7 @@ export async function createTeamMemberAction(
   }
 
   try {
-    const created = await createTeamMemberService(superAdmin, parsed.data);
+    const created = await createTeamMemberService(actor, parsed.data);
 
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
@@ -212,7 +213,7 @@ export async function createTeamMemberAction(
 export async function updateTeamMemberAccessAction(
   rawData: UpdateMemberAccessInput
 ): Promise<ActionResponse> {
-  const superAdmin = await requireSuperAdmin();
+  const actor = await requireTeamAdmin();
 
   const parsed = updateMemberAccessSchema.safeParse(rawData);
   if (!parsed.success) {
@@ -224,7 +225,7 @@ export async function updateTeamMemberAccessAction(
   }
 
   try {
-    const updated = await updateTeamMemberAccessService(superAdmin, parsed.data);
+    const updated = await updateTeamMemberAccessService(actor, parsed.data);
 
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
@@ -250,10 +251,10 @@ export async function updateTeamMemberAccessAction(
 export async function unlockUserAccountAction(
   userId: string
 ): Promise<ActionResponse> {
-  const superAdmin = await requireSuperAdmin();
+  const actor = await requireTeamAdmin();
 
   try {
-    const unlocked = await unlockUserAccountService(superAdmin, userId);
+    const unlocked = await unlockUserAccountService(actor, userId);
 
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
@@ -314,7 +315,7 @@ export async function deleteTeamAction(
 export async function deleteTeamMemberAction(
   rawData: DeleteMemberInput
 ): Promise<ActionResponse> {
-  const superAdmin = await requireSuperAdmin();
+  const actor = await requireTeamAdmin();
 
   const parsed = deleteMemberSchema.safeParse(rawData);
   if (!parsed.success) {
@@ -325,7 +326,7 @@ export async function deleteTeamMemberAction(
   }
 
   try {
-    const deleted = await deleteTeamMemberService(superAdmin, parsed.data);
+    const deleted = await deleteTeamMemberService(actor, parsed.data);
 
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
@@ -349,7 +350,7 @@ export async function deleteTeamMemberAction(
 export async function resetMemberPasswordAction(
   rawData: ResetMemberPasswordInput
 ): Promise<ActionResponse> {
-  const superAdmin = await requireSuperAdmin();
+  const actor = await requireTeamAdmin();
 
   const parsed = resetMemberPasswordSchema.safeParse(rawData);
   if (!parsed.success) {
@@ -361,7 +362,7 @@ export async function resetMemberPasswordAction(
   }
 
   try {
-    const updated = await resetMemberPasswordService(superAdmin, parsed.data);
+    const updated = await resetMemberPasswordService(actor, parsed.data);
 
     revalidatePath("/integrantes");
     revalidatePath("/equipe");
@@ -383,8 +384,8 @@ export async function resetMemberPasswordAction(
 }
 
 export async function getTeamManagementMetricsAction() {
-  await requireSuperAdmin();
-  return getTeamManagementMetricsService();
+  const actor = await requireTeamAdmin();
+  return getTeamManagementMetricsService(actor);
 }
 
 export async function updateTeamSenderEmailAction(
@@ -407,6 +408,14 @@ export async function updateTeamSenderEmailAction(
         parsed.error.issues[0]?.message ||
         "Informe um endereço de e-mail válido.",
       fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  if (user.role !== "SUPER_ADMIN" && user.teamId !== parsed.data.teamId) {
+    return {
+      success: false,
+      message:
+        "Acesso negado: você só pode configurar o e-mail da sua própria equipe.",
     };
   }
 
@@ -481,6 +490,14 @@ export async function revokeTeamEmailAuthorizationAction(
     return {
       success: false,
       message: "Acesso negado: o perfil Auditor possui permissão somente de leitura.",
+    };
+  }
+
+  if (user.role !== "SUPER_ADMIN" && user.teamId !== teamId) {
+    return {
+      success: false,
+      message:
+        "Acesso negado: você só pode desconectar o e-mail da sua própria equipe.",
     };
   }
 

@@ -70,10 +70,90 @@ export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
   "team",
 ];
 
+export function hasFullTeamAccessRole(role: UserRole): boolean {
+  return role === UserRole.SUPER_ADMIN || role === UserRole.TEAM_COACH;
+}
+
+export function getAssignableRolesForActor(actorRole: UserRole): UserRole[] {
+  if (actorRole === UserRole.SUPER_ADMIN) {
+    return [
+      UserRole.SUPER_ADMIN,
+      UserRole.TEAM_COACH,
+      UserRole.FINANCE_MANAGER,
+      UserRole.TEAM_LEAD,
+      UserRole.AUDITOR,
+    ];
+  }
+
+  if (actorRole === UserRole.TEAM_COACH) {
+    return [
+      UserRole.TEAM_COACH,
+      UserRole.FINANCE_MANAGER,
+      UserRole.TEAM_LEAD,
+      UserRole.AUDITOR,
+    ];
+  }
+
+  return [];
+}
+
+export function assertCanManageTargetMember(params: {
+  actorRole: UserRole;
+  actorTeamId: string | null;
+  targetTeamId: string | null;
+  currentTargetRole?: UserRole | null;
+  nextTargetRole?: UserRole | null;
+}): { allowed: boolean; reason?: string } {
+  const {
+    actorRole,
+    actorTeamId,
+    targetTeamId,
+    currentTargetRole,
+    nextTargetRole,
+  } = params;
+
+  if (actorRole === UserRole.SUPER_ADMIN) {
+    return { allowed: true };
+  }
+
+  if (actorRole !== UserRole.TEAM_COACH) {
+    return {
+      allowed: false,
+      reason: "Apenas SuperAdmin ou Técnico da Equipe podem gerenciar integrantes.",
+    };
+  }
+
+  if (!actorTeamId) {
+    return {
+      allowed: false,
+      reason: "Sua conta de Técnico precisa estar vinculada a uma equipe.",
+    };
+  }
+
+  if (!targetTeamId || targetTeamId !== actorTeamId) {
+    return {
+      allowed: false,
+      reason: "O Técnico só pode gerenciar integrantes da sua própria equipe.",
+    };
+  }
+
+  if (
+    currentTargetRole === UserRole.SUPER_ADMIN ||
+    nextTargetRole === UserRole.SUPER_ADMIN
+  ) {
+    return {
+      allowed: false,
+      reason: "O Técnico não pode criar, alterar ou excluir contas SuperAdmin.",
+    };
+  }
+
+  return { allowed: true };
+}
+
 export function getDefaultModulePermissionsByRole(
   role: UserRole
 ): UserModulePermissionsDTO {
-  if (role === UserRole.SUPER_ADMIN) {
+  if (hasFullTeamAccessRole(role)) {
     return {
       finance: true,
       roi: true,

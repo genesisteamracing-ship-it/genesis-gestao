@@ -28,7 +28,7 @@ export function canAccessTrainingAttendance(
   user: AttendanceAccessActor | null | undefined
 ): boolean {
   if (!user) return false;
-  if (user.role === "SUPER_ADMIN") return true;
+  if (user.role === "SUPER_ADMIN" || user.role === "TEAM_COACH") return true;
   if (Boolean(user.permissions?.team)) return true;
   if (user.role === "AUDITOR") return false;
   if (user.role === "FINANCE_MANAGER") return true;

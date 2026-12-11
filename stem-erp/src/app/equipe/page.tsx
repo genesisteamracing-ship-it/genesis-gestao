@@ -39,7 +39,11 @@ export default async function EquipePage() {
       categories={financialMetrics.categories}
       budgetResources={financialMetrics.budgetResources}
       seasonMonths={financialMetrics.seasonMonths}
-      headerAction={<CreateTeamDialog />}
+      headerAction={
+        financialMetrics.currentUser.role === "SUPER_ADMIN" ? (
+          <CreateTeamDialog />
+        ) : undefined
+      }
     >
       {/* 4 KPI Cards de Governança Multi-Equipe no padrão DashStack */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 xl:grid-cols-4">

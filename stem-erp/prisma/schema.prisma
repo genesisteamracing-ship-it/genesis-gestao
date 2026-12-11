@@ -59,6 +59,7 @@ enum ReturnActionCategory {
 
 enum UserRole {
   SUPER_ADMIN         // Administrador Global da Plataforma (Cria Equipes e Usuários)
+  TEAM_COACH          // Técnico da Equipe (Acesso total e gestão restrita à sua equipe)
   FINANCE_MANAGER     // Diretor Financeiro da Equipe
   TEAM_LEAD           // Líder de Setor / Integrante da Equipe
   AUDITOR             // Juiz / Auditor da Equipe (Somente Leitura)

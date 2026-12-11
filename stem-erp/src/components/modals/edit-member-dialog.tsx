@@ -5,10 +5,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
+import type { UserRole } from "@prisma/client";
 import { DELIVERY_GROUP_LABELS, USER_ROLE_LABELS } from "@/lib/constants";
+import { getAssignableRolesForActor } from "@/lib/permissions";
 import {
   updateMemberAccessSchema,
-  userRoleValues,
   type UpdateMemberAccessInput,
 } from "@/lib/validations/auth";
 import { deliveryGroupValues } from "@/lib/validations/financial";
@@ -44,6 +45,7 @@ import {
 interface EditMemberDialogProps {
   member: TeamMemberDTO;
   teams: TeamDTO[];
+  actorRole?: UserRole;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   trigger?: React.ReactNode;
@@ -52,11 +54,16 @@ interface EditMemberDialogProps {
 export function EditMemberDialog({
   member,
   teams,
+  actorRole = "SUPER_ADMIN",
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
   trigger,
 }: EditMemberDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(false);
+  const assignableRoles = React.useMemo(
+    () => getAssignableRolesForActor(actorRole),
+    [actorRole]
+  );
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
   const setOpen = (next: boolean) => {
@@ -233,7 +240,7 @@ export function EditMemberDialog({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {userRoleValues.map((role) => (
+                      {assignableRoles.map((role) => (
                         <SelectItem key={role} value={role}>
                           {USER_ROLE_LABELS[role]}
                         </SelectItem>

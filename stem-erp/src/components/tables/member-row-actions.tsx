@@ -4,6 +4,7 @@ import * as React from "react";
 import { KeyRound, Pencil, Settings, Trash2, Unlock } from "lucide-react";
 import { toast } from "sonner";
 import { unlockUserAccountAction } from "@/actions/auth-actions";
+import type { UserRole } from "@prisma/client";
 import type { TeamDTO, TeamMemberDTO } from "@/types/auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,12 +21,14 @@ import { DeleteMemberDialog } from "@/components/modals/delete-member-dialog";
 interface MemberRowActionsProps {
   member: TeamMemberDTO;
   teams: TeamDTO[];
+  actorRole?: UserRole;
   onUnlock?: (memberId: string) => void | Promise<void>;
 }
 
 export function MemberRowActions({
   member,
   teams,
+  actorRole = "SUPER_ADMIN",
   onUnlock,
 }: MemberRowActionsProps) {
   const [isEditOpen, setIsEditOpen] = React.useState(false);
@@ -116,6 +119,7 @@ export function MemberRowActions({
       <EditMemberDialog
         member={member}
         teams={teams}
+        actorRole={actorRole}
         open={isEditOpen}
         onOpenChange={setIsEditOpen}
       />

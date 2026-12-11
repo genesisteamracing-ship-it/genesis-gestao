@@ -15,6 +15,7 @@ import { DELIVERY_GROUP_LABELS, USER_ROLE_LABELS } from "@/lib/constants";
 import { userRoleValues } from "@/lib/validations/auth";
 import { deliveryGroupValues } from "@/lib/validations/financial";
 import { cn, formatDateBR } from "@/lib/utils";
+import type { UserRole } from "@prisma/client";
 import type { TeamDTO, TeamMemberDTO } from "@/types/auth";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,7 @@ import { useTeamMembersTable } from "@/components/tables/use-team-members-table"
 interface TeamMembersDataTableProps {
   teams: TeamDTO[];
   members: TeamMemberDTO[];
+  actorRole?: UserRole;
   isLoading?: boolean;
 }
 
@@ -47,6 +49,8 @@ function getRoleBadgeVariant(role: TeamMemberDTO["role"]): BadgeProps["variant"]
   switch (role) {
     case "SUPER_ADMIN":
       return "default";
+    case "TEAM_COACH":
+      return "magenta";
     case "FINANCE_MANAGER":
       return "purple";
     case "TEAM_LEAD":
@@ -61,6 +65,7 @@ function getRoleBadgeVariant(role: TeamMemberDTO["role"]): BadgeProps["variant"]
 export function TeamMembersDataTable({
   teams,
   members,
+  actorRole = "SUPER_ADMIN",
   isLoading = false,
 }: TeamMembersDataTableProps) {
   const columns = React.useMemo<ColumnDef<TeamMemberDTO>[]>(
@@ -173,11 +178,15 @@ export function TeamMembersDataTable({
         id: "actions",
         header: "AÇÕES",
         cell: ({ row }) => (
-          <MemberRowActions member={row.original} teams={teams} />
+          <MemberRowActions
+            member={row.original}
+            teams={teams}
+            actorRole={actorRole}
+          />
         ),
       },
     ],
-    [teams]
+    [teams, actorRole]
   );
 
   const {

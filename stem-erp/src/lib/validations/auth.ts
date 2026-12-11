@@ -51,6 +51,7 @@ function validateNonSuperAdminBirthDate(
 
 export const userRoleValues = [
   "SUPER_ADMIN",
+  "TEAM_COACH",
   "FINANCE_MANAGER",
   "TEAM_LEAD",
   "AUDITOR",

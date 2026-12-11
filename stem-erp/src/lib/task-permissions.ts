@@ -31,7 +31,9 @@ const ELEVATED_JOB_KEYWORDS = [
 
 export function hasElevatedTaskAuthority(actor: TaskAuthorityActor): boolean {
   if (actor.role === UserRole.AUDITOR) return false;
-  if (actor.role === UserRole.SUPER_ADMIN) return true;
+  if (actor.role === UserRole.SUPER_ADMIN || actor.role === UserRole.TEAM_COACH) {
+    return true;
+  }
 
   const normalized = normalizeJobTitle(actor.jobTitle);
   if (!normalized) return false;

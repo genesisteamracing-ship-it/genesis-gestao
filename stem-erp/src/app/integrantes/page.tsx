@@ -31,7 +31,12 @@ export default async function IntegrantesPage() {
       categories={financialMetrics.categories}
       budgetResources={financialMetrics.budgetResources}
       seasonMonths={financialMetrics.seasonMonths}
-      headerAction={<CreateMemberDialog teams={teamMetrics.teams} />}
+      headerAction={
+        <CreateMemberDialog
+          teams={teamMetrics.teams}
+          actorRole={financialMetrics.currentUser.role}
+        />
+      }
     >
       {/* 4 KPI Cards de Integrantes e Segurança */}
       <section className="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -131,6 +136,7 @@ export default async function IntegrantesPage() {
         <TeamMembersDataTable
           teams={teamMetrics.teams}
           members={teamMetrics.members}
+          actorRole={financialMetrics.currentUser.role}
         />
       </section>
     </DashboardShell>

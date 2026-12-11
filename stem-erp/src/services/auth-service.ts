@@ -36,9 +36,11 @@ import type {
   UserModulePermissionsDTO,
 } from "@/types/auth";
 import {
+  assertCanManageTargetMember,
   canModifyUserModulePermission,
   getDefaultModulePermissionsByRole,
   getFirstAllowedRoute,
+  hasFullTeamAccessRole,
   SYSTEM_MODULES_META,
 } from "@/lib/permissions";
 import { canAccessTrainingAttendance } from "@/lib/attendance-permissions";
@@ -365,6 +367,8 @@ export async function getCurrentUserFromSession(): Promise<AuthenticatedUserDTO 
       }
     }
 
+    const hasFullTeamAccess = hasFullTeamAccessRole(session.user.role);
+
     return {
       id: session.user.id,
       sessionId: session.id,
@@ -376,14 +380,14 @@ export async function getCurrentUserFromSession(): Promise<AuthenticatedUserDTO 
       deliveryGroup: session.user.deliveryGroup,
       jobTitle: session.user.jobTitle,
       permissions: {
-        finance: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessFinance,
-        roi: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessRoi,
-        communication: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessCommunication,
-        team: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessTeam,
-        tasks: session.user.role === UserRole.SUPER_ADMIN || session.user.canAccessTasks,
-        documents: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessDocuments,
-        risks: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessRisks,
-        postSchedule: session.user.role === UserRole.SUPER_ADMIN ? true : session.user.canAccessPostSchedule,
+        finance: hasFullTeamAccess ? true : session.user.canAccessFinance,
+        roi: hasFullTeamAccess ? true : session.user.canAccessRoi,
+        communication: hasFullTeamAccess ? true : session.user.canAccessCommunication,
+        team: hasFullTeamAccess ? true : session.user.canAccessTeam,
+        tasks: hasFullTeamAccess || session.user.canAccessTasks,
+        documents: hasFullTeamAccess ? true : session.user.canAccessDocuments,
+        risks: hasFullTeamAccess ? true : session.user.canAccessRisks,
+        postSchedule: hasFullTeamAccess ? true : session.user.canAccessPostSchedule,
       },
     };
   } catch {
@@ -405,6 +409,17 @@ export async function requireSuperAdmin(): Promise<AuthenticatedUserDTO> {
     redirect("/dashboard");
   }
   return user;
+}
+
+export async function requireTeamAdmin(): Promise<AuthenticatedUserDTO> {
+  const user = await requireAuthUser();
+  if (
+    user.role === UserRole.SUPER_ADMIN ||
+    (user.role === UserRole.TEAM_COACH && Boolean(user.teamId))
+  ) {
+    return user;
+  }
+  redirect("/dashboard");
 }
 
 export async function createTeamService(
@@ -472,9 +487,19 @@ export async function createTeamService(
 }
 
 export async function createTeamMemberService(
-  superAdmin: AuthenticatedUserDTO,
+  actor: AuthenticatedUserDTO,
   input: CreateMemberInput
 ) {
+  const scopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: input.teamId,
+    nextTargetRole: input.role,
+  });
+  if (!scopeCheck.allowed) {
+    throw new Error(scopeCheck.reason || "Permissão negada para cadastrar este integrante.");
+  }
+
   const [existing, targetTeam] = await Promise.all([
     prisma.user.findUnique({
       where: { email: input.email },
@@ -520,13 +545,13 @@ export async function createTeamMemberService(
         canAccessTasks: defaultPermissions.tasks,
         canAccessRisks: defaultPermissions.risks ?? true,
         canAccessPostSchedule: defaultPermissions.postSchedule ?? true,
-        createdById: superAdmin.id,
+        createdById: actor.id,
       },
     });
 
     await tx.authAuditLog.create({
       data: {
-        userId: superAdmin.id,
+        userId: actor.id,
         emailAttempt: createdUser.email,
         event: AuthEventType.USER_CREATED,
         ipAddress,
@@ -540,7 +565,7 @@ export async function createTeamMemberService(
 }
 
 export async function updateTeamMemberAccessService(
-  superAdmin: AuthenticatedUserDTO,
+  actor: AuthenticatedUserDTO,
   input: UpdateMemberAccessInput
 ) {
   const [targetUser, targetTeam] = await Promise.all([
@@ -560,6 +585,28 @@ export async function updateTeamMemberAccessService(
     throw new Error("Equipe selecionada não encontrada.");
   }
 
+  const currentScopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: targetUser.teamId,
+    currentTargetRole: targetUser.role,
+    nextTargetRole: input.role,
+  });
+  if (!currentScopeCheck.allowed) {
+    throw new Error(currentScopeCheck.reason || "Permissão negada para alterar este integrante.");
+  }
+
+  const targetTeamScopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: targetTeam.id,
+    currentTargetRole: targetUser.role,
+    nextTargetRole: input.role,
+  });
+  if (!targetTeamScopeCheck.allowed) {
+    throw new Error(targetTeamScopeCheck.reason || "Permissão negada para mover integrante para outra equipe.");
+  }
+
   // Verifica unicidade de e-mail corporativo caso tenha sido alterado
   const normalizedEmail = input.email.toLowerCase().trim();
   if (normalizedEmail !== targetUser.email.toLowerCase()) {
@@ -573,7 +620,8 @@ export async function updateTeamMemberAccessService(
 
   // Impede que o último SuperAdmin se desative ou remova seu próprio perfil de SuperAdmin
   if (
-    targetUser.id === superAdmin.id &&
+    targetUser.id === actor.id &&
+    targetUser.role === UserRole.SUPER_ADMIN &&
     (!input.isActive || input.role !== UserRole.SUPER_ADMIN)
   ) {
     const activeSuperAdminsCount = await prisma.user.count({
@@ -595,6 +643,10 @@ export async function updateTeamMemberAccessService(
     input.role === UserRole.SUPER_ADMIN || !input.birthDate
       ? null
       : parseIsoDateToUtcNoon(input.birthDate);
+  const fullAccessPromotion =
+    hasFullTeamAccessRole(input.role) && !hasFullTeamAccessRole(targetUser.role)
+      ? getDefaultModulePermissionsByRole(input.role)
+      : null;
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.user.update({
@@ -608,6 +660,18 @@ export async function updateTeamMemberAccessService(
         jobTitle: input.jobTitle.trim(),
         birthDate: resolvedBirthDate,
         isActive: input.isActive,
+        ...(fullAccessPromotion
+          ? {
+              canAccessFinance: fullAccessPromotion.finance,
+              canAccessRoi: fullAccessPromotion.roi,
+              canAccessCommunication: fullAccessPromotion.communication,
+              canAccessTeam: fullAccessPromotion.team,
+              canAccessDocuments: fullAccessPromotion.documents,
+              canAccessTasks: fullAccessPromotion.tasks,
+              canAccessRisks: fullAccessPromotion.risks ?? true,
+              canAccessPostSchedule: fullAccessPromotion.postSchedule ?? true,
+            }
+          : {}),
       },
     });
 
@@ -624,7 +688,7 @@ export async function updateTeamMemberAccessService(
 
     await tx.authAuditLog.create({
       data: {
-        userId: superAdmin.id,
+        userId: actor.id,
         emailAttempt: updated.email,
         event: AuthEventType.USER_ROLE_UPDATED,
         ipAddress,
@@ -638,7 +702,7 @@ export async function updateTeamMemberAccessService(
 }
 
 export async function resetMemberPasswordService(
-  superAdmin: AuthenticatedUserDTO,
+  actor: AuthenticatedUserDTO,
   input: ResetMemberPasswordInput
 ) {
   const targetUser = await prisma.user.findUnique({
@@ -647,6 +711,16 @@ export async function resetMemberPasswordService(
 
   if (!targetUser) {
     throw new Error("Integrante não encontrado.");
+  }
+
+  const scopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: targetUser.teamId,
+    currentTargetRole: targetUser.role,
+  });
+  if (!scopeCheck.allowed) {
+    throw new Error(scopeCheck.reason || "Permissão negada para redefinir senha deste integrante.");
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
@@ -675,12 +749,12 @@ export async function resetMemberPasswordService(
 
     await tx.authAuditLog.create({
       data: {
-        userId: superAdmin.id,
+        userId: actor.id,
         emailAttempt: updated.email,
         event: AuthEventType.USER_ROLE_UPDATED,
         ipAddress,
         userAgent,
-        details: `Senha de acesso redefinida pelo SuperAdmin ${superAdmin.name}. Sessões ativas revogadas por segurança.`,
+        details: `Senha de acesso redefinida por ${actor.name}. Sessões ativas revogadas por segurança.`,
       },
     });
 
@@ -689,7 +763,7 @@ export async function resetMemberPasswordService(
 }
 
 export async function unlockUserAccountService(
-  superAdmin: AuthenticatedUserDTO,
+  actor: AuthenticatedUserDTO,
   userId: string
 ) {
   const targetUser = await prisma.user.findUnique({
@@ -698,6 +772,16 @@ export async function unlockUserAccountService(
 
   if (!targetUser) {
     throw new Error("Integrante não encontrado.");
+  }
+
+  const scopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: targetUser.teamId,
+    currentTargetRole: targetUser.role,
+  });
+  if (!scopeCheck.allowed) {
+    throw new Error(scopeCheck.reason || "Permissão negada para desbloquear este integrante.");
   }
 
   const { ipAddress, userAgent } = await getRequestMetadata();
@@ -714,12 +798,12 @@ export async function unlockUserAccountService(
 
     await tx.authAuditLog.create({
       data: {
-        userId: superAdmin.id,
+        userId: actor.id,
         emailAttempt: unlocked.email,
         event: AuthEventType.USER_ROLE_UPDATED,
         ipAddress,
         userAgent,
-        details: `Conta desbloqueada manualmente pelo SuperAdmin ${superAdmin.name}.`,
+        details: `Conta desbloqueada manualmente por ${actor.name}.`,
       },
     });
 
@@ -727,8 +811,14 @@ export async function unlockUserAccountService(
   });
 }
 
-export async function getTeamManagementMetricsService(): Promise<TeamManagementMetricsDTO> {
+export async function getTeamManagementMetricsService(
+  actor?: AuthenticatedUserDTO
+): Promise<TeamManagementMetricsDTO> {
   const now = new Date();
+  const isScopedToOwnTeam = Boolean(
+    actor && actor.role !== UserRole.SUPER_ADMIN && actor.teamId
+  );
+  const scopedTeamId = isScopedToOwnTeam ? actor!.teamId! : null;
 
   const [
     rawTeams,
@@ -738,6 +828,7 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
     blockedAttemptsCount,
   ] = await Promise.all([
     prisma.team.findMany({
+      where: scopedTeamId ? { id: scopedTeamId } : undefined,
       include: {
         _count: {
           select: {
@@ -750,6 +841,9 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
       orderBy: { name: "asc" },
     }),
     prisma.user.findMany({
+      where: scopedTeamId
+        ? { teamId: scopedTeamId, role: { not: UserRole.SUPER_ADMIN } }
+        : undefined,
       include: {
         team: {
           select: { id: true, name: true },
@@ -765,6 +859,9 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
       orderBy: [{ role: "asc" }, { name: "asc" }],
     }),
     prisma.authAuditLog.findMany({
+      where: scopedTeamId
+        ? { user: { teamId: scopedTeamId } }
+        : undefined,
       include: {
         user: {
           select: { name: true },
@@ -777,6 +874,7 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
       where: {
         revokedAt: null,
         expiresAt: { gt: now },
+        ...(scopedTeamId ? { user: { teamId: scopedTeamId } } : {}),
       },
     }),
     prisma.authAuditLog.count({
@@ -784,6 +882,7 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
         event: {
           in: [AuthEventType.LOGIN_FAILED, AuthEventType.ACCOUNT_LOCKED],
         },
+        ...(scopedTeamId ? { user: { teamId: scopedTeamId } } : {}),
       },
     }),
   ]);
@@ -800,37 +899,40 @@ export async function getTeamManagementMetricsService(): Promise<TeamManagementM
     createdAt: t.createdAt.toISOString(),
   }));
 
-  const members: TeamMemberDTO[] = rawUsers.map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    role: u.role,
-    teamId: u.teamId,
-    teamName: u.team?.name ?? null,
-    deliveryGroup: u.deliveryGroup,
-    jobTitle: u.jobTitle,
-    birthDate:
-      u.role === UserRole.SUPER_ADMIN || !u.birthDate
-        ? null
-        : formatDateToIsoCalendar(u.birthDate),
-    isActive: u.isActive,
-    permissions: {
-      finance: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessFinance,
-      roi: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessRoi,
-      communication: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessCommunication,
-      team: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessTeam,
-      tasks: u.role === UserRole.SUPER_ADMIN || u.canAccessTasks,
-      documents: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessDocuments,
-      risks: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessRisks,
-      postSchedule: u.role === UserRole.SUPER_ADMIN ? true : u.canAccessPostSchedule,
-    },
-    failedLoginAttempts: u.failedLoginAttempts,
-    lockedUntil: u.lockedUntil ? u.lockedUntil.toISOString() : null,
-    isLocked: Boolean(u.lockedUntil && u.lockedUntil > now),
-    lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
-    activeSessionsCount: u.sessions.length,
-    createdAt: u.createdAt.toISOString(),
-  }));
+  const members: TeamMemberDTO[] = rawUsers.map((u) => {
+    const hasFullTeamAccess = hasFullTeamAccessRole(u.role);
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      teamId: u.teamId,
+      teamName: u.team?.name ?? null,
+      deliveryGroup: u.deliveryGroup,
+      jobTitle: u.jobTitle,
+      birthDate:
+        u.role === UserRole.SUPER_ADMIN || !u.birthDate
+          ? null
+          : formatDateToIsoCalendar(u.birthDate),
+      isActive: u.isActive,
+      permissions: {
+        finance: hasFullTeamAccess ? true : u.canAccessFinance,
+        roi: hasFullTeamAccess ? true : u.canAccessRoi,
+        communication: hasFullTeamAccess ? true : u.canAccessCommunication,
+        team: hasFullTeamAccess ? true : u.canAccessTeam,
+        tasks: hasFullTeamAccess || u.canAccessTasks,
+        documents: hasFullTeamAccess ? true : u.canAccessDocuments,
+        risks: hasFullTeamAccess ? true : u.canAccessRisks,
+        postSchedule: hasFullTeamAccess ? true : u.canAccessPostSchedule,
+      },
+      failedLoginAttempts: u.failedLoginAttempts,
+      lockedUntil: u.lockedUntil ? u.lockedUntil.toISOString() : null,
+      isLocked: Boolean(u.lockedUntil && u.lockedUntil > now),
+      lastLoginAt: u.lastLoginAt ? u.lastLoginAt.toISOString() : null,
+      activeSessionsCount: u.sessions.length,
+      createdAt: u.createdAt.toISOString(),
+    };
+  });
 
   const auditLogs = rawAuditLogs.map((log) => ({
     id: log.id,
@@ -940,24 +1042,30 @@ export async function deleteTeamService(
 }
 
 export async function deleteTeamMemberService(
-  superAdmin: AuthenticatedUserDTO,
+  actor: AuthenticatedUserDTO,
   input: DeleteMemberInput
 ) {
-  if (superAdmin.role !== "SUPER_ADMIN") {
-    throw new Error("Apenas o SuperAdmin pode excluir integrantes.");
-  }
-
   const targetUser = await prisma.user.findUnique({
     where: { id: input.userId },
-    select: { id: true, name: true, email: true, role: true },
+    select: { id: true, name: true, email: true, role: true, teamId: true },
   });
 
   if (!targetUser) {
     throw new Error("Integrante não encontrado ou já foi excluído.");
   }
 
-  if (targetUser.id === superAdmin.id) {
-    throw new Error("Você não pode excluir sua própria conta de SuperAdmin.");
+  const scopeCheck = assertCanManageTargetMember({
+    actorRole: actor.role,
+    actorTeamId: actor.teamId,
+    targetTeamId: targetUser.teamId,
+    currentTargetRole: targetUser.role,
+  });
+  if (!scopeCheck.allowed) {
+    throw new Error(scopeCheck.reason || "Permissão negada para excluir este integrante.");
+  }
+
+  if (targetUser.id === actor.id) {
+    throw new Error("Você não pode excluir sua própria conta.");
   }
 
   const { ipAddress, userAgent } = await getRequestMetadata();
@@ -969,12 +1077,12 @@ export async function deleteTeamMemberService(
 
     await tx.authAuditLog.create({
       data: {
-        userId: superAdmin.id,
+        userId: actor.id,
         emailAttempt: targetUser.email,
         event: AuthEventType.USER_ROLE_UPDATED,
         ipAddress,
         userAgent,
-        details: `Integrante "${targetUser.name}" (${targetUser.email}) foi excluído da plataforma pelo SuperAdmin.`,
+        details: `Integrante "${targetUser.name}" (${targetUser.email}) foi excluído da plataforma por ${actor.name}.`,
       },
     });
 
@@ -1043,6 +1151,18 @@ export async function toggleUserModulePermissionService(
     throw new Error("Usuário não encontrado.");
   }
 
+  if (adminUser.role !== UserRole.SUPER_ADMIN) {
+    if (
+      targetUser.role === UserRole.SUPER_ADMIN ||
+      !adminUser.teamId ||
+      targetUser.teamId !== adminUser.teamId
+    ) {
+      throw new Error(
+        "Você só pode alterar permissões de integrantes da sua própria equipe."
+      );
+    }
+  }
+
   const fieldMap: Record<SystemModuleKey, string> = {
     finance: "canAccessFinance",
     roi: "canAccessRoi",
@@ -1086,15 +1206,17 @@ export async function toggleUserModulePermissionService(
     return userUpdated;
   });
 
+  const updatedHasFullAccess = hasFullTeamAccessRole(updatedUser.role);
+
   return {
-    finance: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessFinance,
-    roi: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRoi,
-    communication: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessCommunication,
-    team: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessTeam,
-    tasks: updatedUser.role === UserRole.SUPER_ADMIN || updatedUser.canAccessTasks,
-    documents: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessDocuments,
-    risks: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRisks,
-    postSchedule: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessPostSchedule,
+    finance: updatedHasFullAccess ? true : updatedUser.canAccessFinance,
+    roi: updatedHasFullAccess ? true : updatedUser.canAccessRoi,
+    communication: updatedHasFullAccess ? true : updatedUser.canAccessCommunication,
+    team: updatedHasFullAccess ? true : updatedUser.canAccessTeam,
+    tasks: updatedHasFullAccess || updatedUser.canAccessTasks,
+    documents: updatedHasFullAccess ? true : updatedUser.canAccessDocuments,
+    risks: updatedHasFullAccess ? true : updatedUser.canAccessRisks,
+    postSchedule: updatedHasFullAccess ? true : updatedUser.canAccessPostSchedule,
   };
 }
 
@@ -1122,6 +1244,18 @@ export async function updateAllUserPermissionsService(
 
   if (!targetUser) {
     throw new Error("Usuário não encontrado.");
+  }
+
+  if (adminUser.role !== UserRole.SUPER_ADMIN) {
+    if (
+      targetUser.role === UserRole.SUPER_ADMIN ||
+      !adminUser.teamId ||
+      targetUser.teamId !== adminUser.teamId
+    ) {
+      throw new Error(
+        "Você só pode alterar permissões de integrantes da sua própria equipe."
+      );
+    }
   }
 
   if (input.tasks !== undefined) {
@@ -1159,14 +1293,16 @@ export async function updateAllUserPermissionsService(
     return userUpdated;
   });
 
+  const updatedHasFullAccess = hasFullTeamAccessRole(updatedUser.role);
+
   return {
-    finance: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessFinance,
-    roi: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRoi,
-    communication: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessCommunication,
-    team: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessTeam,
-    tasks: updatedUser.role === UserRole.SUPER_ADMIN || updatedUser.canAccessTasks,
-    documents: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessDocuments,
-    risks: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessRisks,
-    postSchedule: updatedUser.role === UserRole.SUPER_ADMIN ? true : updatedUser.canAccessPostSchedule,
+    finance: updatedHasFullAccess ? true : updatedUser.canAccessFinance,
+    roi: updatedHasFullAccess ? true : updatedUser.canAccessRoi,
+    communication: updatedHasFullAccess ? true : updatedUser.canAccessCommunication,
+    team: updatedHasFullAccess ? true : updatedUser.canAccessTeam,
+    tasks: updatedHasFullAccess || updatedUser.canAccessTasks,
+    documents: updatedHasFullAccess ? true : updatedUser.canAccessDocuments,
+    risks: updatedHasFullAccess ? true : updatedUser.canAccessRisks,
+    postSchedule: updatedHasFullAccess ? true : updatedUser.canAccessPostSchedule,
   };
 }

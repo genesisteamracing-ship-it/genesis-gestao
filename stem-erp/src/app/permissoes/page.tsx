@@ -9,10 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 export const dynamic = "force-dynamic";
 
 export default async function PermissoesPage() {
-  const [currentUser, dashboardMetrics, teamMetrics] = await Promise.all([
-    requireModuleAccess("team"),
+  const currentUser = await requireModuleAccess("team");
+  const [dashboardMetrics, teamMetrics] = await Promise.all([
     getDashboardMetricsAction(),
-    getTeamManagementMetricsService(),
+    getTeamManagementMetricsService(currentUser),
   ]);
 
   const totalMembers = teamMetrics.members.length;
