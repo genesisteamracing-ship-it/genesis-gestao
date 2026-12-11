@@ -12,6 +12,7 @@ import {
 import { Building2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { OfficeFloorplanLayout } from "@/lib/office-layout";
+import type { OfficeMemberDTO } from "@/types/office";
 import {
   OfficeMemberNode,
   type OfficeMemberNodeData,
@@ -33,6 +34,11 @@ interface OfficeCanvasProps {
   floorplan: OfficeFloorplanLayout;
   filteredMemberIds: Set<string>;
   celebratingMemberIds?: Set<string>;
+  pokedSenderIds?: Set<string>;
+  pokingMemberIds?: Set<string>;
+  isMemberPokeCooldown?: (memberId: string) => boolean;
+  canPokeMembers?: boolean;
+  onPokeMember?: (member: OfficeMemberDTO) => void;
   hasActiveFilters: boolean;
   selectedMemberId: string | null;
   focusRequestId: number;
@@ -48,6 +54,11 @@ function OfficeCanvasInner({
   floorplan,
   filteredMemberIds,
   celebratingMemberIds,
+  pokedSenderIds,
+  pokingMemberIds,
+  isMemberPokeCooldown,
+  canPokeMembers = false,
+  onPokeMember,
   hasActiveFilters,
   selectedMemberId,
   focusRequestId,
@@ -105,7 +116,13 @@ function OfficeCanvasInner({
             isDimmed:
               hasActiveFilters && !filteredMemberIds.has(placement.member.id),
             isCelebrating: celebratingMemberIds?.has(placement.member.id) ?? false,
+            isPokedSender: pokedSenderIds?.has(placement.member.id) ?? false,
+            canPoke: canPokeMembers && !placement.member.isCurrentUser,
+            isPoking: pokingMemberIds?.has(placement.member.id) ?? false,
+            isPokeCooldown:
+              isMemberPokeCooldown?.(placement.member.id) ?? false,
             onSelect: onSelectMember,
+            onPoke: onPokeMember,
           },
           draggable: false,
           selectable: true,
@@ -120,6 +137,11 @@ function OfficeCanvasInner({
     hasActiveFilters,
     filteredMemberIds,
     celebratingMemberIds,
+    pokedSenderIds,
+    pokingMemberIds,
+    isMemberPokeCooldown,
+    canPokeMembers,
+    onPokeMember,
     canEditWardrobe,
     onOpenWardrobe,
     onSelectMember,

@@ -7,6 +7,7 @@ import {
   pickPrimaryActiveTask,
 } from "@/lib/office-layout";
 import { prisma } from "@/lib/prisma";
+import { getUnreadOfficePokesService } from "@/services/office-poke-service";
 import { computeTeamWardrobeState } from "@/services/wardrobe-service";
 import type { AuthenticatedUserDTO } from "@/types/auth";
 import type {
@@ -188,7 +189,10 @@ export async function getOfficeSnapshotService(
     }
   }
 
-  const wardrobeState = await computeTeamWardrobeState(teamId, todayIso);
+  const [wardrobeState, pendingPokes] = await Promise.all([
+    computeTeamWardrobeState(teamId, todayIso),
+    getUnreadOfficePokesService(user.id, teamId),
+  ]);
 
   const members: OfficeMemberDTO[] = users.map((member) => {
     const rawTasks = Array.from(tasksByMemberId.get(member.id)?.values() ?? []);
@@ -302,6 +306,8 @@ export async function getOfficeSnapshotService(
     canMarkAttendance: user.role !== UserRole.AUDITOR,
     canEditWardrobe:
       user.role !== UserRole.AUDITOR && currentUserWardrobe !== null,
+    canPokeMembers: user.role !== UserRole.AUDITOR,
+    pendingPokes,
     currentUserWardrobe,
     currentUserDeskProgress,
     weeklyHighlightMemberId: wardrobeState.weeklyHighlightMemberId,

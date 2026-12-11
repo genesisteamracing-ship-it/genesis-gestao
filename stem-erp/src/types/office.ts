@@ -213,6 +213,14 @@ export interface OfficeAttendanceDTO {
   justifiedAt?: string | null;
 }
 
+export interface OfficePokeDTO {
+  id: string;
+  senderId: string;
+  senderName: string;
+  recipientId: string;
+  createdAt: string;
+}
+
 export interface OfficeSnapshotDTO {
   teamId: string;
   teamName: string;
@@ -228,5 +236,7 @@ export interface OfficeSnapshotDTO {
   currentUserWardrobe?: WardrobeProgressDTO | null;
   currentUserDeskProgress?: DeskEvolutionProgressDTO | null;
   canEditWardrobe?: boolean;
+  canPokeMembers?: boolean;
+  pendingPokes?: OfficePokeDTO[];
   weeklyHighlightMemberId?: string | null;
 }
