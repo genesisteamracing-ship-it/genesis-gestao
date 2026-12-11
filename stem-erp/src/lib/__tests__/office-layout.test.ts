@@ -252,6 +252,76 @@ describe("office-layout & office-service rules", () => {
     assert.equal(deriveMemberStatus([]), "IDLE");
   });
 
+  it("aloca integrante na sala Design (PIT_DISPLAY) com rótulo, posição e filtros consistentes", () => {
+    const natan = makeMember({
+      id: "u-natan",
+      name: "Natan",
+      email: "natan@genesis.dev",
+      jobTitle: "Designer",
+      deliveryGroup: "PIT_DISPLAY",
+      status: "WORKING",
+      activeTask: makeTask({
+        id: "t-design",
+        title: "Identidade visual do Pit Display",
+        deliveryGroup: "PIT_DISPLAY",
+      }),
+      tasks: [
+        makeTask({
+          id: "t-design",
+          title: "Identidade visual do Pit Display",
+          deliveryGroup: "PIT_DISPLAY",
+        }),
+      ],
+    });
+
+    const layout = buildOfficeFloorplan([natan]);
+    const designZone = layout.zones.find((z) => z.id === "PIT_DISPLAY");
+    assert.ok(designZone);
+    assert.equal(designZone.label, "Design");
+    assert.equal(designZone.kind, "sector");
+    assert.equal(designZone.wing, "south");
+    assert.equal(designZone.deliveryGroup, "PIT_DISPLAY");
+    assert.equal(designZone.memberCount, 1);
+    assert.equal(designZone.activeCount, 1);
+    assert.equal(designZone.emptyDeskSlots.length, 1);
+
+    const natanPlacement = layout.placements.find(
+      (placement) => placement.member.id === "u-natan"
+    );
+    assert.ok(natanPlacement);
+    assert.equal(natanPlacement.zoneId, "PIT_DISPLAY");
+    assert.ok(
+      natanPlacement.x >= designZone.x &&
+        natanPlacement.x <= designZone.x + designZone.width
+    );
+    assert.ok(
+      natanPlacement.y >= designZone.y &&
+        natanPlacement.y <= designZone.y + designZone.height
+    );
+
+    const groups = groupMembersBySector([natan]);
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0].id, "PIT_DISPLAY");
+    assert.equal(groups[0].label, "Design");
+    assert.equal(groups[0].tone, "purple");
+
+    const bySector = filterOfficeMembers([natan], {
+      search: "",
+      sector: "PIT_DISPLAY",
+      status: "ALL",
+    });
+    assert.equal(bySector.length, 1);
+    assert.equal(bySector[0].id, "u-natan");
+
+    const bySearch = filterOfficeMembers([natan], {
+      search: "Design",
+      sector: "ALL",
+      status: "ALL",
+    });
+    assert.equal(bySearch.length, 1);
+    assert.equal(bySearch[0].id, "u-natan");
+  });
+
   it("extrai iniciais corretamente", () => {
     assert.equal(getMemberInitials("Marina Silva"), "MS");
     assert.equal(getMemberInitials("Lucas"), "LU");
