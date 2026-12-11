@@ -9,9 +9,21 @@ import {
   useReactFlow,
   type Node,
 } from "@xyflow/react";
-import { Building2, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Building2,
+  MapPin,
+  Maximize2,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { OfficeFloorplanLayout } from "@/lib/office-layout";
+import type {
+  OfficeLocationInfo,
+  OfficeMovementDirection,
+  OfficePosition,
+} from "@/lib/office-movement";
 import {
   OfficeMemberNode,
   type OfficeMemberNodeData,
@@ -29,6 +41,15 @@ type AnyOfficeNode = Node<
   OfficeWorldNodeData | OfficeRoomNodeData | OfficeMemberNodeData
 >;
 
+export interface OfficeCurrentUserMovement {
+  position: OfficePosition | null;
+  direction: OfficeMovementDirection;
+  isMoving: boolean;
+  isRoaming: boolean;
+  currentLocation: OfficeLocationInfo | null;
+  onResetPosition: () => void;
+}
+
 interface OfficeCanvasProps {
   floorplan: OfficeFloorplanLayout;
   filteredMemberIds: Set<string>;
@@ -42,6 +63,7 @@ interface OfficeCanvasProps {
   canEditWardrobe?: boolean;
   onOpenWardrobe?: () => void;
   onSelectMember: (memberId: string) => void;
+  currentUserMovement?: OfficeCurrentUserMovement;
 }
 
 function OfficeCanvasInner({
@@ -57,6 +79,7 @@ function OfficeCanvasInner({
   canEditWardrobe = false,
   onOpenWardrobe,
   onSelectMember,
+  currentUserMovement,
 }: OfficeCanvasProps) {
   const { zoomIn, zoomOut, fitView, setCenter } = useReactFlow();
 
@@ -95,21 +118,40 @@ function OfficeCanvasInner({
     const memberNodes: Array<Node<OfficeMemberNodeData>> =
       floorplan.placements.map((placement) => {
         const isSelected = placement.member.id === selectedMemberId;
+        const isCurrentUserWithMovement =
+          placement.member.isCurrentUser && Boolean(currentUserMovement?.position);
+        const nodePosition =
+          isCurrentUserWithMovement && currentUserMovement?.position
+            ? currentUserMovement.position
+            : { x: placement.x, y: placement.y };
+        const isRoaming = isCurrentUserWithMovement
+          ? Boolean(currentUserMovement?.isRoaming)
+          : false;
+        const isWalking = isCurrentUserWithMovement
+          ? Boolean(currentUserMovement?.isMoving)
+          : false;
+        const facing: OfficeMovementDirection = isCurrentUserWithMovement
+          ? (currentUserMovement?.direction ?? "down")
+          : "down";
+
         return {
           id: `member-${placement.member.id}`,
           type: "officeMember",
-          position: { x: placement.x, y: placement.y },
+          position: nodePosition,
           data: {
             member: placement.member,
             isSelected,
             isDimmed:
               hasActiveFilters && !filteredMemberIds.has(placement.member.id),
             isCelebrating: celebratingMemberIds?.has(placement.member.id) ?? false,
+            isRoaming,
+            isWalking,
+            facing,
             onSelect: onSelectMember,
           },
           draggable: false,
           selectable: true,
-          zIndex: isSelected ? 25 : 12,
+          zIndex: isRoaming ? 30 : isSelected ? 25 : 12,
         };
       });
 
@@ -123,6 +165,7 @@ function OfficeCanvasInner({
     canEditWardrobe,
     onOpenWardrobe,
     onSelectMember,
+    currentUserMovement,
   ]);
 
   React.useEffect(() => {
@@ -132,11 +175,22 @@ function OfficeCanvasInner({
     );
     if (!placement) return;
 
-    setCenter(placement.x + 68, placement.y + 54, {
+    const targetPos =
+      placement.member.isCurrentUser && currentUserMovement?.position
+        ? currentUserMovement.position
+        : { x: placement.x, y: placement.y };
+
+    setCenter(targetPos.x + 68, targetPos.y + 54, {
       zoom: 1.12,
       duration: 380,
     });
-  }, [selectedMemberId, focusRequestId, floorplan.placements, setCenter]);
+  }, [
+    selectedMemberId,
+    focusRequestId,
+    floorplan.placements,
+    currentUserMovement?.position,
+    setCenter,
+  ]);
 
   return (
     <div className="relative flex h-[540px] sm:h-[660px] lg:h-[740px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
@@ -150,13 +204,40 @@ function OfficeCanvasInner({
             <p className="text-xs sm:text-sm font-bold text-foreground truncate">
               Planta da Equipe — {teamName}
             </p>
-            <p className="text-[11px] font-medium text-muted-foreground">
-              {activeCount} em execução · {totalMembers} integrantes
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground truncate">
+              <span>
+                {activeCount} em execução · {totalMembers} integrantes
+              </span>
+              {currentUserMovement?.currentLocation && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    className="inline-flex items-center gap-1 font-semibold text-foreground"
+                    data-testid="office-current-location"
+                  >
+                    <MapPin className="h-3 w-3 shrink-0 text-primary" />
+                    <span>{currentUserMovement.currentLocation.label}</span>
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {currentUserMovement?.isRoaming && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-lg cursor-pointer"
+              onClick={currentUserMovement.onResetPosition}
+              aria-label="Voltar para minha mesa"
+              title="Voltar para minha mesa"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -222,6 +303,11 @@ function OfficeCanvasInner({
             color="color-mix(in srgb, var(--success) 25%, var(--border))"
           />
         </ReactFlow>
+        {currentUserMovement?.currentLocation && (
+          <span className="sr-only" aria-live="polite">
+            Localização atual: {currentUserMovement.currentLocation.label}
+          </span>
+        )}
       </div>
     </div>
   );

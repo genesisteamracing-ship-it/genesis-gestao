@@ -395,6 +395,15 @@ div[role="dialog"][data-state="closed"] {
   }
 }
 
+@keyframes officeWalkBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
 .office-anim-type-left {
   animation: officeTypeLeft 0.56s steps(2, end) infinite;
   animation-delay: var(--avatar-delay, 0ms);
@@ -460,6 +469,10 @@ div[role="dialog"][data-state="closed"] {
   animation-delay: var(--avatar-delay, 0ms);
 }
 
+.office-anim-walk {
+  animation: officeWalkBob 0.28s steps(2, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-anim-type-left,
   .office-anim-type-right,
@@ -472,7 +485,8 @@ div[role="dialog"][data-state="closed"] {
   .office-anim-sweat,
   .office-anim-celebrate,
   .office-anim-sparkle,
-  .office-anim-flame {
+  .office-anim-flame,
+  .office-anim-walk {
     animation: none !important;
     transition: none !important;
   }

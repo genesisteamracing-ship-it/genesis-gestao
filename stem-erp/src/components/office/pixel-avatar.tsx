@@ -7,6 +7,7 @@ import {
   getAvatarTraits,
   type PixelSemanticTone,
 } from "@/lib/office-layout";
+import type { OfficeMovementDirection } from "@/lib/office-movement";
 import type {
   AvatarCustomizationDTO,
   OfficeMemberStatus,
@@ -24,6 +25,8 @@ interface PixelAvatarProps {
   deliveryGroup: DeliveryGroup | null;
   status: OfficeMemberStatus;
   isCelebrating?: boolean;
+  isWalking?: boolean;
+  facing?: OfficeMovementDirection;
   customConfig?: AvatarCustomizationDTO | null;
   isWeeklyHighlight?: boolean;
   size?: number;
@@ -77,6 +80,8 @@ export function PixelAvatar({
   deliveryGroup,
   status,
   isCelebrating = false,
+  isWalking = false,
+  facing = "down",
   customConfig = null,
   isWeeklyHighlight = false,
   size = 48,
@@ -152,6 +157,8 @@ export function PixelAvatar({
       shapeRendering="crispEdges"
       aria-hidden="true"
       data-avatar-state={avatarState}
+      data-avatar-walking={isWalking ? "true" : "false"}
+      data-avatar-facing={facing}
       data-avatar-skin={visual.skinTone ?? "default"}
       data-avatar-hair={visual.hairStyle}
       data-avatar-eyewear={hasFullHelmet ? "covered" : visual.eyewear}
@@ -161,6 +168,8 @@ export function PixelAvatar({
       style={{ "--avatar-delay": `${animationDelayMs}ms` } as React.CSSProperties}
       className={`[--pixel-ink:var(--foreground)] dark:[--pixel-ink:var(--background)] ${
         isCelebrating ? "office-anim-celebrate " : ""
+      }${isWalking ? "office-anim-walk " : ""}${
+        facing === "left" ? "-scale-x-100 " : ""
       }${className ?? ""}`}
     >
       {/* Sombra ovalada no piso */}
