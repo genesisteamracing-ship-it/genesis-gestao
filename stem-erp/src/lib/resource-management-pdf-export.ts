@@ -30,16 +30,16 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2; // 186mm
 const CONTENT_BOTTOM = PAGE_HEIGHT - 16; // 281mm
 
 const COL_X = {
-  category: MARGIN_X + 1.5,
-  resource: MARGIN_X + 35,
-  plan: MARGIN_X + 100,
-  plannedRight: MARGIN_X + CONTENT_WIDTH - 1.5,
+  name: MARGIN_X + 2,
+  strategy: MARGIN_X + 74,
+  partnerOrMethod: MARGIN_X + 114,
+  amountRight: MARGIN_X + CONTENT_WIDTH - 2,
 } as const;
 
 const COL_WIDTH = {
-  category: 31.5,
-  resource: 63,
-  plan: 60,
+  name: 69,
+  strategy: 37,
+  partnerOrMethod: 44,
 } as const;
 
 function drawPageHeader(
@@ -100,13 +100,13 @@ function drawPageHeader(
   doc.setFont("helvetica", "bold");
   doc.setFontSize(6.5);
   doc.text(
-    isEn ? "RESOURCE PLAN" : "PLANO DE AQUISIÇÃO",
+    isEn ? "RESOURCE MANAGEMENT" : "GESTÃO DE RECURSOS",
     yellowCenterX,
     bannerY + 13,
     { align: "center" }
   );
 
-  // Metadados
+  // Metadados enxutos
   const metaY = bannerY + bannerH + 4.8;
   doc.setFontSize(7.8);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
@@ -117,26 +117,13 @@ function drawPageHeader(
   doc.text(data.scopeLabel, MARGIN_X + 12.5, metaY);
 
   doc.setFont("helvetica", "bold");
-  doc.text(isEn ? "Total Planned:" : "Total Previsto:", MARGIN_X + 74, metaY);
+  doc.text(isEn ? "Total:" : "Total:", MARGIN_X + 86, metaY);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandNavy);
-  doc.text(
-    formatCurrencyBRL(data.totalPlannedCents),
-    MARGIN_X + (isEn ? 98 : 96),
-    metaY
-  );
+  doc.text(formatCurrencyBRL(data.totalPlannedCents), MARGIN_X + 96, metaY);
 
-  doc.setFont("helvetica", "bold");
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
   doc.text(
-    `${data.categoryCount} ${
-      isEn
-        ? data.categoryCount === 1
-          ? "category"
-          : "categories"
-        : data.categoryCount === 1
-          ? "categoria"
-          : "categorias"
-    } • ${data.resourceCount} ${
+    `${data.resourceCount} ${
       isEn
         ? data.resourceCount === 1
           ? "resource"
@@ -150,48 +137,33 @@ function drawPageHeader(
     { align: "right" }
   );
 
-  // Barra da seção
-  const sectionY = metaY + 3.2;
-  const sectionH = 6.2;
+  // Cabeçalho da tabela: NOME | ESTRATÉGIA | PARCEIRO OU MÉTODO | VALOR
+  const tableHeaderY = metaY + 4;
+  const tableHeaderH = 7;
   doc.setFillColor(...RESOURCE_MANAGEMENT_PDF_COLORS.sectionBarBg);
-  doc.rect(MARGIN_X, sectionY, CONTENT_WIDTH, sectionH, "F");
+  doc.rect(MARGIN_X, tableHeaderY, CONTENT_WIDTH, tableHeaderH, "F");
 
+  const headerTextY = tableHeaderY + 4.7;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
+  doc.setFontSize(8);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue);
-  doc.text(
-    isEn
-      ? "Acquisition Plan by Category and Strategy"
-      : "Plano de Aquisição por Categoria e Estratégia",
-    MARGIN_X + 2,
-    sectionY + 4.4,
-    { align: "left" }
-  );
 
-  // Cabeçalho das colunas
-  const colHeaderY = sectionY + sectionH + 4.4;
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.8);
-  doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
-
-  doc.text(isEn ? "Category" : "Categoria", COL_X.category, colHeaderY, {
-    align: "left",
-  });
-  doc.text(isEn ? "Resource" : "Recurso", COL_X.resource, colHeaderY, {
+  doc.text(isEn ? "NAME" : "NOME", COL_X.name, headerTextY, { align: "left" });
+  doc.text(isEn ? "STRATEGY" : "ESTRATÉGIA", COL_X.strategy, headerTextY, {
     align: "left",
   });
   doc.text(
-    isEn ? "Strategy & Acquisition Plan" : "Estratégia e Plano de Aquisição",
-    COL_X.plan,
-    colHeaderY,
+    isEn ? "PARTNER OR METHOD" : "PARCEIRO OU MÉTODO",
+    COL_X.partnerOrMethod,
+    headerTextY,
     { align: "left" }
   );
-  doc.text(isEn ? "Planned" : "Previsto", COL_X.plannedRight, colHeaderY, {
+  doc.text(isEn ? "AMOUNT" : "VALOR", COL_X.amountRight, headerTextY, {
     align: "right",
   });
 
-  const headerBottomY = colHeaderY + 1.8;
-  doc.setDrawColor(...RESOURCE_MANAGEMENT_PDF_COLORS.dividerLine);
+  const headerBottomY = tableHeaderY + tableHeaderH;
+  doc.setDrawColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue);
   doc.setLineWidth(0.35);
   doc.line(MARGIN_X, headerBottomY, MARGIN_X + CONTENT_WIDTH, headerBottomY);
 
@@ -203,92 +175,43 @@ function measureRow(
   row: ResourceManagementRow
 ): {
   height: number;
-  categoryLines: string[];
-  primaryLines: string[];
-  secondaryLines: string[];
+  nameLines: string[];
   strategyLines: string[];
-  planLines: string[];
+  partnerLines: string[];
 } {
-  if (row.kind === "CATEGORY_HEADER" || row.kind === "STRATEGY_SUMMARY_HEADER") {
+  if (row.kind === "FINAL_TOTAL") {
     return {
-      height: 7.0,
-      categoryLines: [],
-      primaryLines: [row.resourcePrimary],
-      secondaryLines: row.resourceSecondary ? [row.resourceSecondary] : [],
+      height: 7.8,
+      nameLines: [row.name],
       strategyLines: [],
-      planLines: [],
-    };
-  }
-
-  if (
-    row.kind === "CATEGORY_SUBTOTAL" ||
-    row.kind === "STRATEGY_SUMMARY_ROW" ||
-    row.kind === "FINAL_TOTAL"
-  ) {
-    return {
-      height: row.kind === "FINAL_TOTAL" ? 7.6 : 6.4,
-      categoryLines: [],
-      primaryLines: [row.resourcePrimary],
-      secondaryLines: [],
-      strategyLines: row.strategyLabel ? [row.strategyLabel] : [],
-      planLines: [],
+      partnerLines: [],
     };
   }
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
-  const categoryLines = doc.splitTextToSize(
-    row.categoryLabel,
-    COL_WIDTH.category
-  ) as string[];
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.6);
-  const primaryLines = doc.splitTextToSize(
-    row.resourcePrimary,
-    COL_WIDTH.resource
-  ) as string[];
+  doc.setFontSize(7.8);
+  const nameLines = doc.splitTextToSize(row.name, COL_WIDTH.name) as string[];
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.8);
-  const secondaryLines = row.resourceSecondary
-    ? (doc.splitTextToSize(
-        row.resourceSecondary,
-        COL_WIDTH.resource
-      ) as string[])
-    : [];
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.3);
+  doc.setFontSize(7.6);
   const strategyLines = doc.splitTextToSize(
     row.strategyLabel,
-    COL_WIDTH.plan
+    COL_WIDTH.strategy
   ) as string[];
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.9);
-  const planLines = doc.splitTextToSize(
-    row.acquisitionPlan,
-    COL_WIDTH.plan
+  const partnerLines = doc.splitTextToSize(
+    row.partnerOrMethod,
+    COL_WIDTH.partnerOrMethod
   ) as string[];
 
-  const categoryHeight = categoryLines.length * 3.3 + 3.2;
-  const resourceHeight =
-    primaryLines.length * 3.5 + secondaryLines.length * 3.1;
-  const planHeight = strategyLines.length * 3.4 + planLines.length * 3.1;
-  const height = Math.max(
-    8.8,
-    Math.max(categoryHeight, resourceHeight, planHeight) + 2.8
+  const maxLines = Math.max(
+    nameLines.length,
+    strategyLines.length,
+    partnerLines.length
   );
+  const height = Math.max(7.6, maxLines * 3.6 + 3.2);
 
-  return {
-    height,
-    categoryLines,
-    primaryLines,
-    secondaryLines,
-    strategyLines,
-    planLines,
-  };
+  return { height, nameLines, strategyLines, partnerLines };
 }
 
 function drawRow(
@@ -298,96 +221,29 @@ function drawRow(
   rowIndex: number,
   measured: ReturnType<typeof measureRow>
 ): void {
-  const {
-    height,
-    categoryLines,
-    primaryLines,
-    secondaryLines,
-    strategyLines,
-    planLines,
-  } = measured;
+  const { height, nameLines, strategyLines, partnerLines } = measured;
 
-  if (row.kind === "CATEGORY_HEADER" || row.kind === "STRATEGY_SUMMARY_HEADER") {
-    doc.setFillColor(...RESOURCE_MANAGEMENT_PDF_COLORS.sectionBarBg);
+  if (row.kind === "FINAL_TOTAL") {
+    doc.setFillColor(...RESOURCE_MANAGEMENT_PDF_COLORS.finalBalanceBg);
     doc.rect(MARGIN_X, y, CONTENT_WIDTH, height, "F");
 
     doc.setDrawColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue);
-    doc.setLineWidth(0.3);
+    doc.setLineWidth(0.4);
     doc.line(MARGIN_X, y + height, MARGIN_X + CONTENT_WIDTH, y + height);
 
     const baselineY = y + height / 2 + 1.2;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue);
-    doc.text(row.resourcePrimary, COL_X.category, baselineY, { align: "left" });
-
-    if (row.resourceSecondary) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.1);
-      doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textSecondary);
-      doc.text(row.resourceSecondary, COL_X.plannedRight, baselineY, {
-        align: "right",
-      });
-    }
-    return;
-  }
-
-  if (
-    row.kind === "CATEGORY_SUBTOTAL" ||
-    row.kind === "STRATEGY_SUMMARY_ROW" ||
-    row.kind === "FINAL_TOTAL"
-  ) {
-    if (row.kind === "FINAL_TOTAL") {
-      doc.setFillColor(...RESOURCE_MANAGEMENT_PDF_COLORS.finalBalanceBg);
-    } else if (row.kind === "CATEGORY_SUBTOTAL") {
-      doc.setFillColor(...RESOURCE_MANAGEMENT_PDF_COLORS.dailyBalanceBg);
-    } else {
-      const bg =
-        rowIndex % 2 === 0
-          ? RESOURCE_MANAGEMENT_PDF_COLORS.rowEvenBg
-          : RESOURCE_MANAGEMENT_PDF_COLORS.rowOddBg;
-      doc.setFillColor(...bg);
-    }
-    doc.rect(MARGIN_X, y, CONTENT_WIDTH, height, "F");
-
-    doc.setDrawColor(
-      ...(row.kind === "FINAL_TOTAL"
-        ? RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue
-        : RESOURCE_MANAGEMENT_PDF_COLORS.dividerLine)
-    );
-    doc.setLineWidth(row.kind === "FINAL_TOTAL" ? 0.4 : 0.2);
-    doc.line(MARGIN_X, y + height, MARGIN_X + CONTENT_WIDTH, y + height);
-
-    const baselineY = y + height / 2 + 1.1;
-    doc.setFont(
-      "helvetica",
-      row.kind === "FINAL_TOTAL" || row.kind === "STRATEGY_SUMMARY_ROW"
-        ? "bold"
-        : "normal"
-    );
-    doc.setFontSize(row.kind === "FINAL_TOTAL" ? 8 : 7.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
+    doc.text(row.name, COL_X.name, baselineY, { align: "left" });
 
-    const leftX =
-      row.kind === "STRATEGY_SUMMARY_ROW" ? COL_X.category : COL_X.resource;
-    doc.text(row.resourcePrimary, leftX, baselineY, { align: "left" });
-
-    if (row.strategyLabel) {
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.2);
-      doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textSecondary);
-      doc.text(row.strategyLabel, COL_X.plan, baselineY, { align: "left" });
-    }
-
-    doc.setFont("helvetica", "bold");
     doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.positiveValue);
-    doc.text(row.plannedFormatted, COL_X.plannedRight, baselineY, {
+    doc.text(row.amountFormatted, COL_X.amountRight, baselineY, {
       align: "right",
     });
     return;
   }
 
-  // Linha de recurso
   const bg =
     rowIndex % 2 === 0
       ? RESOURCE_MANAGEMENT_PDF_COLORS.rowEvenBg
@@ -399,69 +255,41 @@ function drawRow(
   doc.setLineWidth(0.2);
   doc.line(MARGIN_X, y + height, MARGIN_X + CONTENT_WIDTH, y + height);
 
-  const firstBaselineY = y + 4.1;
+  const firstBaselineY = y + 4.4;
 
-  // Categoria + código
+  // NOME
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.2);
+  doc.setFontSize(7.8);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
-  categoryLines.forEach((line, idx) => {
-    doc.text(line, COL_X.category, firstBaselineY + idx * 3.3, {
-      align: "left",
-    });
+  nameLines.forEach((line, idx) => {
+    doc.text(line, COL_X.name, firstBaselineY + idx * 3.6, { align: "left" });
   });
 
-  doc.setFont("courier", "bold");
-  doc.setFontSize(6.6);
-  doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandNavy);
-  doc.text(
-    row.code,
-    COL_X.category,
-    firstBaselineY + categoryLines.length * 3.3,
-    { align: "left" }
-  );
-
-  // Recurso (título + subtítulo)
-  doc.setFont("helvetica", "bold");
+  // ESTRATÉGIA
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(7.6);
-  doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
-  primaryLines.forEach((line, idx) => {
-    doc.text(line, COL_X.resource, firstBaselineY + idx * 3.5, {
-      align: "left",
-    });
-  });
-
-  if (secondaryLines.length > 0) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.8);
-    doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textSecondary);
-    const secStartY = firstBaselineY + primaryLines.length * 3.5;
-    secondaryLines.forEach((line, idx) => {
-      doc.text(line, COL_X.resource, secStartY + idx * 3.1, { align: "left" });
-    });
-  }
-
-  // Estratégia + Plano de Aquisição (destaque em Azul Gênesis)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.3);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.brandBlue);
   strategyLines.forEach((line, idx) => {
-    doc.text(line, COL_X.plan, firstBaselineY + idx * 3.4, { align: "left" });
+    doc.text(line, COL_X.strategy, firstBaselineY + idx * 3.6, {
+      align: "left",
+    });
   });
 
+  // PARCEIRO OU MÉTODO
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(6.9);
+  doc.setFontSize(7.6);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.textPrimary);
-  const planStartY = firstBaselineY + strategyLines.length * 3.4;
-  planLines.forEach((line, idx) => {
-    doc.text(line, COL_X.plan, planStartY + idx * 3.1, { align: "left" });
+  partnerLines.forEach((line, idx) => {
+    doc.text(line, COL_X.partnerOrMethod, firstBaselineY + idx * 3.6, {
+      align: "left",
+    });
   });
 
-  // Valor Previsto
+  // VALOR
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.8);
   doc.setTextColor(...RESOURCE_MANAGEMENT_PDF_COLORS.positiveValue);
-  doc.text(row.plannedFormatted, COL_X.plannedRight, firstBaselineY, {
+  doc.text(row.amountFormatted, COL_X.amountRight, firstBaselineY, {
     align: "right",
   });
 }
@@ -505,7 +333,7 @@ function drawPageFooter(
 
 /**
  * Gera e dispara o download do Relatório de Gestão de Recursos em PDF (A4 Retrato),
- * detalhando por categoria cada recurso e o respectivo plano de aquisição (estratégia + método/patrocinador).
+ * com tabela direta: NOME | ESTRATÉGIA | PARCEIRO OU MÉTODO | VALOR.
  */
 export async function exportResourceManagementToPdf({
   resources,
@@ -538,8 +366,6 @@ export async function exportResourceManagementToPdf({
   if (isEn) {
     const dynamicTexts: Array<string | undefined> = resources.flatMap((r) => [
       r.resourceName,
-      r.categoryName,
-      r.allocatedTo,
       r.ownFundsMethodName ?? undefined,
     ]);
     if (seasonLabel) {
@@ -549,7 +375,7 @@ export async function exportResourceManagementToPdf({
     const translated = await translatePdfTexts(dynamicTexts, {
       locale: resolvedLocale,
       context:
-        "Resource Management PDF (resource categories, names, owners, and own funds acquisition methods)",
+        "Resource Management PDF (resource names and own funds acquisition methods)",
     });
     translationFallback = translated.usedFallback;
     translationFallbackReason = translated.reason;
@@ -558,16 +384,6 @@ export async function exportResourceManagementToPdf({
       ...r,
       resourceName: resolveTranslatedPdfText(
         r.resourceName,
-        translated.translations,
-        resolvedLocale
-      ),
-      categoryName: resolveTranslatedPdfText(
-        r.categoryName,
-        translated.translations,
-        resolvedLocale
-      ),
-      allocatedTo: resolveTranslatedPdfText(
-        r.allocatedTo,
         translated.translations,
         resolvedLocale
       ),
@@ -623,13 +439,8 @@ export async function exportResourceManagementToPdf({
 
     drawRow(doc, row, cursorY, visualIndex, measured);
     cursorY += measured.height;
-    if (row.kind === "RESOURCE" || row.kind === "STRATEGY_SUMMARY_ROW") {
+    if (row.kind === "RESOURCE") {
       visualIndex += 1;
-    } else if (
-      row.kind === "CATEGORY_HEADER" ||
-      row.kind === "STRATEGY_SUMMARY_HEADER"
-    ) {
-      visualIndex = 0;
     }
   }
 

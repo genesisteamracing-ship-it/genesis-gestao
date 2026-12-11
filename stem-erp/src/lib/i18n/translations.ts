@@ -181,7 +181,8 @@ export const PT_TO_EN_DICTIONARY: Readonly<Record<string, string>> = {
 
   "Compra Direta": "Own Funds",
   "Patrocínio Financeiro": "Financial Sponsorship",
-  "Permuta / Parceria Técnica": "Barter / Technical Partnership",
+  Permuta: "Barter",
+  "Permuta / Parceria Técnica": "Barter",
   "Recursos Próprios": "Own Funds",
   "Recursos Próprios / Rifa": "Own Funds",
   "Método (Recursos Próprios)": "Method (Own Funds)",
