@@ -126,6 +126,16 @@ export const officeDeskNodeStyles = tv({
       },
       false: {},
     },
+    poked: {
+      true: {
+        speechBubble:
+          "border-primary bg-primary text-primary-foreground shadow-md opacity-100",
+        speechTail: "border-primary bg-primary",
+        selectionRing:
+          "border-primary bg-primary/15 opacity-100 animate-pulse shadow-sm",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
     status: "IDLE",
@@ -133,6 +143,7 @@ export const officeDeskNodeStyles = tv({
     dimmed: false,
     celebrating: false,
     roaming: false,
+    poked: false,
   },
 });
 
@@ -190,3 +201,46 @@ export const officeStatusSquareStyles = tv({
     status: "IDLE",
   },
 });
+
+export const officePokeButtonStyles = tv({
+  base: "inline-flex items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-xs transition-all cursor-pointer hover:border-primary/60 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50",
+  variants: {
+    size: {
+      node: "h-6 w-6",
+      list: "h-7 w-7",
+    },
+    visible: {
+      always: "opacity-100",
+      hover:
+        "opacity-0 group-hover/node:opacity-100 group-focus-within/node:opacity-100 focus-visible:opacity-100",
+    },
+    cooldown: {
+      true: "border-border/70 bg-muted text-muted-foreground",
+      false: {},
+    },
+  },
+  defaultVariants: {
+    size: "node",
+    visible: "hover",
+    cooldown: false,
+  },
+});
+
+export type OfficePokeButtonVariants = VariantProps<
+  typeof officePokeButtonStyles
+>;
+
+export const officePokeBannerStyles = tv({
+  slots: {
+    list: "space-y-2",
+    item: "flex items-center justify-between gap-3 rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2.5 text-foreground shadow-2xs",
+    content: "flex items-center gap-2.5 min-w-0",
+    icon: "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary",
+    message: "text-xs sm:text-sm font-semibold text-foreground truncate",
+    actions: "flex items-center gap-1 shrink-0",
+  },
+});
+
+export type OfficePokeBannerVariants = VariantProps<
+  typeof officePokeBannerStyles
+>;

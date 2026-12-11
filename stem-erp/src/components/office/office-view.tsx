@@ -5,25 +5,36 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  Hand,
   List,
   Loader2,
   RefreshCw,
   UserCheck,
   Users,
 } from "lucide-react";
+import type {
+  OfficeAcknowledgePokesActionResult,
+  OfficePendingPokesActionResult,
+  OfficePokeActionResult,
+} from "@/actions/office-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DELIVERY_GROUP_SHORT_LABELS } from "@/lib/constants";
-import type { OfficeSnapshotDTO } from "@/types/office";
+import type { OfficeMemberDTO, OfficeSnapshotDTO } from "@/types/office";
 import { AvatarWardrobeDialog } from "./avatar-wardrobe-dialog";
 import { OfficeCanvas } from "./office-canvas";
 import { OfficeHudPanel } from "./office-hud-panel";
 import { PixelStreakFlame } from "./office-pixel-props";
-import { officeStatusBadgeStyles } from "./office-styles";
+import { OfficePokeBanner } from "./office-poke-banner";
+import {
+  officePokeButtonStyles,
+  officeStatusBadgeStyles,
+} from "./office-styles";
 import { PixelAvatar } from "./pixel-avatar";
 import { useOffice } from "./use-office";
 import { useOfficeKeyboardMovement } from "./use-office-keyboard-movement";
+import { useOfficePoke } from "./use-office-poke";
 
 const STATUS_LABELS = {
   WORKING: "Em execução",
@@ -47,7 +58,13 @@ export interface OfficeViewProps {
     alreadyMarked?: boolean;
     error?: string;
   }>;
+  onSendPoke?: (recipientId: string) => Promise<OfficePokeActionResult>;
+  onFetchPendingPokes?: () => Promise<OfficePendingPokesActionResult>;
+  onAcknowledgePokes?: (
+    pokeIds: string[]
+  ) => Promise<OfficeAcknowledgePokesActionResult>;
   pollIntervalMs?: number;
+  pokePollIntervalMs?: number;
   celebrationDurationMs?: number;
 }
 
@@ -57,7 +74,11 @@ export function OfficeView({
   isLoadingInitial = false,
   onRefresh,
   onMarkAttendance,
+  onSendPoke,
+  onFetchPendingPokes,
+  onAcknowledgePokes,
   pollIntervalMs = 30000,
+  pokePollIntervalMs,
   celebrationDurationMs,
 }: OfficeViewProps) {
   const office = useOffice({
@@ -69,6 +90,25 @@ export function OfficeView({
     pollIntervalMs,
     celebrationDurationMs,
   });
+
+  const canPokeMembers = office.snapshot?.canPokeMembers !== false;
+
+  const poke = useOfficePoke({
+    currentUserId: office.snapshot?.currentUserId ?? null,
+    canPokeMembers,
+    initialPendingPokes: office.snapshot?.pendingPokes,
+    onSendPoke,
+    onFetchPendingPokes,
+    onAcknowledgePokes,
+    pollIntervalMs: pokePollIntervalMs ?? (pollIntervalMs === 0 ? 0 : undefined),
+  });
+
+  const handlePokeMember = React.useCallback(
+    (member: OfficeMemberDTO) => {
+      void poke.sendPoke({ id: member.id, name: member.name });
+    },
+    [poke]
+  );
 
   const [isWardrobeOpen, setIsWardrobeOpen] = React.useState(false);
 
@@ -292,6 +332,13 @@ export function OfficeView({
         </div>
       </div>
 
+      {/* Notificações de cutucadas recebidas */}
+      <OfficePokeBanner
+        pokes={poke.incomingPokes}
+        onDismiss={poke.dismissIncomingPoke}
+        onFocusSender={(senderId) => office.selectMember(senderId, true)}
+      />
+
       {/* Layout Principal: Escritório + HUD Lateral */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px] items-start">
         <div className="min-w-0">
@@ -300,6 +347,11 @@ export function OfficeView({
               floorplan={office.floorplan}
               filteredMemberIds={office.filteredMemberIds}
               celebratingMemberIds={office.celebratingMemberIds}
+              pokedSenderIds={poke.highlightedSenderIds}
+              pokingMemberIds={poke.pokingMemberIds}
+              isMemberPokeCooldown={poke.isMemberOnCooldown}
+              canPokeMembers={canPokeMembers}
+              onPokeMember={handlePokeMember}
               hasActiveFilters={office.hasActiveFilters}
               selectedMemberId={office.selectedMemberId}
               focusRequestId={office.focusRequestId}
@@ -316,59 +368,87 @@ export function OfficeView({
               {office.filteredMembers.map((member) => {
                 const isSelected = office.selectedMemberId === member.id;
                 const isCelebrating = office.celebratingMemberIds.has(member.id);
+                const isPoking = poke.isMemberPoking(member.id);
+                const isOnCooldown = poke.isMemberOnCooldown(member.id);
                 return (
-                  <button
+                  <div
                     key={member.id}
-                    type="button"
-                    onClick={() => office.selectMember(member.id, false)}
-                    className={`flex items-start gap-3 rounded-2xl border bg-card p-4 text-left shadow-xs transition-all cursor-pointer ${
+                    className={`relative flex items-start gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-all ${
                       isSelected
                         ? "border-primary ring-2 ring-primary/30"
                         : "border-border hover:border-primary/40"
                     }`}
                   >
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/50">
-                      <PixelAvatar
-                        seed={member.id}
-                        deliveryGroup={member.deliveryGroup}
-                        status={member.status}
-                        isCelebrating={isCelebrating}
-                        customConfig={member.avatarConfig ?? null}
-                        isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
-                        size={40}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="text-sm font-bold text-foreground truncate">
-                            {member.name}
-                          </p>
-                          <PixelStreakFlame streakDays={member.streakDays ?? 0} />
-                        </div>
-                        <span
-                          className={officeStatusBadgeStyles({
-                            status: member.status,
-                          })}
-                        >
-                          {isCelebrating
-                            ? "Concluída! +20 pts"
-                            : STATUS_LABELS[member.status]}
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => office.selectMember(member.id, false)}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left cursor-pointer focus-visible:outline-none"
+                    >
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-muted/50">
+                        <PixelAvatar
+                          seed={member.id}
+                          deliveryGroup={member.deliveryGroup}
+                          status={member.status}
+                          isCelebrating={isCelebrating}
+                          customConfig={member.avatarConfig ?? null}
+                          isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
+                          size={40}
+                        />
                       </div>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {member.deliveryGroup
-                          ? DELIVERY_GROUP_SHORT_LABELS[member.deliveryGroup]
-                          : "Geral"}
-                        {member.jobTitle ? ` · ${member.jobTitle}` : ""}
-                      </p>
-                      <p className="pt-1 text-xs font-semibold text-foreground truncate">
-                        {member.activeTask
-                          ? member.activeTask.title
-                          : "Nenhuma tarefa em execução"}
-                      </p>
-                    </div>
-                  </button>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="text-sm font-bold text-foreground truncate">
+                              {member.name}
+                            </p>
+                            <PixelStreakFlame streakDays={member.streakDays ?? 0} />
+                          </div>
+                          <span
+                            className={officeStatusBadgeStyles({
+                              status: member.status,
+                            })}
+                          >
+                            {isCelebrating
+                              ? "Concluída! +20 pts"
+                              : STATUS_LABELS[member.status]}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">
+                          {member.deliveryGroup
+                            ? DELIVERY_GROUP_SHORT_LABELS[member.deliveryGroup]
+                            : "Geral"}
+                          {member.jobTitle ? ` · ${member.jobTitle}` : ""}
+                        </p>
+                        <p className="pt-1 text-xs font-semibold text-foreground truncate">
+                          {member.activeTask
+                            ? member.activeTask.title
+                            : "Nenhuma tarefa em execução"}
+                        </p>
+                      </div>
+                    </button>
+
+                    {canPokeMembers && !member.isCurrentUser && (
+                      <button
+                        type="button"
+                        onClick={() => handlePokeMember(member)}
+                        disabled={isPoking || isOnCooldown}
+                        aria-label={`Cutucar ${member.name}`}
+                        title={`Cutucar ${member.name}`}
+                        className={officePokeButtonStyles({
+                          size: "list",
+                          visible: "always",
+                          cooldown: isOnCooldown,
+                          className: "shrink-0 self-center",
+                        })}
+                      >
+                        {isPoking ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Hand className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -382,6 +462,10 @@ export function OfficeView({
           canAccessTasks={office.snapshot.canAccessTasks}
           canEditWardrobe={canEditWardrobe}
           onOpenWardrobe={canEditWardrobe ? handleOpenWardrobe : undefined}
+          canPokeMembers={canPokeMembers}
+          isMemberPoking={poke.isMemberPoking}
+          getMemberPokeCooldownSeconds={poke.getCooldownSeconds}
+          onPokeMember={handlePokeMember}
           search={office.search}
           onSearchChange={office.setSearch}
           sectorFilter={office.sectorFilter}

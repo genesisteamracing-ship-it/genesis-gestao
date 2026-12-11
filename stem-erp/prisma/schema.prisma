@@ -110,6 +110,7 @@ model Team {
   customHolidays     CustomHoliday[]
   wardrobePurchases  AvatarWardrobePurchase[]
   engineeringWheels  EngineeringWheel[]
+  officePokes        OfficePoke[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -242,6 +243,8 @@ model User {
   avatarConfig           UserAvatarConfig?
   wardrobePurchases      AvatarWardrobePurchase[]
   createdRecurringMilestones RecurringSectorMilestone[] @relation("RecurringMilestoneCreator")
+  sentOfficePokes        OfficePoke[]     @relation("OfficePokeSender")
+  receivedOfficePokes    OfficePoke[]     @relation("OfficePokeRecipient")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -1038,4 +1041,23 @@ model EngineeringWheelReading {
   rpm         Float
 
   @@index([wheelId, timeSeconds])
+}
+
+// ============================================================================
+// MÓDULO: ESCRITÓRIO VIRTUAL — CUTUCADAS (POKES) ENTRE INTEGRANTES
+// ============================================================================
+
+model OfficePoke {
+  id          String    @id @default(cuid())
+  teamId      String
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User      @relation("OfficePokeSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User      @relation("OfficePokeRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+
+  @@index([teamId, recipientId, readAt, createdAt])
+  @@index([teamId, senderId, recipientId, createdAt])
 }

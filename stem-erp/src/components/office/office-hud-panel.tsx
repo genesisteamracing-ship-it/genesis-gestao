@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  Hand,
+  Loader2,
   Search,
   Users,
   X,
@@ -53,6 +55,10 @@ interface OfficeHudPanelProps {
   canAccessTasks: boolean;
   canEditWardrobe?: boolean;
   onOpenWardrobe?: () => void;
+  canPokeMembers?: boolean;
+  isMemberPoking?: (memberId: string) => boolean;
+  getMemberPokeCooldownSeconds?: (memberId: string) => number;
+  onPokeMember?: (member: OfficeMemberDTO) => void;
   search: string;
   onSearchChange: (value: string) => void;
   sectorFilter: DeliveryGroup | "ALL";
@@ -77,6 +83,10 @@ export function OfficeHudPanel({
   canAccessTasks,
   canEditWardrobe = false,
   onOpenWardrobe,
+  canPokeMembers = false,
+  isMemberPoking,
+  getMemberPokeCooldownSeconds,
+  onPokeMember,
   search,
   onSearchChange,
   sectorFilter,
@@ -235,6 +245,40 @@ export function OfficeHudPanel({
                 Abrir Vestiário
               </Button>
             )}
+
+            {!selectedMember.isCurrentUser &&
+              canPokeMembers &&
+              onPokeMember && (() => {
+                const isPokingSelected =
+                  isMemberPoking?.(selectedMember.id) ?? false;
+                const cooldownSeconds =
+                  getMemberPokeCooldownSeconds?.(selectedMember.id) ?? 0;
+                const isOnCooldown = cooldownSeconds > 0;
+                return (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPokingSelected || isOnCooldown}
+                    onClick={() => onPokeMember(selectedMember)}
+                    aria-label={`Cutucar ${selectedMember.name}`}
+                    className="h-8 w-full gap-1.5 text-xs font-semibold cursor-pointer"
+                  >
+                    {isPokingSelected ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Hand className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {isPokingSelected
+                        ? "Cutucando..."
+                        : isOnCooldown
+                          ? `Cutucado (${cooldownSeconds}s)`
+                          : "Cutucar"}
+                    </span>
+                  </Button>
+                );
+              })()}
 
             {/* Tarefas do integrante (apenas Responsável R) */}
             <div className="space-y-1.5">
