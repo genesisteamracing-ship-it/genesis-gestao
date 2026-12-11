@@ -4,6 +4,7 @@ import * as React from "react";
 import type { Node, NodeProps } from "@xyflow/react";
 import { AlertTriangle, Coffee, Pencil, Sparkles } from "lucide-react";
 import { getAvatarAnimationDelayMs } from "@/lib/office-layout";
+import type { OfficeMovementDirection } from "@/lib/office-movement";
 import type { OfficeMemberDTO } from "@/types/office";
 import {
   PixelStreakFlame,
@@ -18,6 +19,9 @@ export type OfficeMemberNodeData = {
   isSelected: boolean;
   isDimmed: boolean;
   isCelebrating?: boolean;
+  isRoaming?: boolean;
+  isWalking?: boolean;
+  facing?: OfficeMovementDirection;
   onSelect: (memberId: string) => void;
 };
 
@@ -40,6 +44,9 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
     isSelected,
     isDimmed,
     isCelebrating = false,
+    isRoaming = false,
+    isWalking = false,
+    facing = "down",
     onSelect,
   } = data;
   const styles = officeDeskNodeStyles({
@@ -47,6 +54,7 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
     selected: isSelected,
     dimmed: isDimmed,
     celebrating: isCelebrating,
+    roaming: isRoaming,
   });
 
   const isActive = member.status === "WORKING" || member.status === "OVERDUE";
@@ -72,6 +80,10 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
       className={styles.card()}
       aria-label={`${member.name} — ${bubbleLabel}`}
       aria-pressed={isSelected}
+      data-member-id={member.id}
+      data-member-roaming={isRoaming ? "true" : "false"}
+      data-member-walking={isWalking ? "true" : "false"}
+      data-member-facing={facing}
     >
       {/* Balão de fala/alerta estilo quadrinhos acima da cabeça */}
       <div className={styles.speechBubble()} title={bubbleLabel}>
@@ -98,41 +110,51 @@ export const OfficeMemberNode = React.memo(function OfficeMemberNode({
         <span className={styles.selectionRing()} aria-hidden="true" />
 
         {/* Encosto da cadeira ergonômica evoluindo conforme o nível */}
-        <PixelWorkstationChair
-          level={member.deskLevel ?? 1}
-          sectorAccent={
-            member.deliveryGroup
-              ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
-              : "var(--primary)"
-          }
-          className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 opacity-90"
-        />
+        {!isRoaming && (
+          <PixelWorkstationChair
+            level={member.deskLevel ?? 1}
+            sectorAccent={
+              member.deliveryGroup
+                ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
+                : "var(--primary)"
+            }
+            className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 opacity-90"
+          />
+        )}
 
-        <div className="relative -mt-5 z-10 transition-transform duration-150 group-hover:-translate-y-0.5">
+        <div
+          className={`relative z-10 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+            isRoaming ? "mt-2" : "-mt-5"
+          }`}
+        >
           <PixelAvatar
             seed={member.id}
             deliveryGroup={member.deliveryGroup}
             status={member.status}
             isCelebrating={isCelebrating}
+            isWalking={isWalking}
+            facing={facing}
             customConfig={member.avatarConfig ?? null}
             isWeeklyHighlight={Boolean(member.isWeeklyHighlight)}
             size={48}
           />
         </div>
 
-        <PixelWorkstationDesk
-          isActive={isActive}
-          isOverdue={isOverdue}
-          isCelebrating={isCelebrating}
-          level={member.deskLevel ?? 1}
-          sectorAccent={
-            member.deliveryGroup
-              ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
-              : "var(--primary)"
-          }
-          animationDelayMs={animationDelayMs}
-          className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20"
-        />
+        {!isRoaming && (
+          <PixelWorkstationDesk
+            isActive={isActive}
+            isOverdue={isOverdue}
+            isCelebrating={isCelebrating}
+            level={member.deskLevel ?? 1}
+            sectorAccent={
+              member.deliveryGroup
+                ? (SECTOR_ACCENT_VAR[member.deliveryGroup] ?? "var(--primary)")
+                : "var(--primary)"
+            }
+            animationDelayMs={animationDelayMs}
+            className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20"
+          />
+        )}
       </div>
 
       {/* Plaqueta estilo RPG nos pés com papel RACI + Nome + Streak */}

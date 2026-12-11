@@ -118,12 +118,21 @@ export const officeDeskNodeStyles = tv({
       },
       false: {},
     },
+    roaming: {
+      true: {
+        selectionRing:
+          "border-primary/60 bg-primary/10 opacity-100 shadow-xs",
+        nameTag: "border-primary/70 ring-1 ring-primary/35",
+      },
+      false: {},
+    },
   },
   defaultVariants: {
     status: "IDLE",
     selected: false,
     dimmed: false,
     celebrating: false,
+    roaming: false,
   },
 });
 

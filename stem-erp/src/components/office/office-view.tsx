@@ -23,6 +23,7 @@ import { PixelStreakFlame } from "./office-pixel-props";
 import { officeStatusBadgeStyles } from "./office-styles";
 import { PixelAvatar } from "./pixel-avatar";
 import { useOffice } from "./use-office";
+import { useOfficeKeyboardMovement } from "./use-office-keyboard-movement";
 
 const STATUS_LABELS = {
   WORKING: "Em execução",
@@ -75,6 +76,47 @@ export function OfficeView({
     () =>
       office.snapshot?.members.find((member) => member.isCurrentUser) ?? null,
     [office.snapshot]
+  );
+
+  const currentUserInitialPosition = React.useMemo(() => {
+    const placement = office.floorplan.placements.find(
+      (item) => item.member.isCurrentUser
+    );
+    return placement ? { x: placement.x, y: placement.y } : null;
+  }, [office.floorplan.placements]);
+
+  const movementStorageKey = office.snapshot
+    ? `office-pos:${office.snapshot.teamId}:${office.snapshot.currentUserId}`
+    : null;
+
+  const keyboardMovement = useOfficeKeyboardMovement({
+    enabled:
+      office.viewMode === "canvas" &&
+      !isWardrobeOpen &&
+      !office.isLoading &&
+      Boolean(currentUserInitialPosition),
+    initialPosition: currentUserInitialPosition,
+    floorplan: office.floorplan,
+    storageKey: movementStorageKey,
+  });
+
+  const currentUserMovement = React.useMemo(
+    () => ({
+      position: keyboardMovement.position,
+      direction: keyboardMovement.direction,
+      isMoving: keyboardMovement.isMoving,
+      isRoaming: keyboardMovement.isRoaming,
+      currentLocation: keyboardMovement.currentLocation,
+      onResetPosition: keyboardMovement.resetPosition,
+    }),
+    [
+      keyboardMovement.currentLocation,
+      keyboardMovement.direction,
+      keyboardMovement.isMoving,
+      keyboardMovement.isRoaming,
+      keyboardMovement.position,
+      keyboardMovement.resetPosition,
+    ]
   );
 
   const canEditWardrobe = Boolean(
@@ -267,6 +309,7 @@ export function OfficeView({
               canEditWardrobe={canEditWardrobe}
               onOpenWardrobe={canEditWardrobe ? handleOpenWardrobe : undefined}
               onSelectMember={(memberId) => office.selectMember(memberId, false)}
+              currentUserMovement={currentUserMovement}
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
