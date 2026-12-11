@@ -168,6 +168,14 @@ function OfficeCanvasInner({
     currentUserMovement,
   ]);
 
+  const currentUserPositionRef = React.useRef<OfficePosition | null>(
+    currentUserMovement?.position ?? null
+  );
+
+  React.useEffect(() => {
+    currentUserPositionRef.current = currentUserMovement?.position ?? null;
+  }, [currentUserMovement?.position]);
+
   React.useEffect(() => {
     if (!selectedMemberId || focusRequestId === 0) return;
     const placement = floorplan.placements.find(
@@ -175,22 +183,17 @@ function OfficeCanvasInner({
     );
     if (!placement) return;
 
+    const currentPosition = currentUserPositionRef.current;
     const targetPos =
-      placement.member.isCurrentUser && currentUserMovement?.position
-        ? currentUserMovement.position
+      placement.member.isCurrentUser && currentPosition
+        ? currentPosition
         : { x: placement.x, y: placement.y };
 
     setCenter(targetPos.x + 68, targetPos.y + 54, {
       zoom: 1.12,
       duration: 380,
     });
-  }, [
-    selectedMemberId,
-    focusRequestId,
-    floorplan.placements,
-    currentUserMovement?.position,
-    setCenter,
-  ]);
+  }, [selectedMemberId, focusRequestId, floorplan.placements, setCenter]);
 
   return (
     <div className="relative flex h-[540px] sm:h-[660px] lg:h-[740px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
