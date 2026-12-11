@@ -186,6 +186,8 @@ export const PT_TO_EN_DICTIONARY: Readonly<Record<string, string>> = {
   "Recursos Próprios / Rifa": "Own Funds",
   "Método (Recursos Próprios)": "Method (Own Funds)",
   "Stakeholder (Patrocinador)": "Stakeholder (Sponsor)",
+  "PDF Gestão de Recursos": "Resource Management PDF",
+  "Gestão de Recursos": "Resource Management",
   Essencial: "Essential",
   Opcional: "Optional",
   CLASSIFICAÇÃO: "CLASSIFICATION",
