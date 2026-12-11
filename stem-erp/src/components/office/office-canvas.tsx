@@ -7,6 +7,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type Edge,
   type Node,
 } from "@xyflow/react";
 import {
@@ -37,6 +38,10 @@ const nodeTypes = {
   officeRoom: OfficeRoomNode,
   officeMember: OfficeMemberNode,
 };
+
+const EMPTY_EDGES: Edge[] = [];
+const FIT_VIEW_OPTIONS = { padding: 0.04 };
+const PRO_OPTIONS = { hideAttribution: true };
 
 type AnyOfficeNode = Node<
   OfficeWorldNodeData | OfficeRoomNodeData | OfficeMemberNodeData
@@ -94,7 +99,7 @@ function OfficeCanvasInner({
 }: OfficeCanvasProps) {
   const { zoomIn, zoomOut, fitView, setCenter } = useReactFlow();
 
-  const nodes = React.useMemo<AnyOfficeNode[]>(() => {
+  const staticEnvironmentNodes = React.useMemo<AnyOfficeNode[]>(() => {
     const worldNode: Node<OfficeWorldNodeData> = {
       id: "office-world-backdrop",
       type: "officeWorld",
@@ -126,40 +131,29 @@ function OfficeCanvasInner({
       }
     );
 
-    const memberNodes: Array<Node<OfficeMemberNodeData>> =
-      floorplan.placements.map((placement) => {
-        const isSelected = placement.member.id === selectedMemberId;
-        const isCurrentUserWithMovement =
-          placement.member.isCurrentUser && Boolean(currentUserMovement?.position);
-        const nodePosition =
-          isCurrentUserWithMovement && currentUserMovement?.position
-            ? currentUserMovement.position
-            : { x: placement.x, y: placement.y };
-        const isRoaming = isCurrentUserWithMovement
-          ? Boolean(currentUserMovement?.isRoaming)
-          : false;
-        const isWalking = isCurrentUserWithMovement
-          ? Boolean(currentUserMovement?.isMoving)
-          : false;
-        const facing: OfficeMovementDirection = isCurrentUserWithMovement
-          ? (currentUserMovement?.direction ?? "down")
-          : "down";
+    return [worldNode, ...roomNodes];
+  }, [floorplan, canEditWardrobe, onOpenWardrobe]);
 
+  const colleagueNodes = React.useMemo<Array<Node<OfficeMemberNodeData>>>(() => {
+    return floorplan.placements
+      .filter((placement) => !placement.member.isCurrentUser)
+      .map((placement) => {
+        const isSelected = placement.member.id === selectedMemberId;
         return {
           id: `member-${placement.member.id}`,
           type: "officeMember",
-          position: nodePosition,
+          position: { x: placement.x, y: placement.y },
           data: {
             member: placement.member,
             isSelected,
             isDimmed:
               hasActiveFilters && !filteredMemberIds.has(placement.member.id),
             isCelebrating: celebratingMemberIds?.has(placement.member.id) ?? false,
-            isRoaming,
-            isWalking,
-            facing,
+            isRoaming: false,
+            isWalking: false,
+            facing: "down",
             isPokedSender: pokedSenderIds?.has(placement.member.id) ?? false,
-            canPoke: canPokeMembers && !placement.member.isCurrentUser,
+            canPoke: canPokeMembers,
             isPoking: pokingMemberIds?.has(placement.member.id) ?? false,
             isPokeCooldown:
               isMemberPokeCooldown?.(placement.member.id) ?? false,
@@ -168,13 +162,11 @@ function OfficeCanvasInner({
           },
           draggable: false,
           selectable: true,
-          zIndex: isRoaming ? 30 : isSelected ? 25 : 12,
+          zIndex: isSelected ? 25 : 12,
         };
       });
-
-    return [worldNode, ...roomNodes, ...memberNodes];
   }, [
-    floorplan,
+    floorplan.placements,
     selectedMemberId,
     hasActiveFilters,
     filteredMemberIds,
@@ -184,11 +176,76 @@ function OfficeCanvasInner({
     isMemberPokeCooldown,
     canPokeMembers,
     onPokeMember,
-    canEditWardrobe,
-    onOpenWardrobe,
     onSelectMember,
-    currentUserMovement,
   ]);
+
+  const movementPosition = currentUserMovement?.position ?? null;
+  const movementIsRoaming = Boolean(currentUserMovement?.isRoaming);
+  const movementIsMoving = Boolean(currentUserMovement?.isMoving);
+  const movementDirection: OfficeMovementDirection =
+    currentUserMovement?.direction ?? "down";
+
+  const currentUserNode = React.useMemo<Node<OfficeMemberNodeData> | null>(() => {
+    const placement = floorplan.placements.find(
+      (item) => item.member.isCurrentUser
+    );
+    if (!placement) return null;
+
+    const isSelected = placement.member.id === selectedMemberId;
+    const hasMovementPosition = Boolean(movementPosition);
+    const nodePosition = movementPosition ?? { x: placement.x, y: placement.y };
+    const isRoaming = hasMovementPosition ? movementIsRoaming : false;
+    const isWalking = hasMovementPosition ? movementIsMoving : false;
+    const facing: OfficeMovementDirection = hasMovementPosition
+      ? movementDirection
+      : "down";
+
+    return {
+      id: `member-${placement.member.id}`,
+      type: "officeMember",
+      position: nodePosition,
+      data: {
+        member: placement.member,
+        isSelected,
+        isDimmed:
+          hasActiveFilters && !filteredMemberIds.has(placement.member.id),
+        isCelebrating: celebratingMemberIds?.has(placement.member.id) ?? false,
+        isRoaming,
+        isWalking,
+        facing,
+        isPokedSender: pokedSenderIds?.has(placement.member.id) ?? false,
+        canPoke: false,
+        isPoking: false,
+        isPokeCooldown: false,
+        onSelect: onSelectMember,
+        onPoke: onPokeMember,
+      },
+      draggable: false,
+      selectable: true,
+      zIndex: isRoaming ? 30 : isSelected ? 25 : 12,
+    };
+  }, [
+    floorplan.placements,
+    selectedMemberId,
+    hasActiveFilters,
+    filteredMemberIds,
+    celebratingMemberIds,
+    pokedSenderIds,
+    onSelectMember,
+    onPokeMember,
+    movementPosition,
+    movementIsRoaming,
+    movementIsMoving,
+    movementDirection,
+  ]);
+
+  const nodes = React.useMemo<AnyOfficeNode[]>(
+    () =>
+      currentUserNode
+        ? [...staticEnvironmentNodes, ...colleagueNodes, currentUserNode]
+        : [...staticEnvironmentNodes, ...colleagueNodes],
+    [staticEnvironmentNodes, colleagueNodes, currentUserNode]
+  );
 
   const currentUserPositionRef = React.useRef<OfficePosition | null>(
     currentUserMovement?.position ?? null
@@ -309,17 +366,18 @@ function OfficeCanvasInner({
       >
         <ReactFlow
           nodes={nodes}
-          edges={[]}
+          edges={EMPTY_EDGES}
           nodeTypes={nodeTypes}
           fitView
-          fitViewOptions={{ padding: 0.04 }}
+          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.35}
           maxZoom={1.75}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable
+          disableKeyboardA11y
           panOnScroll
-          proOptions={{ hideAttribution: true }}
+          proOptions={PRO_OPTIONS}
         >
           <Background
             variant={BackgroundVariant.Dots}

@@ -103,11 +103,20 @@ export function OfficeView({
     pollIntervalMs: pokePollIntervalMs ?? (pollIntervalMs === 0 ? 0 : undefined),
   });
 
+  const { sendPoke } = poke;
   const handlePokeMember = React.useCallback(
     (member: OfficeMemberDTO) => {
-      void poke.sendPoke({ id: member.id, name: member.name });
+      void sendPoke({ id: member.id, name: member.name });
     },
-    [poke]
+    [sendPoke]
+  );
+
+  const { selectMember } = office;
+  const handleSelectMemberFromCanvas = React.useCallback(
+    (memberId: string) => {
+      selectMember(memberId, false);
+    },
+    [selectMember]
   );
 
   const [isWardrobeOpen, setIsWardrobeOpen] = React.useState(false);
@@ -360,7 +369,7 @@ export function OfficeView({
               totalMembers={office.snapshot.summary.totalMembers}
               canEditWardrobe={canEditWardrobe}
               onOpenWardrobe={canEditWardrobe ? handleOpenWardrobe : undefined}
-              onSelectMember={(memberId) => office.selectMember(memberId, false)}
+              onSelectMember={handleSelectMemberFromCanvas}
               currentUserMovement={currentUserMovement}
             />
           ) : (

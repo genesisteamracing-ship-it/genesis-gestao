@@ -397,10 +397,10 @@ div[role="dialog"][data-state="closed"] {
 
 @keyframes officeWalkBob {
   0%, 100% {
-    transform: translateY(0);
+    translate: 0 0;
   }
   50% {
-    transform: translateY(-2.5px);
+    translate: 0 -2.5px;
   }
 }
 
