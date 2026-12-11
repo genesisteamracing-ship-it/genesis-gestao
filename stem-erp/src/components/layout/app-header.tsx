@@ -37,6 +37,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useAppHeader } from "@/components/layout/use-app-header";
 import { MobileNavDrawer } from "@/components/layout/mobile-nav-drawer";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { PlatformBrand } from "@/components/layout/platform-brand";
 import { useSidebar } from "@/providers/sidebar-provider";
 
@@ -133,8 +134,9 @@ export function AppHeader({
           </div>
         </div>
 
-        {/* Language Switcher + Theme Toggle + Perfil com Dropdown */}
+        {/* Sino de Notificações + Language Switcher + Theme Toggle + Perfil com Dropdown */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <NotificationBell userId={currentUser.id} />
           <LanguageSwitcher size="sm" showCode="sm" />
           <ThemeToggle />
 

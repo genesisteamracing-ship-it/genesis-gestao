@@ -11,6 +11,10 @@ import {
   type OfficePokeActionResult,
 } from "@/actions/office-actions";
 import {
+  dispatchNotificationsUpdated,
+  playNotificationSound,
+} from "@/lib/notification-sound";
+import {
   canPokeOfficeMember,
   formatOfficePokeMessage,
   formatOfficePokeSentMessage,
@@ -139,6 +143,8 @@ export function useOfficePoke({
         seenPokeIdsRef.current.add(poke.id);
         toast(formatOfficePokeMessage(poke.senderName));
       }
+      playNotificationSound("poke");
+      dispatchNotificationsUpdated();
 
       setIncomingPokes((prev) => {
         const existingIds = new Set(prev.map((item) => item.id));
@@ -259,6 +265,8 @@ export function useOfficePoke({
           toast.success(
             result.message ?? formatOfficePokeSentMessage(target.name)
           );
+          playNotificationSound("poke");
+          dispatchNotificationsUpdated();
           return true;
         }
 
