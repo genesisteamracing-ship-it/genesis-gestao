@@ -34,7 +34,7 @@ export const DELIVERY_GROUP_SHORT_LABELS: Record<DeliveryGroup, string> = {
 export const ACQUISITION_STRATEGY_LABELS: Record<AcquisitionStrategy, string> = {
   DIRECT_PURCHASE: "Recursos Próprios",
   FINANCIAL_SPONSOR: "Patrocínio Financeiro",
-  BARTER_PARTNERSHIP: "Permuta / Parceria Técnica",
+  BARTER_PARTNERSHIP: "Permuta",
   OWN_FUNDS_RAFFLE: "Recursos Próprios",
 };
 
