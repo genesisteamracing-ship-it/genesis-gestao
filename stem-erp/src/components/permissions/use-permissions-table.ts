@@ -142,6 +142,7 @@ export function usePermissionsTable({
       communication: true,
       tasks: true,
       postSchedule: true,
+      development: true,
       team: true,
     };
 
@@ -196,6 +197,7 @@ export function usePermissionsTable({
       communication: false,
       tasks: false,
       postSchedule: false,
+      development: false,
       team: nextTeamPermission,
     };
 

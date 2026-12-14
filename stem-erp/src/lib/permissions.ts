@@ -57,6 +57,12 @@ export const SYSTEM_MODULES_META: Record<SystemModuleKey, SystemModuleMetadata> 
     description: "Calendário editorial de posts, feriados e aniversários da equipe",
     defaultRoute: "/post-schedule",
   },
+  development: {
+    key: "development",
+    label: "Desenvolvimento",
+    description: "Trilha de evolução por níveis, metas e tarefas dos integrantes",
+    defaultRoute: "/desenvolvimento",
+  },
 };
 
 export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
@@ -67,6 +73,7 @@ export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
   "tasks",
   "risks",
   "postSchedule",
+  "development",
   "team",
 ];
 
@@ -163,6 +170,7 @@ export function getDefaultModulePermissionsByRole(
       tasks: true,
       risks: true,
       postSchedule: true,
+      development: true,
     };
   }
 
@@ -175,6 +183,7 @@ export function getDefaultModulePermissionsByRole(
     tasks: false,
     risks: true,
     postSchedule: true,
+    development: true,
   };
 }
 
@@ -215,6 +224,7 @@ export function getFirstAllowedRoute(
   if (permissions.team) return "/equipe";
   if (permissions.risks !== false) return "/riscos";
   if (permissions.postSchedule !== false) return "/post-schedule";
+  if (permissions.development !== false) return "/desenvolvimento";
 
   return "/dashboard";
 }
@@ -226,7 +236,8 @@ export function hasModuleAccess(
   if (!permissions) return false;
   if (
     (moduleKey === "risks" && permissions.risks === undefined) ||
-    (moduleKey === "postSchedule" && permissions.postSchedule === undefined)
+    (moduleKey === "postSchedule" && permissions.postSchedule === undefined) ||
+    (moduleKey === "development" && permissions.development === undefined)
   ) {
     return true;
   }

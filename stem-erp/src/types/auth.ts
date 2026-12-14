@@ -8,7 +8,8 @@ export type SystemModuleKey =
   | "documents"
   | "tasks"
   | "risks"
-  | "postSchedule";
+  | "postSchedule"
+  | "development";
 
 export interface UserModulePermissionsDTO {
   finance: boolean;       // Módulo Financeiro (/dashboard, /planejamento, /lancamentos)
@@ -19,6 +20,7 @@ export interface UserModulePermissionsDTO {
   documents?: boolean;    // Módulo Documentos & WBS (/documentos)
   risks?: boolean;        // Módulo Gestão de Riscos (/riscos)
   postSchedule?: boolean; // Módulo Post Schedule (/post-schedule)
+  development?: boolean;  // Módulo Desenvolvimento de Membros (/desenvolvimento)
 }
 
 export interface TeamDTO {

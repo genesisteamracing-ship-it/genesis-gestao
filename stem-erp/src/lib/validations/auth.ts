@@ -192,6 +192,7 @@ export const systemModuleKeySchema = z.enum([
   "tasks",
   "risks",
   "postSchedule",
+  "development",
   "team",
 ]);
 
@@ -211,6 +212,7 @@ export const updateAllUserPermissionsSchema = z.object({
   tasks: z.boolean().optional(),
   risks: z.boolean().optional(),
   postSchedule: z.boolean().optional(),
+  development: z.boolean().optional(),
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;

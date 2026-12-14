@@ -136,6 +136,7 @@ export function PermissionsTable({
                     <TableHead className="text-center w-[130px]">Comunicação</TableHead>
                     <TableHead className="text-center w-[140px]">Tarefas</TableHead>
                     <TableHead className="text-center w-[140px]">Post Schedule</TableHead>
+                    <TableHead className="text-center w-[140px]">Desenvolvimento</TableHead>
                     <TableHead className="text-center w-[140px]">Equipe & Acessos</TableHead>
                     <TableHead className="text-right w-[80px]">Ações</TableHead>
                   </TableRow>
@@ -231,6 +232,18 @@ export function PermissionsTable({
                             isLoading={Boolean(loadingMap[`${member.id}-postSchedule`])}
                             onToggle={(next) =>
                               handleTogglePermission(member, "postSchedule", next)
+                            }
+                          />
+                        </TableCell>
+
+                        <TableCell className="text-center">
+                          <ModulePermissionToggle
+                            moduleLabel="Desenvolvimento"
+                            userName={member.name}
+                            allowed={member.permissions.development !== false}
+                            isLoading={Boolean(loadingMap[`${member.id}-development`])}
+                            onToggle={(next) =>
+                              handleTogglePermission(member, "development", next)
                             }
                           />
                         </TableCell>
@@ -366,6 +379,19 @@ export function PermissionsTable({
                           isLoading={Boolean(loadingMap[`${member.id}-postSchedule`])}
                           onToggle={(next) =>
                             handleTogglePermission(member, "postSchedule", next)
+                          }
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between p-2 rounded-lg border border-border bg-muted/30">
+                        <span className="text-xs font-semibold text-foreground">Desenvolvimento</span>
+                        <ModulePermissionToggle
+                          moduleLabel="Desenvolvimento"
+                          userName={member.name}
+                          allowed={member.permissions.development !== false}
+                          isLoading={Boolean(loadingMap[`${member.id}-development`])}
+                          onToggle={(next) =>
+                            handleTogglePermission(member, "development", next)
                           }
                         />
                       </div>
