@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronDown,
   FolderGit2,
+  GraduationCap,
   Layers,
   LayoutDashboard,
   ListOrdered,
@@ -370,6 +371,22 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
             >
               <CalendarDays className="h-4 w-4 shrink-0" />
               <span className="flex-1 text-left">Post Schedule</span>
+            </Link>
+          )}
+
+          {/* Módulo: Desenvolvimento de Membros */}
+          {permissions.development !== false && (
+            <Link
+              href="/desenvolvimento"
+              onClick={() => setIsMobileOpen(false)}
+              className={sidebarItemStyles({
+                isActive:
+                  pathname === "/desenvolvimento" ||
+                  pathname.startsWith("/desenvolvimento/"),
+              })}
+            >
+              <GraduationCap className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left">Desenvolvimento</span>
             </Link>
           )}
 

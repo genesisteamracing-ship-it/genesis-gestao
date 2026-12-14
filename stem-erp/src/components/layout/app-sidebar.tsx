@@ -15,6 +15,7 @@ import {
   FileText,
   Flag,
   FolderGit2,
+  GraduationCap,
   Grid3X3,
   Layers,
   LayoutDashboard,
@@ -532,6 +533,30 @@ export function AppSidebar({ currentUser }: AppSidebarProps) {
               >
                 <CalendarDays className="h-4 w-4 shrink-0" />
                 <span className="flex-1 text-left">Post Schedule</span>
+              </Link>
+            </div>
+          )}
+
+          {/* Módulo: Desenvolvimento de Membros (/desenvolvimento) */}
+          {permissions.development !== false && (
+            <div className="relative px-5">
+              {(pathname === "/desenvolvimento" ||
+                pathname.startsWith("/desenvolvimento/")) && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-0 bottom-0 w-1.5 rounded-r-md bg-primary"
+                />
+              )}
+              <Link
+                href="/desenvolvimento"
+                className={sidebarItemStyles({
+                  isActive:
+                    pathname === "/desenvolvimento" ||
+                    pathname.startsWith("/desenvolvimento/"),
+                })}
+              >
+                <GraduationCap className="h-4 w-4 shrink-0" />
+                <span className="flex-1 text-left">Desenvolvimento</span>
               </Link>
             </div>
           )}

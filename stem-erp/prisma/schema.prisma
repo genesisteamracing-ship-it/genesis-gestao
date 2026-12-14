@@ -112,6 +112,7 @@ model Team {
   wardrobePurchases  AvatarWardrobePurchase[]
   engineeringWheels  EngineeringWheel[]
   officePokes        OfficePoke[]
+  developmentGoals   MemberDevelopmentGoal[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -222,6 +223,8 @@ model User {
   canAccessTasks         Boolean         @default(false)
   canAccessRisks         Boolean         @default(true)
   canAccessPostSchedule  Boolean         @default(true)
+  canAccessDevelopment   Boolean         @default(true)
+  developmentLevel       DevelopmentLevel @default(INTRODUCTION)
 
   failedLoginAttempts Int             @default(0)
   lockedUntil         DateTime?       // Bloqueio automático anti-força bruta
@@ -246,6 +249,9 @@ model User {
   createdRecurringMilestones RecurringSectorMilestone[] @relation("RecurringMilestoneCreator")
   sentOfficePokes        OfficePoke[]     @relation("OfficePokeSender")
   receivedOfficePokes    OfficePoke[]     @relation("OfficePokeRecipient")
+  developmentGoals       MemberDevelopmentGoal[] @relation("DevelopmentGoalMember")
+  createdDevelopmentGoals MemberDevelopmentGoal[] @relation("DevelopmentGoalCreator")
+  completedDevelopmentTasks MemberDevelopmentTask[] @relation("DevelopmentTaskCompleter")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -1061,4 +1067,53 @@ model OfficePoke {
 
   @@index([teamId, recipientId, readAt, createdAt])
   @@index([teamId, senderId, recipientId, createdAt])
+}
+
+// ============================================================================
+// MÓDULO: DESENVOLVIMENTO DE MEMBROS (NÍVEIS, METAS E TAREFAS)
+// ============================================================================
+
+enum DevelopmentLevel {
+  INTRODUCTION // Introdução
+  BEGINNER     // Inicial
+  INTERMEDIATE // Intermediário
+  ADVANCED     // Avançado
+}
+
+model MemberDevelopmentGoal {
+  id          String                  @id @default(cuid())
+  teamId      String
+  team        Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      User                    @relation("DevelopmentGoalMember", fields: [memberId], references: [id], onDelete: Cascade)
+  level       DevelopmentLevel        @default(INTRODUCTION)
+  title       String
+  description String?                 @db.Text
+  dueDate     DateTime?               @db.Date
+  sortOrder   Int                     @default(0)
+  createdById String?
+  createdBy   User?                   @relation("DevelopmentGoalCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  tasks       MemberDevelopmentTask[]
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+
+  @@index([teamId, memberId, level])
+  @@index([memberId, level, sortOrder])
+}
+
+model MemberDevelopmentTask {
+  id            String                @id @default(cuid())
+  goalId        String
+  goal          MemberDevelopmentGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?               @db.Text
+  isCompleted   Boolean               @default(false)
+  completedAt   DateTime?
+  completedById String?
+  completedBy   User?                 @relation("DevelopmentTaskCompleter", fields: [completedById], references: [id], onDelete: SetNull)
+  sortOrder     Int                   @default(0)
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([goalId, isCompleted, sortOrder])
 }

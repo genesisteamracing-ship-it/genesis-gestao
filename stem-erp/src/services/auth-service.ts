@@ -388,6 +388,7 @@ export async function getCurrentUserFromSession(): Promise<AuthenticatedUserDTO 
         documents: hasFullTeamAccess ? true : session.user.canAccessDocuments,
         risks: hasFullTeamAccess ? true : session.user.canAccessRisks,
         postSchedule: hasFullTeamAccess ? true : session.user.canAccessPostSchedule,
+        development: hasFullTeamAccess ? true : session.user.canAccessDevelopment,
       },
     };
   } catch {
@@ -545,6 +546,7 @@ export async function createTeamMemberService(
         canAccessTasks: defaultPermissions.tasks,
         canAccessRisks: defaultPermissions.risks ?? true,
         canAccessPostSchedule: defaultPermissions.postSchedule ?? true,
+        canAccessDevelopment: defaultPermissions.development ?? true,
         createdById: actor.id,
       },
     });
@@ -670,6 +672,7 @@ export async function updateTeamMemberAccessService(
               canAccessTasks: fullAccessPromotion.tasks,
               canAccessRisks: fullAccessPromotion.risks ?? true,
               canAccessPostSchedule: fullAccessPromotion.postSchedule ?? true,
+              canAccessDevelopment: fullAccessPromotion.development ?? true,
             }
           : {}),
       },
@@ -924,6 +927,7 @@ export async function getTeamManagementMetricsService(
         documents: hasFullTeamAccess ? true : u.canAccessDocuments,
         risks: hasFullTeamAccess ? true : u.canAccessRisks,
         postSchedule: hasFullTeamAccess ? true : u.canAccessPostSchedule,
+        development: hasFullTeamAccess ? true : u.canAccessDevelopment,
       },
       failedLoginAttempts: u.failedLoginAttempts,
       lockedUntil: u.lockedUntil ? u.lockedUntil.toISOString() : null,
@@ -1172,6 +1176,7 @@ export async function toggleUserModulePermissionService(
     tasks: "canAccessTasks",
     risks: "canAccessRisks",
     postSchedule: "canAccessPostSchedule",
+    development: "canAccessDevelopment",
   };
 
   if (input.moduleKey === "tasks") {
@@ -1217,6 +1222,7 @@ export async function toggleUserModulePermissionService(
     documents: updatedHasFullAccess ? true : updatedUser.canAccessDocuments,
     risks: updatedHasFullAccess ? true : updatedUser.canAccessRisks,
     postSchedule: updatedHasFullAccess ? true : updatedUser.canAccessPostSchedule,
+    development: updatedHasFullAccess ? true : updatedUser.canAccessDevelopment,
   };
 }
 
@@ -1276,6 +1282,7 @@ export async function updateAllUserPermissionsService(
         canAccessTasks: input.tasks,
         canAccessRisks: input.risks ?? true,
         canAccessPostSchedule: input.postSchedule ?? true,
+        canAccessDevelopment: input.development ?? true,
       },
     });
 
@@ -1304,5 +1311,6 @@ export async function updateAllUserPermissionsService(
     documents: updatedHasFullAccess ? true : updatedUser.canAccessDocuments,
     risks: updatedHasFullAccess ? true : updatedUser.canAccessRisks,
     postSchedule: updatedHasFullAccess ? true : updatedUser.canAccessPostSchedule,
+    development: updatedHasFullAccess ? true : updatedUser.canAccessDevelopment,
   };
 }
