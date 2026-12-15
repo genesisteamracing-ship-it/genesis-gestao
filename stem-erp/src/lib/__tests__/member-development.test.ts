@@ -98,11 +98,11 @@ describe("member-development progression engine", () => {
     assert.equal(progress.isCompleted, false);
   });
 
-  it("restringe gestão de metas e tarefas a SUPER_ADMIN, TEAM_COACH e TEAM_LEAD", () => {
+  it("restringe gestão de metas e tarefas a perfis gestores e bloqueia AUDITOR", () => {
     assert.equal(canManageMemberDevelopment("SUPER_ADMIN"), true);
     assert.equal(canManageMemberDevelopment("TEAM_COACH"), true);
+    assert.equal(canManageMemberDevelopment("FINANCE_MANAGER"), true);
     assert.equal(canManageMemberDevelopment("TEAM_LEAD"), true);
-    assert.equal(canManageMemberDevelopment("FINANCE_MANAGER"), false);
     assert.equal(canManageMemberDevelopment("AUDITOR"), false);
   });
 });

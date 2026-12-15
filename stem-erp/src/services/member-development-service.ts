@@ -42,7 +42,7 @@ function formatDateOnlyIso(date: Date | null): string | null {
 function assertManagerRole(actor: AuthenticatedUserDTO): void {
   if (!canManageMemberDevelopment(actor.role)) {
     throw new Error(
-      "Apenas Técnico, Líder ou Administrador podem gerenciar metas e tarefas de desenvolvimento."
+      "Apenas Técnico, Líder, Gestor Financeiro ou Administrador podem gerenciar metas e tarefas de desenvolvimento."
     );
   }
 }

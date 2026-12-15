@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, Plus, RefreshCw } from "lucide-react";
+import { AlertCircle, FileDown, Loader2, Plus, RefreshCw } from "lucide-react";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,16 +14,23 @@ import { MemberDevelopmentDetail } from "./member-development-detail";
 import { GoalFormDialog } from "./goal-form-dialog";
 import { TaskFormDialog } from "./task-form-dialog";
 
+type DevelopmentShellProps = Omit<
+  React.ComponentProps<typeof DashboardShell>,
+  "title" | "subtitle" | "headerAction" | "children"
+>;
+
 export interface DevelopmentViewProps {
   initialData: MemberDevelopmentPageDataDTO;
+  shell?: DevelopmentShellProps;
 }
 
-export function DevelopmentView({ initialData }: DevelopmentViewProps) {
+export function DevelopmentView({ initialData, shell }: DevelopmentViewProps) {
   const {
     data,
     isLoading,
     errorMessage,
     isSubmitting,
+    isExportingPdf,
     mutatingTaskId,
     searchTerm,
     setSearchTerm,
@@ -36,6 +44,7 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
     totalPages,
     startRow,
     endRow,
+    filteredMembers,
     paginatedMembers,
     selectedMember,
     activeLevelTab,
@@ -43,6 +52,7 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
     handleSelectMember,
     handleBackToOverview,
     handleRefresh,
+    handleExportPdf,
     goalDialogOpen,
     setGoalDialogOpen,
     editingGoal,
@@ -65,48 +75,92 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
     handleDeleteTask,
   } = useMemberDevelopment({ initialData });
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6" aria-busy="true" aria-label="Carregando módulo de desenvolvimento">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-28 rounded-2xl" />
-          ))}
-        </div>
-        <Skeleton className="h-96 rounded-2xl" />
+  const canExportPdf = selectedMember
+    ? true
+    : filteredMembers.length > 0;
+
+  const handleOpenAddGoal = () => {
+    if (selectedMember) {
+      openCreateGoalDialog(selectedMember.memberId, activeLevelTab);
+      return;
+    }
+    const firstMember = data.members[0];
+    if (!firstMember) return;
+    openCreateGoalDialog(firstMember.memberId, firstMember.currentLevel);
+  };
+
+  const headerActions = (
+    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleExportPdf}
+        disabled={isExportingPdf || !canExportPdf}
+        className="w-full sm:w-auto gap-2 text-xs font-semibold cursor-pointer shrink-0 shadow-2xs"
+        aria-label="Exportar tabela de metas em PDF"
+      >
+        {isExportingPdf ? (
+          <Loader2 className="h-4 w-4 animate-spin" />
+        ) : (
+          <FileDown className="h-4 w-4" />
+        )}
+        <span>{isExportingPdf ? "Exportando..." : "Exportar PDF"}</span>
+      </Button>
+
+      {data.canManage && (
+        <Button
+          type="button"
+          onClick={handleOpenAddGoal}
+          disabled={data.members.length === 0}
+          className="w-full sm:w-auto gap-1.5 cursor-pointer shrink-0"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Adicionar Meta</span>
+        </Button>
+      )}
+    </div>
+  );
+
+  const content = isLoading ? (
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Carregando módulo de desenvolvimento"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {Array.from({ length: 4 }).map((_, idx) => (
+          <Skeleton key={idx} className="h-28 rounded-2xl" />
+        ))}
       </div>
-    );
-  }
-
-  if (errorMessage) {
-    return (
-      <Card className="rounded-2xl border border-destructive/40 bg-card shadow-2xs">
-        <CardContent className="flex flex-col items-center justify-center p-8 text-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-            <AlertCircle className="h-6 w-6" />
-          </div>
-          <h2 className="text-base font-semibold text-foreground">
-            Erro ao carregar desenvolvimento
-          </h2>
-          <p className="text-sm text-muted-foreground max-w-md">
-            {errorMessage}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleRefresh}
-            className="gap-1.5"
-          >
-            <RefreshCw className="h-4 w-4" />
-            <span>Tentar novamente</span>
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
+      <Skeleton className="h-96 rounded-2xl" />
+    </div>
+  ) : errorMessage ? (
+    <Card className="rounded-2xl border border-destructive/40 bg-card shadow-2xs">
+      <CardContent className="flex flex-col items-center justify-center p-8 text-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+          <AlertCircle className="h-6 w-6" />
+        </div>
+        <h2 className="text-base font-semibold text-foreground">
+          Erro ao carregar desenvolvimento
+        </h2>
+        <p className="text-sm text-muted-foreground max-w-md">
+          {errorMessage}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleRefresh}
+          className="gap-1.5"
+        >
+          <RefreshCw className="h-4 w-4" />
+          <span>Tentar novamente</span>
+        </Button>
+      </CardContent>
+    </Card>
+  ) : (
     <div className="space-y-6">
+      {!shell && <div className="flex justify-end">{headerActions}</div>}
+
       {selectedMember ? (
         <MemberDevelopmentDetail
           member={selectedMember}
@@ -126,24 +180,6 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
         />
       ) : (
         <>
-          {data.canManage && data.members.length > 0 && (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                onClick={() =>
-                  openCreateGoalDialog(
-                    data.members[0].memberId,
-                    data.members[0].currentLevel
-                  )
-                }
-                className="w-full sm:w-auto gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Nova Meta</span>
-              </Button>
-            </div>
-          )}
-
           <DevelopmentSummaryCards stats={data.stats} />
 
           <DevelopmentMembersTable
@@ -195,5 +231,20 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
         </>
       )}
     </div>
+  );
+
+  if (!shell) {
+    return content;
+  }
+
+  return (
+    <DashboardShell
+      {...shell}
+      title="Desenvolvimento de Membros"
+      subtitle="Acompanhamento de metas, tarefas e evolução automática por níveis (Introdução, Inicial, Intermediário e Avançado)."
+      headerAction={headerActions}
+    >
+      {content}
+    </DashboardShell>
   );
 }

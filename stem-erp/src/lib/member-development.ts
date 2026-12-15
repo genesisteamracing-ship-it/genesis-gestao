@@ -73,6 +73,7 @@ export function canManageMemberDevelopment(role: UserRole): boolean {
   return (
     role === "SUPER_ADMIN" ||
     role === "TEAM_COACH" ||
+    role === "FINANCE_MANAGER" ||
     role === "TEAM_LEAD"
   );
 }

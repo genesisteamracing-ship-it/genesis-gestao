@@ -12,6 +12,8 @@ import {
   updateDevelopmentGoalAction,
   updateDevelopmentTaskAction,
 } from "@/actions/member-development-actions";
+import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
+import { exportDevelopmentToPdf } from "@/lib/development-pdf-export";
 import { getDevelopmentLevelLabel } from "@/lib/member-development";
 import type {
   CreateDevelopmentGoalInput,
@@ -42,6 +44,7 @@ export function useMemberDevelopment({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [mutatingTaskId, setMutatingTaskId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   // Filtros da visão geral de membros (para gestores)
   const [searchTerm, setSearchTerm] = useState("");
@@ -352,12 +355,71 @@ export function useMemberDevelopment({
     [notifyProgression]
   );
 
+  const handleExportPdf = useCallback(async () => {
+    const targetMembers = selectedMember ? [selectedMember] : filteredMembers;
+    if (targetMembers.length === 0) {
+      toast.error("Não há integrantes ou metas para exportar.");
+      return;
+    }
+
+    const filterParts: string[] = [];
+    if (selectedMember) {
+      filterParts.push(`Trilha de ${selectedMember.name}`);
+    } else {
+      if (levelFilter !== "ALL") {
+        filterParts.push(`Nível: ${getDevelopmentLevelLabel(levelFilter)}`);
+      }
+      if (sectorFilter !== "ALL") {
+        const sectorLabel =
+          DELIVERY_GROUP_LABELS[
+            sectorFilter as keyof typeof DELIVERY_GROUP_LABELS
+          ] ?? sectorFilter;
+        filterParts.push(`Setor: ${sectorLabel}`);
+      }
+      if (searchTerm.trim()) {
+        filterParts.push(`Busca: "${searchTerm.trim()}"`);
+      }
+    }
+
+    try {
+      setIsExportingPdf(true);
+      const { filename } = await exportDevelopmentToPdf({
+        members: targetMembers,
+        teamName: data.teamName,
+        filterLabel:
+          filterParts.length > 0
+            ? filterParts.join(" · ")
+            : "Todos os integrantes",
+        focusedMemberName: selectedMember?.name ?? null,
+      });
+      toast.success(`PDF de metas exportado: ${filename}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o PDF de metas."
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }, [
+    selectedMember,
+    filteredMembers,
+    levelFilter,
+    sectorFilter,
+    searchTerm,
+    data.teamName,
+  ]);
+
   return {
     data,
     isLoading,
     errorMessage,
     isSubmitting,
+    isExportingPdf,
     mutatingTaskId,
+    filteredMembers,
+    handleExportPdf,
     searchTerm,
     setSearchTerm: (val: string) => {
       setSearchTerm(val);
