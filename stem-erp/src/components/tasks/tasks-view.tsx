@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { exportGanttToPdf } from "@/lib/gantt-pdf-export";
 import { exportPertToPdf } from "@/lib/pert-pdf-export";
+import { exportRaciToPdf } from "@/lib/raci-pdf-export";
 import { getTaskView, type TaskViewId } from "@/lib/task-navigation";
 import type { ComponentProps } from "react";
 import type { TaskRecord, TaskRisk, TaskWorkspace } from "@/types/tasks";
@@ -100,6 +101,36 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
     }
   }
 
+  async function handleExportRaciPdf() {
+    if (!workspace || visible.length === 0) {
+      toast.error("Não há tarefas na Matriz RACI para exportar.");
+      return;
+    }
+
+    try {
+      setIsExportingPdf(true);
+      const sectorLabel =
+        sector === "all"
+          ? undefined
+          : sectorOptions.find((option) => option.value === sector)?.label;
+      const { filename } = await exportRaciToPdf({
+        tasks: visible,
+        members: workspace.members,
+        teamName: shell.activeTeam?.name,
+        sectorLabel,
+      });
+      toast.success(`PDF da Matriz RACI exportado: ${filename}`);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível gerar o PDF da Matriz RACI.",
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
+
   const saved = () => {
     if (panel?.type === "task" && !panel.id) {
       setSector("all");
@@ -139,16 +170,28 @@ export function TasksView({ shell, workspace, viewId }: { shell: Shell; workspac
       title={title}
       subtitle={subtitle}
       headerAction={
-        (viewId === "gantt" || viewId === "pert" || workspace?.canEdit) && (
+        (viewId === "gantt" || viewId === "pert" || viewId === "raci" || workspace?.canEdit) && (
           <div className="flex flex-wrap items-center gap-2">
-            {(viewId === "gantt" || viewId === "pert") && (
+            {(viewId === "gantt" || viewId === "pert" || viewId === "raci") && (
               <Button
                 type="button"
                 variant="outline"
-                onClick={viewId === "pert" ? handleExportPertPdf : handleExportGanttPdf}
+                onClick={
+                  viewId === "pert"
+                    ? handleExportPertPdf
+                    : viewId === "raci"
+                      ? handleExportRaciPdf
+                      : handleExportGanttPdf
+                }
                 disabled={isExportingPdf || !workspace || visible.length === 0}
                 className="w-full sm:w-auto gap-2 text-xs font-semibold cursor-pointer shrink-0 shadow-2xs"
-                aria-label={viewId === "pert" ? "Exportar Rede PERT em PDF" : "Exportar Gantt em PDF"}
+                aria-label={
+                  viewId === "pert"
+                    ? "Exportar Rede PERT em PDF"
+                    : viewId === "raci"
+                      ? "Exportar Matriz RACI em PDF"
+                      : "Exportar Gantt em PDF"
+                }
               >
                 {isExportingPdf ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
