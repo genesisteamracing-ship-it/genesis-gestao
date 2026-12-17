@@ -65,6 +65,36 @@ describe("member-development progression engine", () => {
     assert.equal(result.levels[1].progressPercent, 50);
   });
 
+  it("mantém o nível anterior (100%) quando o próximo nível tem 0% de tarefas concluídas e avança ao concluir ao menos 1 tarefa", () => {
+    const zeroAdvanced = computeMemberDevelopmentProgression([
+      { level: "INTRODUCTION", tasks: [{ isCompleted: true }] },
+      { level: "BEGINNER", tasks: [{ isCompleted: true }] },
+      { level: "INTERMEDIATE", tasks: [{ isCompleted: true }] },
+      {
+        level: "ADVANCED",
+        tasks: [{ isCompleted: false }, { isCompleted: false }],
+      },
+    ]);
+
+    assert.equal(zeroAdvanced.currentLevel, "INTERMEDIATE");
+    assert.equal(zeroAdvanced.currentLevelProgressPercent, 100);
+    assert.equal(zeroAdvanced.nextLevel, "ADVANCED");
+    assert.equal(zeroAdvanced.levels[3].isUnlocked, true);
+
+    const startedAdvanced = computeMemberDevelopmentProgression([
+      { level: "INTRODUCTION", tasks: [{ isCompleted: true }] },
+      { level: "BEGINNER", tasks: [{ isCompleted: true }] },
+      { level: "INTERMEDIATE", tasks: [{ isCompleted: true }] },
+      {
+        level: "ADVANCED",
+        tasks: [{ isCompleted: true }, { isCompleted: false }],
+      },
+    ]);
+
+    assert.equal(startedAdvanced.currentLevel, "ADVANCED");
+    assert.equal(startedAdvanced.currentLevelProgressPercent, 50);
+  });
+
   it("atinge ADVANCED com hasCompletedAllLevels=true quando todos os 4 níveis estão 100% concluídos", () => {
     const result = computeMemberDevelopmentProgression([
       { level: "INTRODUCTION", tasks: [{ isCompleted: true }] },

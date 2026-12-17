@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  FileDown,
   Loader2,
   Pencil,
   Plus,
@@ -45,8 +46,10 @@ export interface MemberDevelopmentDetailProps {
   showBackButton: boolean;
   activeLevelTab: DevelopmentLevelKey;
   mutatingTaskId: string | null;
+  isExportingPdf?: boolean;
   onBack: () => void;
   onSelectLevelTab: (level: DevelopmentLevelKey) => void;
+  onExportPdf?: (member: MemberDevelopmentSummaryDTO) => void;
   onCreateGoal: (memberId: string, level: DevelopmentLevelKey) => void;
   onEditGoal: (goal: DevelopmentGoalDTO) => void;
   onDeleteGoal: (goalId: string) => void;
@@ -69,8 +72,10 @@ export function MemberDevelopmentDetail({
   showBackButton,
   activeLevelTab,
   mutatingTaskId,
+  isExportingPdf = false,
   onBack,
   onSelectLevelTab,
+  onExportPdf,
   onCreateGoal,
   onEditGoal,
   onDeleteGoal,
@@ -132,16 +137,35 @@ export function MemberDevelopmentDetail({
               </div>
             </div>
 
-            {canManage && (
-              <Button
-                type="button"
-                onClick={() => onCreateGoal(member.memberId, activeLevelTab)}
-                className="w-full sm:w-auto gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Nova Meta</span>
-              </Button>
-            )}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              {onExportPdf && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isExportingPdf}
+                  onClick={() => onExportPdf(member)}
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  {isExportingPdf ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileDown className="h-4 w-4" />
+                  )}
+                  <span>Exportar PDF</span>
+                </Button>
+              )}
+
+              {canManage && (
+                <Button
+                  type="button"
+                  onClick={() => onCreateGoal(member.memberId, activeLevelTab)}
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Nova Meta</span>
+                </Button>
+              )}
+            </div>
           </div>
 
           {/* Trilha dos 4 Níveis */}

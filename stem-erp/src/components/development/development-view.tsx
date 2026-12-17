@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMemberDevelopment } from "@/hooks/use-member-development";
+import { useMemberDevelopmentPdfExport } from "@/hooks/use-member-development-pdf-export";
+import { DELIVERY_GROUP_LABELS } from "@/lib/constants";
+import { DEVELOPMENT_LEVEL_META } from "@/lib/member-development";
 import type { MemberDevelopmentPageDataDTO } from "@/types/member-development";
 import { DevelopmentSummaryCards } from "./development-summary-cards";
 import { DevelopmentMembersTable } from "./development-members-table";
 import { MemberDevelopmentDetail } from "./member-development-detail";
 import { GoalFormDialog } from "./goal-form-dialog";
 import { TaskFormDialog } from "./task-form-dialog";
+import { DevelopmentPdfExportMenu } from "./development-pdf-export-menu";
 
 export interface DevelopmentViewProps {
   initialData: MemberDevelopmentPageDataDTO;
@@ -36,6 +40,7 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
     totalPages,
     startRow,
     endRow,
+    filteredMembers,
     paginatedMembers,
     selectedMember,
     activeLevelTab,
@@ -64,6 +69,35 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
     handleToggleTask,
     handleDeleteTask,
   } = useMemberDevelopment({ initialData });
+
+  const {
+    isExportingTeamPdf,
+    isExportingPortfolioPdf,
+    exportingMemberId,
+    handleExportTeamPdf,
+    handleExportPortfolioPdf,
+    handleExportMemberPdf,
+  } = useMemberDevelopmentPdfExport({
+    teamName: data.teamName,
+  });
+
+  const exportScopeLabel = React.useMemo(() => {
+    const parts: string[] = [];
+    if (levelFilter !== "ALL") {
+      parts.push(`Nível: ${DEVELOPMENT_LEVEL_META[levelFilter].label}`);
+    }
+    if (sectorFilter !== "ALL") {
+      const label =
+        DELIVERY_GROUP_LABELS[
+          sectorFilter as keyof typeof DELIVERY_GROUP_LABELS
+        ] ?? sectorFilter;
+      parts.push(`Setor: ${label}`);
+    }
+    if (searchTerm.trim()) {
+      parts.push(`Busca: "${searchTerm.trim()}"`);
+    }
+    return parts.length > 0 ? parts.join(" • ") : undefined;
+  }, [levelFilter, sectorFilter, searchTerm]);
 
   if (isLoading) {
     return (
@@ -114,8 +148,10 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
           showBackButton={data.canManage}
           activeLevelTab={activeLevelTab}
           mutatingTaskId={mutatingTaskId}
+          isExportingPdf={exportingMemberId === selectedMember.memberId}
           onBack={handleBackToOverview}
           onSelectLevelTab={setActiveLevelTab}
+          onExportPdf={handleExportMemberPdf}
           onCreateGoal={openCreateGoalDialog}
           onEditGoal={openEditGoalDialog}
           onDeleteGoal={handleDeleteGoal}
@@ -126,21 +162,37 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
         />
       ) : (
         <>
-          {data.canManage && data.members.length > 0 && (
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                onClick={() =>
-                  openCreateGoalDialog(
-                    data.members[0].memberId,
-                    data.members[0].currentLevel
+          {data.members.length > 0 && (
+            <div className="flex flex-col sm:flex-row justify-end gap-2">
+              <DevelopmentPdfExportMenu
+                disabled={filteredMembers.length === 0}
+                isExporting={isExportingTeamPdf || isExportingPortfolioPdf}
+                onExportPortfolioTable={() =>
+                  void handleExportPortfolioPdf(
+                    filteredMembers,
+                    exportScopeLabel
                   )
                 }
-                className="w-full sm:w-auto gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Nova Meta</span>
-              </Button>
+                onExportDetailedReport={() =>
+                  void handleExportTeamPdf(filteredMembers, exportScopeLabel)
+                }
+              />
+
+              {data.canManage && (
+                <Button
+                  type="button"
+                  onClick={() =>
+                    openCreateGoalDialog(
+                      data.members[0].memberId,
+                      data.members[0].currentLevel
+                    )
+                  }
+                  className="w-full sm:w-auto gap-1.5"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Nova Meta</span>
+                </Button>
+              )}
             </div>
           )}
 
@@ -162,6 +214,8 @@ export function DevelopmentView({ initialData }: DevelopmentViewProps) {
             onPageChange={setCurrentPage}
             onSelectMember={handleSelectMember}
             onCreateGoalForMember={openCreateGoalDialog}
+            onExportMemberPdf={handleExportMemberPdf}
+            exportingMemberId={exportingMemberId}
             canManage={data.canManage}
           />
         </>

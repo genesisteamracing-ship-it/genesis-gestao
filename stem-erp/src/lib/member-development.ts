@@ -99,7 +99,9 @@ export interface ComputedMemberProgression {
 /**
  * Calcula automaticamente o nível atual do membro com base na conclusão de 100%
  * das tarefas cadastradas em cada nível (Introdução -> Inicial -> Intermediário -> Avançado).
- * Um nível só é considerado concluído quando possui ao menos 1 tarefa cadastrada e todas concluídas.
+ * Um nível só é considerado concluído quando possui ao menos 1 tarefa cadastrada e todas concluídas,
+ * e o integrante só avança para o nível seguinte quando concluir pelo menos 1 tarefa nele
+ * (evitando exibir "0%" de um nível ainda não iniciado).
  */
 export function computeMemberDevelopmentProgression(
   goals: ReadonlyArray<GoalProgressCalculationInput>
@@ -138,6 +140,7 @@ export function computeMemberDevelopmentProgression(
   }
 
   let currentLevelIndex = 0;
+  let unlockedMaxIndex = 0;
   let hasCompletedAllLevels = false;
 
   for (let i = 0; i < DEVELOPMENT_LEVEL_ORDER.length; i += 1) {
@@ -148,8 +151,16 @@ export function computeMemberDevelopmentProgression(
 
     if (isLevelCompleted) {
       if (i < DEVELOPMENT_LEVEL_ORDER.length - 1) {
-        currentLevelIndex = i + 1;
+        unlockedMaxIndex = i + 1;
+        const nextBucket = byLevel.get(DEVELOPMENT_LEVEL_ORDER[i + 1])!;
+        if (nextBucket.completedTasks > 0) {
+          currentLevelIndex = i + 1;
+        } else {
+          currentLevelIndex = i;
+          break;
+        }
       } else {
+        unlockedMaxIndex = i;
         currentLevelIndex = i;
         hasCompletedAllLevels = true;
       }
@@ -185,7 +196,7 @@ export function computeMemberDevelopmentProgression(
         progressPercent,
         isLevelCompleted,
         isCurrentLevel: levelKey === currentLevel,
-        isUnlocked: index <= currentLevelIndex,
+        isUnlocked: index <= unlockedMaxIndex,
       };
     }
   );
