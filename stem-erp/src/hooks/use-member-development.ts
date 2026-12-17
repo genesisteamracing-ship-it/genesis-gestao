@@ -379,6 +379,7 @@ export function useMemberDevelopment({
     totalPages,
     startRow,
     endRow,
+    filteredMembers,
     paginatedMembers,
     selectedMember,
     activeLevelTab,

@@ -227,9 +227,10 @@ describe("Development UI components", () => {
     assert.deepEqual(toggled, { taskId: "task-1", next: true });
   });
 
-  it("oculta ações de gestão quando canManage é false (modo somente leitura)", () => {
+  it("oculta ações de gestão quando canManage é false (modo somente leitura) mas mantém Exportar PDF", () => {
     const member = makeSampleMember(1, []);
-    const { queryByText } = render(
+    let exportedMemberId: string | null = null;
+    const { queryByText, getByRole } = render(
       React.createElement(MemberDevelopmentDetail, {
         member,
         canManage: false,
@@ -238,6 +239,9 @@ describe("Development UI components", () => {
         mutatingTaskId: null,
         onBack: () => {},
         onSelectLevelTab: () => {},
+        onExportPdf: (target: MemberDevelopmentSummaryDTO) => {
+          exportedMemberId = target.memberId;
+        },
         onCreateGoal: () => {},
         onEditGoal: () => {},
         onDeleteGoal: () => {},
@@ -249,5 +253,8 @@ describe("Development UI components", () => {
     );
 
     assert.equal(queryByText("Nova Meta"), null);
+    const exportBtn = getByRole("button", { name: /Exportar PDF/i });
+    fireEvent.click(exportBtn);
+    assert.equal(exportedMemberId, "member-1");
   });
 });

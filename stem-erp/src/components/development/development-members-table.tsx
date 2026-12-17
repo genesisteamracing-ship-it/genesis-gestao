@@ -7,6 +7,8 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Eye,
+  FileDown,
+  Loader2,
   Plus,
   Search,
   Settings,
@@ -67,6 +69,8 @@ export interface DevelopmentMembersTableProps {
     memberId: string,
     level: DevelopmentLevelKey
   ) => void;
+  onExportMemberPdf?: (member: MemberDevelopmentSummaryDTO) => void;
+  exportingMemberId?: string | null;
   canManage: boolean;
 }
 
@@ -86,6 +90,8 @@ export function DevelopmentMembersTable({
   onPageChange,
   onSelectMember,
   onCreateGoalForMember,
+  onExportMemberPdf,
+  exportingMemberId,
   canManage,
 }: DevelopmentMembersTableProps) {
   const canPrev = currentPage > 1;
@@ -268,6 +274,20 @@ export function DevelopmentMembersTable({
                                 <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span>Abrir Trilha</span>
                               </DropdownMenuItem>
+                              {onExportMemberPdf && (
+                                <DropdownMenuItem
+                                  disabled={exportingMemberId === member.memberId}
+                                  onClick={() => onExportMemberPdf(member)}
+                                  className="cursor-pointer gap-2 text-xs font-medium"
+                                >
+                                  {exportingMemberId === member.memberId ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                                  ) : (
+                                    <FileDown className="h-3.5 w-3.5 text-muted-foreground" />
+                                  )}
+                                  <span>Exportar PDF</span>
+                                </DropdownMenuItem>
+                              )}
                               {canManage && (
                                 <DropdownMenuItem
                                   onClick={() =>
@@ -340,6 +360,20 @@ export function DevelopmentMembersTable({
                             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                             <span>Abrir Trilha</span>
                           </DropdownMenuItem>
+                          {onExportMemberPdf && (
+                            <DropdownMenuItem
+                              disabled={exportingMemberId === member.memberId}
+                              onClick={() => onExportMemberPdf(member)}
+                              className="cursor-pointer gap-2 text-xs font-medium"
+                            >
+                              {exportingMemberId === member.memberId ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                              ) : (
+                                <FileDown className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
+                              <span>Exportar PDF</span>
+                            </DropdownMenuItem>
+                          )}
                           {canManage && (
                             <DropdownMenuItem
                               onClick={() =>
