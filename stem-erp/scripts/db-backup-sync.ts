@@ -166,7 +166,7 @@ export async function createLocalDatabaseSnapshot(
           milestoneTasks: await tx.$queryRaw<unknown[]>`SELECT * FROM "MilestoneTask"`,
           milestoneCriterionChecks: await tx.$queryRaw<unknown[]>`SELECT * FROM "MilestoneCriterionCheck"`,
         };
-      }, { isolationLevel: "RepeatableRead" })
+      }, { isolationLevel: "RepeatableRead", timeout: 30000, maxWait: 10000 })
     : {};
 
   const metadata: DatabaseSnapshotMetadata = {
