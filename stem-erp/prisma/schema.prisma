@@ -113,6 +113,12 @@ model Team {
   engineeringWheels  EngineeringWheel[]
   officePokes        OfficePoke[]
   developmentGoals   MemberDevelopmentGoal[]
+  canvaConnection    CanvaConnection?
+  portfolioContextDocuments PortfolioContextDocument[]
+  portfolioContextCaches    PortfolioContextCache[]
+  portfolioThreads          PortfolioThread[]
+  portfolioEvaluations      PortfolioEvaluation[]
+  canvaEditProposals        CanvaEditProposal[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 }
@@ -224,6 +230,7 @@ model User {
   canAccessRisks         Boolean         @default(true)
   canAccessPostSchedule  Boolean         @default(true)
   canAccessDevelopment   Boolean         @default(true)
+  canAccessPortfolio     Boolean         @default(true)
   developmentLevel       DevelopmentLevel @default(INTRODUCTION)
 
   failedLoginAttempts Int             @default(0)
@@ -252,6 +259,12 @@ model User {
   developmentGoals       MemberDevelopmentGoal[] @relation("DevelopmentGoalMember")
   createdDevelopmentGoals MemberDevelopmentGoal[] @relation("DevelopmentGoalCreator")
   completedDevelopmentTasks MemberDevelopmentTask[] @relation("DevelopmentTaskCompleter")
+  canvaConnections          CanvaConnection[]       @relation("CanvaConnectionCreator")
+  uploadedPortfolioDocs     PortfolioContextDocument[] @relation("PortfolioDocUploader")
+  createdPortfolioThreads   PortfolioThread[]       @relation("PortfolioThreadCreator")
+  portfolioMessages         PortfolioMessage[]      @relation("PortfolioMessageAuthor")
+  createdPortfolioEvaluations PortfolioEvaluation[] @relation("PortfolioEvaluationCreator")
+  appliedCanvaProposals     CanvaEditProposal[]     @relation("CanvaProposalApplier")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 
@@ -1116,4 +1129,205 @@ model MemberDevelopmentTask {
   updatedAt     DateTime              @updatedAt
 
   @@index([goalId, isCompleted, sortOrder])
+}
+
+// ============================================================================
+// MÓDULO: PORTFÓLIO (AGENTES AVALIADORES IA, CONTEXTO, SCORECARD & CANVA HITL)
+// ============================================================================
+
+enum PortfolioCategory {
+  PROJECT_MANAGEMENT // Gestão de Projetos (PMIEF / PMBOK)
+  ENTERPRISE         // Empreendimento, Marketing, Patrocínio & Pit Display
+  ENGINEERING        // Engenharia, CAD, CFD, Manufatura & Scrutineering
+  SOCIAL_PROJECT     // Projeto Social, ODS & Impacto
+}
+
+enum ContextDocType {
+  RUBRIC      // Rubrica / Scorecard oficial
+  BENCHMARK   // Portfólio mundial de referência (ex.: LEAF1)
+  REGULATION  // Regulamento técnico / esportivo
+  TEMPLATE    // Modelo estrutural / guia
+}
+
+enum PortfolioSourceType {
+  CANVA
+  PDF_UPLOAD
+}
+
+enum PortfolioThreadStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum PortfolioMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum CanvaEditOperationType {
+  REPLACE_TEXT
+  FORMAT_TEXT
+  DELETE_ELEMENT
+  REPLACE_IMAGE
+}
+
+enum EditProposalStatus {
+  PENDING
+  APPLIED
+  REJECTED
+  FAILED
+}
+
+model CanvaConnection {
+  id                    String   @id @default(cuid())
+  teamId                String   @unique
+  team                  Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  accessTokenEncrypted  String   @db.Text
+  refreshTokenEncrypted String   @db.Text
+  expiresAt             DateTime
+  scopes                String
+  canvaAccountLabel     String?
+  connectedByUserId     String
+  connectedBy           User     @relation("CanvaConnectionCreator", fields: [connectedByUserId], references: [id], onDelete: Restrict)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model PortfolioContextDocument {
+  id               String            @id @default(cuid())
+  teamId           String?
+  team             Team?             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  category         PortfolioCategory
+  docType          ContextDocType
+  title            String
+  season           String
+  storagePath      String            @unique
+  mimeType         String
+  fileSizeBytes    Int
+  sha256Hash       String
+  isActive         Boolean           @default(true)
+  geminiFileUri    String?
+  geminiFileName   String?
+  geminiExpiresAt  DateTime?
+  uploadedByUserId String
+  uploadedBy       User              @relation("PortfolioDocUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([teamId, category, season, isActive])
+  @@index([category, isActive])
+}
+
+model PortfolioContextCache {
+  id              String            @id @default(cuid())
+  teamId          String
+  team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  category        PortfolioCategory
+  season          String
+  contextHash     String
+  geminiCacheName String
+  modelName       String
+  tokenCount      Int
+  expiresAt       DateTime
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([teamId, category, season])
+}
+
+model PortfolioThread {
+  id                         String                @id @default(cuid())
+  teamId                     String
+  team                       Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  season                     String
+  title                      String
+  category                   PortfolioCategory
+  sourceType                 PortfolioSourceType
+  status                     PortfolioThreadStatus @default(ACTIVE)
+  canvaDesignId              String?
+  canvaDesignTitle           String?
+  canvaDesignUrl             String?
+  lastCanvaSyncedAt          DateTime?
+  canvaSnapshotJson          Json?
+  fallbackPdfStoragePath     String?
+  fallbackPdfVersion         Int                   @default(1)
+  fallbackPdfGeminiUri       String?
+  fallbackPdfGeminiExpiresAt DateTime?
+  conversationSummary        String?               @db.Text
+  createdByUserId            String
+  createdBy                  User                  @relation("PortfolioThreadCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  messages                   PortfolioMessage[]
+  evaluations                PortfolioEvaluation[]
+  editProposals              CanvaEditProposal[]
+  createdAt                  DateTime              @default(now())
+  updatedAt                  DateTime              @updatedAt
+
+  @@index([teamId, season, status])
+  @@index([teamId, category])
+}
+
+model PortfolioMessage {
+  id              String                @id @default(cuid())
+  threadId        String
+  thread          PortfolioThread       @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role            PortfolioMessageRole
+  content         String                @db.Text
+  referencedPages Int[]                 @default([])
+  authorUserId    String?
+  author          User?                 @relation("PortfolioMessageAuthor", fields: [authorUserId], references: [id], onDelete: SetNull)
+  modelUsed       String?
+  tokenUsage      Json?
+  latencyMs       Int?
+  evaluations     PortfolioEvaluation[]
+  editProposals   CanvaEditProposal[]
+  createdAt       DateTime              @default(now())
+
+  @@index([threadId, createdAt])
+}
+
+model PortfolioEvaluation {
+  id                    String            @id @default(cuid())
+  teamId                String
+  team                  Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  threadId              String
+  thread                PortfolioThread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId             String?
+  message               PortfolioMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  category              PortfolioCategory
+  portfolioVersionLabel String
+  totalScore            Float
+  maxScore              Float
+  criteriaBreakdown     Json
+  priorityActions       Json
+  createdByUserId       String
+  createdBy             User              @relation("PortfolioEvaluationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt             DateTime          @default(now())
+
+  @@index([teamId, threadId, createdAt])
+}
+
+model CanvaEditProposal {
+  id              String                 @id @default(cuid())
+  teamId          String
+  team            Team                   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  threadId        String
+  thread          PortfolioThread        @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  messageId       String
+  message         PortfolioMessage       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  canvaDesignId   String
+  pageIndex       Int
+  elementId       String
+  operationType   CanvaEditOperationType
+  originalText    String                 @db.Text
+  proposedText    String                 @db.Text
+  payload         Json?
+  reason          String                 @db.Text
+  status          EditProposalStatus     @default(PENDING)
+  appliedByUserId String?
+  appliedBy       User?                  @relation("CanvaProposalApplier", fields: [appliedByUserId], references: [id], onDelete: SetNull)
+  appliedAt       DateTime?
+  errorMessage    String?                @db.Text
+  createdAt       DateTime               @default(now())
+
+  @@index([teamId, threadId, status])
 }

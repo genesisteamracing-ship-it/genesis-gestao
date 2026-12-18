@@ -63,6 +63,12 @@ export const SYSTEM_MODULES_META: Record<SystemModuleKey, SystemModuleMetadata> 
     description: "Trilha de evolução por níveis, metas e tarefas dos integrantes",
     defaultRoute: "/desenvolvimento",
   },
+  portfolio: {
+    key: "portfolio",
+    label: "Portfólios",
+    description: "Avaliação assistida por IA, gestão de rubricas e revisão integrada ao Canva",
+    defaultRoute: "/portfolio",
+  },
 };
 
 export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
@@ -74,6 +80,7 @@ export const SYSTEM_MODULE_KEYS: SystemModuleKey[] = [
   "risks",
   "postSchedule",
   "development",
+  "portfolio",
   "team",
 ];
 
@@ -171,6 +178,7 @@ export function getDefaultModulePermissionsByRole(
       risks: true,
       postSchedule: true,
       development: true,
+      portfolio: true,
     };
   }
 
@@ -184,6 +192,7 @@ export function getDefaultModulePermissionsByRole(
     risks: true,
     postSchedule: true,
     development: true,
+    portfolio: true,
   };
 }
 
@@ -225,6 +234,7 @@ export function getFirstAllowedRoute(
   if (permissions.risks !== false) return "/riscos";
   if (permissions.postSchedule !== false) return "/post-schedule";
   if (permissions.development !== false) return "/desenvolvimento";
+  if (permissions.portfolio !== false) return "/portfolio";
 
   return "/dashboard";
 }
@@ -237,7 +247,8 @@ export function hasModuleAccess(
   if (
     (moduleKey === "risks" && permissions.risks === undefined) ||
     (moduleKey === "postSchedule" && permissions.postSchedule === undefined) ||
-    (moduleKey === "development" && permissions.development === undefined)
+    (moduleKey === "development" && permissions.development === undefined) ||
+    (moduleKey === "portfolio" && permissions.portfolio === undefined)
   ) {
     return true;
   }
