@@ -11,7 +11,10 @@ import {
   ensureThreadFallbackPdfSynced,
   syncCategoryContextForGemini,
 } from "./context-sync.service";
-import { readCanvaDesignSnapshot } from "./canva-mcp.service";
+import {
+  readCanvaDesignSnapshot,
+  searchCanvaDesigns,
+} from "./canva-mcp.service";
 import type {
   CanvaEditProposalDTO,
   CanvaSnapshotDTO,
@@ -100,6 +103,38 @@ export function wrapPortfolioContentForPrompt(params: {
 
   return `<portfolio_content source="CANVA" designId="${snapshot.designId}" title="${snapshot.title}">\n${pagesXml}\n</portfolio_content>`;
 }
+
+const searchCanvaDesignsDeclaration: FunctionDeclaration = {
+  name: "search_canva_designs",
+  description:
+    "Busca e lista designs na conta Canva conectada da equipe. Use sempre que o usuário pedir para listar, procurar ou abrir um portfólio no Canva.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      query: {
+        type: Type.STRING,
+        description: "Termo opcional para filtrar designs por título.",
+      },
+    },
+  },
+};
+
+const readCanvaDesignDeclaration: FunctionDeclaration = {
+  name: "read_canva_design",
+  description:
+    "Lê o conteúdo estruturado, páginas e miniaturas de um design específico do Canva pelo designId e vincula o snapshot à conversa.",
+  parameters: {
+    type: Type.OBJECT,
+    properties: {
+      designId: { type: Type.STRING },
+      pages: {
+        type: Type.ARRAY,
+        items: { type: Type.INTEGER },
+      },
+    },
+    required: ["designId"],
+  },
+};
 
 const proposeCanvaEditDeclaration: FunctionDeclaration = {
   name: "propose_canva_edit",
@@ -272,8 +307,31 @@ export async function* streamPortfolioChatTurn(params: {
     .map((m) => `${m.role}: ${m.content}`)
     .join("\n\n");
 
+  const hasCanvaConnection = Boolean(
+    await prisma.canvaConnection.findUnique({
+      where: { teamId: params.teamId },
+      select: { id: true },
+    })
+  );
+
+  const canvaTools = hasCanvaConnection
+    ? [
+        {
+          functionDeclarations: [
+            searchCanvaDesignsDeclaration,
+            readCanvaDesignDeclaration,
+            proposeCanvaEditDeclaration,
+          ],
+        },
+      ]
+    : undefined;
+
+  const canvaInstruction = hasCanvaConnection
+    ? "\n[FERRAMENTAS CANVA ATIVAS: Você tem acesso direto à conta Canva da equipe via tools `search_canva_designs`, `read_canva_design` e `propose_canva_edit`. Sempre que o usuário pedir para listar, buscar, abrir, ler ou editar um design no Canva, chame a tool correspondente imediatamente.]\n"
+    : "";
+
   userParts.push({
-    text: `${rubricWarning}${summaryPrefix ? `${summaryPrefix}\n\n` : ""}${portfolioBlock}\n\nHistórico recente:\n${historyText}\n\nNova pergunta de ${params.userName}:\n${params.content}`,
+    text: `${rubricWarning}${canvaInstruction}${summaryPrefix ? `${summaryPrefix}\n\n` : ""}${portfolioBlock}\n\nHistórico recente:\n${historyText}\n\nNova pergunta de ${params.userName}:\n${params.content}`,
   });
 
   yield {
@@ -283,49 +341,174 @@ export async function* streamPortfolioChatTurn(params: {
   };
 
   const ai = getGeminiClient();
-  const stream = await ai.models.generateContentStream({
-    model: modelName,
-    contents: [{ role: "user", parts: userParts }],
-    config: {
-      ...(context.geminiCacheName
-        ? { cachedContent: context.geminiCacheName }
-        : { systemInstruction: agent.systemPrompt }),
-      ...(thread.sourceType === "CANVA"
-        ? { tools: [{ functionDeclarations: [proposeCanvaEditDeclaration] }] }
-        : {}),
-    },
-  });
+  type TurnPart =
+    | { text: string }
+    | { fileData: { fileUri: string; mimeType: string } }
+    | { functionCall: { name: string; args?: Record<string, unknown> } }
+    | { functionResponse: { name: string; response: Record<string, unknown> } };
+
+  const contents: Array<{ role: "user" | "model"; parts: TurnPart[] }> = [
+    { role: "user", parts: userParts },
+  ];
 
   let fullText = "";
   let tokenUsage: PortfolioTokenUsageDTO | null = null;
   const rawProposals: Array<Record<string, unknown>> = [];
+  let activeCanvaDesignId = thread.canvaDesignId;
 
-  for await (const chunk of stream) {
-    if (params.signal?.aborted) {
+  for (let round = 0; round < 3; round++) {
+    const stream = await ai.models.generateContentStream({
+      model: modelName,
+      contents,
+      config: {
+        ...(context.geminiCacheName
+          ? { cachedContent: context.geminiCacheName }
+          : { systemInstruction: agent.systemPrompt }),
+        ...(canvaTools ? { tools: canvaTools } : {}),
+      },
+    });
+
+    const roundCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+
+    for await (const chunk of stream) {
+      if (params.signal?.aborted) {
+        break;
+      }
+
+      if (chunk.text) {
+        fullText += chunk.text;
+        yield { type: "delta", text: chunk.text };
+      }
+
+      if (chunk.functionCalls?.length) {
+        for (const call of chunk.functionCalls) {
+          if (call.name) {
+            roundCalls.push({
+              name: call.name,
+              args: (call.args as Record<string, unknown>) ?? {},
+            });
+          }
+        }
+      }
+
+      if (chunk.usageMetadata) {
+        tokenUsage = {
+          promptTokens: chunk.usageMetadata.promptTokenCount ?? 0,
+          outputTokens: chunk.usageMetadata.candidatesTokenCount ?? 0,
+          cachedTokens: chunk.usageMetadata.cachedContentTokenCount ?? 0,
+          totalTokens: chunk.usageMetadata.totalTokenCount ?? 0,
+        };
+      }
+    }
+
+    const executableCalls = roundCalls.filter(
+      (c) => c.name === "search_canva_designs" || c.name === "read_canva_design"
+    );
+    const proposalCalls = roundCalls.filter(
+      (c) => c.name === "propose_canva_edit"
+    );
+    for (const p of proposalCalls) {
+      rawProposals.push(p.args);
+    }
+
+    if (executableCalls.length === 0 || params.signal?.aborted) {
       break;
     }
 
-    if (chunk.text) {
-      fullText += chunk.text;
-      yield { type: "delta", text: chunk.text };
-    }
+    contents.push({
+      role: "model",
+      parts: executableCalls.map((c) => ({
+        functionCall: { name: c.name, args: c.args },
+      })),
+    });
 
-    if (chunk.functionCalls?.length) {
-      for (const call of chunk.functionCalls) {
-        if (call.name === "propose_canva_edit" && call.args) {
-          rawProposals.push(call.args as Record<string, unknown>);
+    const responseParts: TurnPart[] = [];
+    for (const call of executableCalls) {
+      if (call.name === "search_canva_designs") {
+        yield {
+          type: "status",
+          stage: "READING_CANVA",
+          label: "Buscando designs na conta Canva da equipe...",
+        };
+        try {
+          const designs = await searchCanvaDesigns({
+            teamId: params.teamId,
+            query: typeof call.args.query === "string" ? call.args.query : undefined,
+          });
+          responseParts.push({
+            functionResponse: {
+              name: call.name,
+              response: { designs },
+            },
+          });
+        } catch (err) {
+          responseParts.push({
+            functionResponse: {
+              name: call.name,
+              response: {
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : "Falha ao buscar designs no Canva.",
+              },
+            },
+          });
+        }
+      } else if (call.name === "read_canva_design") {
+        const targetDesignId = String(call.args.designId ?? "").trim();
+        yield {
+          type: "status",
+          stage: "READING_CANVA",
+          label: "Lendo páginas e conteúdo do design no Canva...",
+        };
+        try {
+          const read = await readCanvaDesignSnapshot({
+            teamId: params.teamId,
+            designId: targetDesignId,
+            pages: Array.isArray(call.args.pages)
+              ? call.args.pages.map(Number).filter((n) => n >= 1)
+              : undefined,
+          });
+          activeCanvaDesignId = targetDesignId;
+          await prisma.portfolioThread.update({
+            where: { id: thread.id },
+            data: {
+              sourceType: "CANVA",
+              canvaDesignId: targetDesignId,
+              canvaDesignTitle: read.snapshot.title,
+              canvaDesignUrl: `https://www.canva.com/design/${targetDesignId}/edit`,
+              canvaSnapshotJson: JSON.parse(JSON.stringify(read.snapshot)),
+              lastCanvaSyncedAt: new Date(),
+            },
+          });
+          responseParts.push({
+            functionResponse: {
+              name: call.name,
+              response: { snapshot: read.snapshot },
+            },
+          });
+        } catch (err) {
+          responseParts.push({
+            functionResponse: {
+              name: call.name,
+              response: {
+                error:
+                  err instanceof Error
+                    ? err.message
+                    : "Falha ao ler design no Canva.",
+              },
+            },
+          });
         }
       }
     }
 
-    if (chunk.usageMetadata) {
-      tokenUsage = {
-        promptTokens: chunk.usageMetadata.promptTokenCount ?? 0,
-        outputTokens: chunk.usageMetadata.candidatesTokenCount ?? 0,
-        cachedTokens: chunk.usageMetadata.cachedContentTokenCount ?? 0,
-        totalTokens: chunk.usageMetadata.totalTokenCount ?? 0,
-      };
-    }
+    contents.push({ role: "user", parts: responseParts });
+    yield {
+      type: "status",
+      stage: "GENERATING",
+      label: `${agent.shortName} processando dados do Canva...`,
+    };
   }
 
   const finalContent =
@@ -347,7 +530,7 @@ export async function* streamPortfolioChatTurn(params: {
   });
 
   const savedProposals: CanvaEditProposalDTO[] = [];
-  if (thread.sourceType === "CANVA" && thread.canvaDesignId) {
+  if (activeCanvaDesignId) {
     for (const raw of rawProposals) {
       const parsed = proposeCanvaEditToolSchema.safeParse(raw);
       if (!parsed.success) continue;
@@ -357,7 +540,7 @@ export async function* streamPortfolioChatTurn(params: {
           teamId: params.teamId,
           threadId: thread.id,
           messageId: assistantMsg.id,
-          canvaDesignId: thread.canvaDesignId,
+          canvaDesignId: activeCanvaDesignId,
           pageIndex: parsed.data.pageIndex,
           elementId: parsed.data.elementId,
           operationType: parsed.data.operationType,
