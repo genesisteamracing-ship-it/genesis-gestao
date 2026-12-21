@@ -160,6 +160,7 @@ export function PortfolioChatView({
             selectedPages={chat.selectedPages}
             canMutate={canMutate}
             isStreaming={chat.isStreaming}
+            isGeneratingScorecard={chat.isGeneratingScorecard}
             streamStatusLabel={chat.streamStatusLabel}
             streamingDraft={chat.streamingDraft}
             streamingProposals={chat.streamingProposals}

@@ -49,10 +49,29 @@ export function usePortfolioChat(threadId: string) {
     setStreamStatusLabel(null);
   }, []);
 
+  const scorecardMutation = useMutation({
+    mutationFn: (focusNote?: string) => generateScorecardApi(threadId, focusNote),
+    onSuccess: (ev) => {
+      toast.success(
+        `Análise salva na tabela: ${ev.totalScore.toFixed(1)}/${ev.maxScore.toFixed(0)} pts.`
+      );
+      queryClient.invalidateQueries({ queryKey: ["portfolio-thread", threadId] });
+      queryClient.invalidateQueries({ queryKey: ["portfolio-threads"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const sendMessage = React.useCallback(
     async (content: string, mode: "CHAT" | "DEEP_REVIEW" = "CHAT") => {
       const trimmed = content.trim();
       if (!trimmed || isStreaming) return;
+
+      const analiseMatch = trimmed.match(/^\/an[aá]lise(?:\s+([\s\S]+))?$/i);
+      if (analiseMatch) {
+        const focusNote = analiseMatch[1]?.trim();
+        await scorecardMutation.mutateAsync(focusNote);
+        return;
+      }
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -97,7 +116,7 @@ export function usePortfolioChat(threadId: string) {
         });
       }
     },
-    [isStreaming, queryClient, selectedPages, threadId]
+    [isStreaming, queryClient, scorecardMutation, selectedPages, threadId]
   );
 
   const syncCanvaMutation = useMutation({
@@ -120,15 +139,6 @@ export function usePortfolioChat(threadId: string) {
     },
     onSuccess: (res) => {
       toast.success(`Nova versão enviada: PDF v${res.fallbackPdfVersion}.`);
-      queryClient.invalidateQueries({ queryKey: ["portfolio-thread", threadId] });
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
-
-  const scorecardMutation = useMutation({
-    mutationFn: () => generateScorecardApi(threadId),
-    onSuccess: () => {
-      toast.success("Scorecard estruturado gerado.");
       queryClient.invalidateQueries({ queryKey: ["portfolio-thread", threadId] });
     },
     onError: (err: Error) => toast.error(err.message),

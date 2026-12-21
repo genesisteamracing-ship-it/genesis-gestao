@@ -52,7 +52,7 @@ export async function GET(
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ threadId: string }> }
 ) {
   try {
@@ -78,11 +78,20 @@ export async function POST(
       );
     }
 
+    const rawBody = (await request.json().catch(() => ({}))) as {
+      focusNote?: unknown;
+    };
+    const focusNote =
+      typeof rawBody.focusNote === "string"
+        ? rawBody.focusNote.trim().slice(0, 1000)
+        : undefined;
+
     const { threadId } = await context.params;
     const evaluation = await generateStructuredScorecard({
       threadId,
       teamId: auth.session.teamId,
       userId: auth.session.user.id,
+      focusNote,
     });
 
     return NextResponse.json({ evaluation }, { status: 201 });

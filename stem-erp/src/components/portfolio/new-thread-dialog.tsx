@@ -114,10 +114,6 @@ export function NewThreadDialog({
     setSourceError(null);
 
     if (values.sourceType === "PDF_UPLOAD") {
-      if (!pdfFile) {
-        setSourceError("Envie o arquivo PDF do portfólio.");
-        return;
-      }
       await onCreate({
         title: values.title,
         category: values.category,
@@ -207,7 +203,7 @@ export function NewThreadDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PDF_UPLOAD">Upload de PDF</SelectItem>
+                    <SelectItem value="PDF_UPLOAD">Chat livre ou PDF (opcional)</SelectItem>
                     <SelectItem value="CANVA" disabled={!canvaConnected}>
                       Design do Canva {!canvaConnected ? "(não conectado)" : ""}
                     </SelectItem>
@@ -220,7 +216,7 @@ export function NewThreadDialog({
           {sourceType === "PDF_UPLOAD" ? (
             <div className="flex flex-col justify-between space-y-1.5">
               <Label htmlFor="nt-pdf" className="text-xs font-semibold leading-tight min-h-[2rem] flex items-end">
-                Arquivo PDF do Portfólio (até 50 MB)
+                Arquivo PDF do Portfólio (Opcional — até 50 MB)
               </Label>
               <div className="mt-auto">
                 <Input

@@ -45,10 +45,7 @@ export function usePortfolioHub(defaultSeason?: string) {
       pdfFile?: File | null;
     }) => {
       let fallbackPdfStoragePath: string | null = null;
-      if (input.sourceType === "PDF_UPLOAD") {
-        if (!input.pdfFile) {
-          throw new Error("Selecione um arquivo PDF para continuar.");
-        }
+      if (input.sourceType === "PDF_UPLOAD" && input.pdfFile) {
         fallbackPdfStoragePath = await uploadThreadPortfolioPdf({
           file: input.pdfFile,
           category: input.category,

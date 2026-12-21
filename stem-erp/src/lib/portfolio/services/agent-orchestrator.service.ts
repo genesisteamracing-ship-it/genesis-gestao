@@ -61,8 +61,12 @@ export function wrapPortfolioContentForPrompt(params: {
   snapshot: CanvaSnapshotDTO | null;
   referencedPages: number[];
   fallbackPdfVersion: number;
+  hasFallbackPdf?: boolean;
 }): string {
   if (params.sourceType === "PDF_UPLOAD") {
+    if (params.hasFallbackPdf === false) {
+      return `<portfolio_content source="CHAT_ONLY">\nNenhum arquivo PDF foi anexado ainda nesta conversa. Responda com base nas rubricas/benchmarks ativos e nas informações trazidas pela equipe no chat.\n</portfolio_content>`;
+    }
     const pagesNote =
       params.referencedPages.length > 0
         ? `Foque prioritariamente nas páginas: ${params.referencedPages.join(", ")}.`
@@ -238,6 +242,7 @@ export async function* streamPortfolioChatTurn(params: {
     snapshot,
     referencedPages: params.referencedPages,
     fallbackPdfVersion: thread.fallbackPdfVersion,
+    hasFallbackPdf: Boolean(thread.fallbackPdfStoragePath),
   });
 
   const userParts: Array<
@@ -411,9 +416,16 @@ export async function generateStructuredScorecard(params: {
   threadId: string;
   teamId: string;
   userId: string;
+  focusNote?: string;
 }): Promise<PortfolioEvaluationDTO> {
   const thread = await prisma.portfolioThread.findFirst({
     where: { id: params.threadId, teamId: params.teamId },
+    include: {
+      messages: {
+        orderBy: { createdAt: "desc" },
+        take: 12,
+      },
+    },
   });
 
   if (!thread) {
@@ -448,6 +460,7 @@ export async function generateStructuredScorecard(params: {
     snapshot,
     referencedPages: [],
     fallbackPdfVersion: thread.fallbackPdfVersion,
+    hasFallbackPdf: Boolean(thread.fallbackPdfStoragePath),
   });
 
   const parts: Array<
@@ -463,8 +476,17 @@ export async function generateStructuredScorecard(params: {
     parts.push({ fileData: { fileUri: fallbackPdfUri, mimeType: "application/pdf" } });
   }
 
+  const recentConversation = [...thread.messages]
+    .reverse()
+    .map((m) => `${m.role}: ${m.content}`)
+    .join("\n\n");
+
+  const focusInstruction = params.focusNote?.trim()
+    ? `\nFoco adicional solicitado pela equipe: ${params.focusNote.trim()}\n`
+    : "";
+
   parts.push({
-    text: `${portfolioBlock}\n\nGere um Scorecard estruturado completo em JSON estrito conforme os critérios da rubrica oficial ativa desta disciplina. Retorne SOMENTE JSON válido no formato:\n{"totalScore": number, "maxScore": number, "criteriaBreakdown": [{"code": string, "title": string, "score": number, "maxScore": number, "evidencePages": number[], "strengths": string[], "gaps": string[]}], "priorityActions": [{"priority": "HIGH"|"MEDIUM"|"LOW", "page": number, "action": string, "expectedGain": string}]}`,
+    text: `${portfolioBlock}\n\n${recentConversation ? `Contexto da conversa até agora:\n${recentConversation}\n\n` : ""}${focusInstruction}Gere um Scorecard estruturado completo em JSON estrito conforme os critérios da rubrica oficial ativa desta disciplina. Retorne SOMENTE JSON válido no formato:\n{"totalScore": number, "maxScore": number, "criteriaBreakdown": [{"code": string, "title": string, "score": number, "maxScore": number, "evidencePages": number[], "strengths": string[], "gaps": string[]}], "priorityActions": [{"priority": "HIGH"|"MEDIUM"|"LOW", "page": number, "action": string, "expectedGain": string}]}`,
   });
 
   const ai = getGeminiClient();
@@ -486,17 +508,49 @@ export async function generateStructuredScorecard(params: {
 
   const versionLabel =
     thread.sourceType === "PDF_UPLOAD"
-      ? `PDF v${thread.fallbackPdfVersion}`
+      ? thread.fallbackPdfStoragePath
+        ? `PDF v${thread.fallbackPdfVersion}`
+        : `Análise via Chat ${new Date().toLocaleDateString("pt-BR")}`
       : `Canva sync ${
           thread.lastCanvaSyncedAt
             ? thread.lastCanvaSyncedAt.toLocaleDateString("pt-BR")
             : new Date().toLocaleDateString("pt-BR")
         }`;
 
+  const summaryLines = [
+    `**Análise salva na tabela (${versionLabel})**`,
+    `Pontuação: **${validated.totalScore.toFixed(1)} / ${validated.maxScore.toFixed(0)} pts**`,
+    "",
+    ...validated.criteriaBreakdown.map(
+      (c) => `- **${c.code} (${c.title})**: ${c.score}/${c.maxScore}`
+    ),
+    ...(validated.priorityActions.length > 0
+      ? [
+          "",
+          "**Prioridades imediatas:**",
+          ...validated.priorityActions
+            .slice(0, 4)
+            .map((a) => `- [${a.priority}] ${a.action} (${a.expectedGain})`),
+        ]
+      : []),
+    "",
+    "Abra a aba **Scorecard** acima para ver todos os detalhes ou exportar em PDF.",
+  ].join("\n");
+
+  const assistantMsg = await prisma.portfolioMessage.create({
+    data: {
+      threadId: thread.id,
+      role: "ASSISTANT",
+      content: summaryLines,
+      modelUsed: modelName,
+    },
+  });
+
   const created = await prisma.portfolioEvaluation.create({
     data: {
       teamId: params.teamId,
       threadId: thread.id,
+      messageId: assistantMsg.id,
       category: thread.category,
       portfolioVersionLabel: versionLabel,
       totalScore: validated.totalScore,
