@@ -22,3 +22,19 @@ services:
         sync: false # Cole aqui a URL Pooled do Neon (presente no seu .env.local)
       - key: DATABASE_URL_UNPOOLED
         sync: false # Cole aqui a URL Direct/Unpooled do Neon (presente no seu .env.local)
+      - key: GEMINI_API_KEY
+        sync: false # Google Gemini API Key (Módulo Portfólio)
+      - key: SUPABASE_URL
+        sync: false # URL do projeto Supabase (Storage privado)
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false # Service Role Key do Supabase (server-side only)
+      - key: SUPABASE_PORTFOLIO_BUCKET
+        value: portfolio-context
+      - key: CANVA_CLIENT_ID
+        sync: false # Canva OAuth 2.0 Client ID
+      - key: CANVA_CLIENT_SECRET
+        sync: false # Canva OAuth 2.0 Client Secret
+      - key: CANVA_REDIRECT_URI
+        sync: false # Ex: https://seu-dominio.onrender.com/api/portfolio/canva/callback
+      - key: CANVA_TOKEN_ENCRYPTION_KEY
+        sync: false # Chave AES-256-GCM de 32 bytes em hex (64 caracteres)

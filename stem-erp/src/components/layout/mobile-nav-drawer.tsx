@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  Award,
   Building2,
   CalendarCheck2,
   CalendarDays,
@@ -306,6 +307,21 @@ export function MobileNavDrawer({ currentUser }: MobileNavDrawerProps) {
             <div className="relative">
               <TaskNavGroup onSelect={() => setIsMobileOpen(false)} />
             </div>
+          )}
+
+          {/* Módulo: Portfólios (IA & Canva) */}
+          {permissions.portfolio !== false && (
+            <Link
+              href="/portfolio"
+              onClick={() => setIsMobileOpen(false)}
+              className={sidebarItemStyles({
+                isActive:
+                  pathname === "/portfolio" || pathname.startsWith("/portfolio/"),
+              })}
+            >
+              <Award className="h-4 w-4 shrink-0" />
+              <span className="flex-1 text-left">Portfólios</span>
+            </Link>
           )}
 
           {/* Grupo: Documentos com Submódulos */}
