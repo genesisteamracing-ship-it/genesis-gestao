@@ -108,13 +108,6 @@ export const createPortfolioThreadSchema = z
         message: "Selecione um design do Canva para iniciar a análise.",
       });
     }
-    if (data.sourceType === "PDF_UPLOAD" && !data.fallbackPdfStoragePath) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["fallbackPdfStoragePath"],
-        message: "Envie um arquivo PDF para iniciar a análise.",
-      });
-    }
   });
 
 export const updatePortfolioThreadSchema = z.object({

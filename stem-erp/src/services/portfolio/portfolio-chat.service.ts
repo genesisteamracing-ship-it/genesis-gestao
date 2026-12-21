@@ -193,10 +193,13 @@ export async function streamPortfolioMessage(params: {
 }
 
 export async function generateScorecardApi(
-  threadId: string
+  threadId: string,
+  focusNote?: string
 ): Promise<PortfolioEvaluationDTO> {
   const res = await fetch(`/api/portfolio/threads/${threadId}/evaluations`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(focusNote ? { focusNote } : {}),
   });
   const data = await parseJsonOrThrow<{ evaluation: PortfolioEvaluationDTO }>(res);
   return data.evaluation;

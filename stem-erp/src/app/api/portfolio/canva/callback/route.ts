@@ -14,12 +14,33 @@ interface OAuthTxCookiePayload {
   userId: string;
 }
 
+function resolvePublicOrigin(request: Request, fallbackOrigin: string): string {
+  const configuredRedirect = process.env.CANVA_REDIRECT_URI?.trim();
+  if (configuredRedirect) {
+    try {
+      return new URL(configuredRedirect).origin;
+    } catch {
+      // segue para headers forwarded
+    }
+  }
+
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    const forwardedProto =
+      request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+    return `${forwardedProto}://${forwardedHost}`;
+  }
+
+  return fallbackOrigin;
+}
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const oauthError = url.searchParams.get("error");
-  const redirectBase = new URL("/portfolio", url.origin);
+  const publicOrigin = resolvePublicOrigin(request, url.origin);
+  const redirectBase = new URL("/portfolio", publicOrigin);
 
   const clearAndRedirect = (statusParam: string) => {
     redirectBase.searchParams.set("canva", statusParam);

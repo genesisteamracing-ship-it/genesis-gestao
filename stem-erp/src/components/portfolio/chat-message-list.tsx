@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { tv } from "tailwind-variants";
-import { AlertTriangle, Send, Square, Upload } from "lucide-react";
+import { AlertTriangle, Send, Sparkles, Square, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type {
@@ -33,6 +33,7 @@ interface ChatMessageListProps {
   selectedPages: number[];
   canMutate: boolean;
   isStreaming: boolean;
+  isGeneratingScorecard?: boolean;
   streamStatusLabel: string | null;
   streamingDraft: string;
   streamingProposals: CanvaEditProposalDTO[];
@@ -53,6 +54,7 @@ export function ChatMessageList({
   selectedPages,
   canMutate,
   isStreaming,
+  isGeneratingScorecard = false,
   streamStatusLabel,
   streamingDraft,
   streamingProposals,
@@ -99,13 +101,24 @@ export function ChatMessageList({
 
       {canMutate && (
         <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={isStreaming || isGeneratingScorecard}
+            onClick={() => void onSendMessage("/analise")}
+            className="h-auto py-1.5 text-xs gap-1.5"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {isGeneratingScorecard ? "Executando /analise..." : "/analise (Salvar na tabela)"}
+          </Button>
           {agent.quickPrompts.map((qp) => (
             <Button
               key={qp.id}
               type="button"
               variant="outline"
               size="sm"
-              disabled={isStreaming}
+              disabled={isStreaming || isGeneratingScorecard}
               onClick={() => void onSendMessage(qp.prompt)}
               className="h-auto py-1.5 text-xs"
             >
@@ -188,13 +201,13 @@ export function ChatMessageList({
             aria-label="Mensagem para o agente avaliador"
             placeholder={
               selectedPages.length > 0
-                ? `Pergunte sobre as páginas ${selectedPages.join(", ")}...`
-                : "Pergunte sobre critérios da rubrica, peça revisão de uma página ou melhoria de texto..."
+                ? `Pergunte sobre as páginas ${selectedPages.join(", ")} ou digite /analise para salvar um Scorecard na tabela...`
+                : "Converse com o agente ou digite /analise para gerar e salvar uma análise na tabela..."
             }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
-            disabled={isStreaming}
+            disabled={isStreaming || isGeneratingScorecard}
           />
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

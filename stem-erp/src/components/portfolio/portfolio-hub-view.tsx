@@ -22,7 +22,8 @@ import {
 } from "@/lib/portfolio/permissions";
 import { usePortfolioHub } from "@/hooks/portfolio/use-portfolio-hub";
 import { usePortfolioCanva } from "@/hooks/portfolio/use-portfolio-canva";
-import type { PortfolioThreadStatus } from "@/types/portfolio";
+import { getPortfolioAgent } from "@/lib/portfolio/agents/agent.registry";
+import type { PortfolioCategory, PortfolioThreadStatus } from "@/types/portfolio";
 import { AgentSelectorCards } from "./agent-selector-cards";
 import { CanvaConnectionBanner } from "./canva-connection-banner";
 import { NewThreadDialog } from "./new-thread-dialog";
@@ -57,7 +58,26 @@ export function PortfolioHubView({ season, userRole }: PortfolioHubViewProps) {
         onDisconnect={() => canva.disconnect()}
       />
 
-      <AgentSelectorCards selected={hub.category} onSelect={hub.setCategory} />
+      <AgentSelectorCards
+        selected={hub.category}
+        onSelect={hub.setCategory}
+        isStartingChat={hub.isCreating}
+        onQuickStartChat={
+          canCreate
+            ? async (category: PortfolioCategory) => {
+                const agent = getPortfolioAgent(category);
+                const created = await hub.createThread({
+                  title: `Chat ${agent.shortName} — ${new Date().toLocaleDateString("pt-BR")}`,
+                  category,
+                  season,
+                  sourceType: "PDF_UPLOAD",
+                  pdfFile: null,
+                });
+                router.push(`/portfolio/${created.id}`);
+              }
+            : undefined
+        }
+      />
 
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
