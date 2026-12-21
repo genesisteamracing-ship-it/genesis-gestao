@@ -25,8 +25,10 @@ import type {
 } from "@/types/portfolio";
 
 export const SLIDING_WINDOW_MESSAGES = 14;
-export const MODEL_FAST = process.env.GEMINI_PORTFOLIO_FAST_MODEL?.trim() || "gemini-2.5-flash";
-export const MODEL_PRO = process.env.GEMINI_PORTFOLIO_PRO_MODEL?.trim() || "gemini-2.5-pro";
+export const MODEL_FAST =
+  process.env.GEMINI_PORTFOLIO_FAST_MODEL?.trim() || "gemini-3.5-flash-lite";
+export const MODEL_PRO =
+  process.env.GEMINI_PORTFOLIO_PRO_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export function selectPortfolioModel(mode: "CHAT" | "DEEP_REVIEW" | "SCORECARD"): string {
   return mode === "CHAT" ? MODEL_FAST : MODEL_PRO;
