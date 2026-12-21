@@ -11,6 +11,7 @@ import type {
 
 const CANVA_AUTH_URL = "https://www.canva.com/api/oauth/authorize";
 const CANVA_TOKEN_URL = "https://api.canva.com/rest/v1/oauth/token";
+const CANVA_REST_API_BASE = "https://api.canva.com/rest/v1";
 const CANVA_MCP_URL =
   process.env.CANVA_MCP_SERVER_URL?.trim() || "https://mcp.canva.com/mcp";
 const CANVA_SCOPES =
@@ -206,6 +207,35 @@ export async function getValidCanvaAccessToken(teamId: string): Promise<string> 
   });
 }
 
+async function fetchCanvaRestJson<T>(
+  teamId: string,
+  path: string,
+  init?: RequestInit
+): Promise<T> {
+  const accessToken = await getValidCanvaAccessToken(teamId);
+  const res = await fetch(`${CANVA_REST_API_BASE}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+
+  if (res.status === 401) {
+    throw new CanvaReconnectRequiredError();
+  }
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Erro na API do Canva (${res.status}): ${errText.slice(0, 220)}`
+    );
+  }
+
+  return (await res.json()) as T;
+}
+
 async function withCanvaMcpClient<T>(
   teamId: string,
   handler: (client: Client) => Promise<T>
@@ -245,94 +275,165 @@ function parseMcpJsonContent(result: unknown): Record<string, unknown> {
   }
 }
 
+/**
+ * Busca designs diretamente pela Canva Connect REST API oficial (`GET /rest/v1/designs`).
+ */
 export async function searchCanvaDesigns(params: {
   teamId: string;
   query?: string;
 }): Promise<CanvaDesignSummaryDTO[]> {
-  return withCanvaMcpClient(params.teamId, async (client) => {
-    const result = await client.callTool({
-      name: "search-designs",
-      arguments: params.query ? { query: params.query } : {},
-    });
-    const parsed = parseMcpJsonContent(result);
-    const items = Array.isArray(parsed.items)
-      ? (parsed.items as Array<Record<string, unknown>>)
-      : [];
+  const qs = new URLSearchParams({
+    ownership: "any",
+    sort_by: "modified_descending",
+  });
+  if (params.query?.trim()) {
+    qs.set("query", params.query.trim());
+  }
 
-    return items.map((item) => ({
-      id: String(item.id ?? ""),
-      title: String(item.title ?? "Design sem título"),
+  const data = await fetchCanvaRestJson<{
+    items?: Array<{
+      id?: string;
+      title?: string;
+      page_count?: number;
+      urls?: { edit_url?: string; view_url?: string };
+      thumbnail?: { url?: string };
+    }>;
+  }>(params.teamId, `/designs?${qs.toString()}`);
+
+  const items = Array.isArray(data.items) ? data.items : [];
+  return items
+    .filter((item) => Boolean(item.id))
+    .map((item) => ({
+      id: String(item.id),
+      title: String(item.title || "Design sem título"),
       url: String(
-        (item.urls as Record<string, unknown> | undefined)?.edit_url ??
-          `https://www.canva.com/design/${String(item.id ?? "")}/edit`
+        item.urls?.edit_url ??
+          item.urls?.view_url ??
+          `https://www.canva.com/design/${String(item.id)}/edit`
       ),
       thumbnailUrl:
-        typeof (item.thumbnail as Record<string, unknown> | undefined)?.url ===
-        "string"
-          ? String((item.thumbnail as Record<string, unknown>).url)
-          : null,
+        typeof item.thumbnail?.url === "string" ? item.thumbnail.url : null,
       pageCount: Number(item.page_count ?? 1),
     }));
-  });
 }
 
+/**
+ * Lê o design tentando primeiro Canva MCP (para elementos textuais + transação de edição)
+ * e caindo automaticamente para Canva Connect REST API (`/designs/:id` + `/pages`) se o MCP não aceitar o token REST.
+ */
 export async function readCanvaDesignSnapshot(params: {
   teamId: string;
   designId: string;
   openTransaction?: boolean;
   pages?: number[];
 }): Promise<{ snapshot: CanvaSnapshotDTO; transactionId: string | null }> {
-  return withCanvaMcpClient(params.teamId, async (client) => {
-    const result = await client.callTool({
-      name: "read-design",
-      arguments: {
-        design_id: params.designId,
-        ...(params.openTransaction ? { open_transaction: true } : {}),
-        ...(params.pages?.length ? { pages: params.pages } : {}),
-      },
-    });
+  try {
+    return await withCanvaMcpClient(params.teamId, async (client) => {
+      const result = await client.callTool({
+        name: "read-design",
+        arguments: {
+          design_id: params.designId,
+          ...(params.openTransaction ? { open_transaction: true } : {}),
+          ...(params.pages?.length ? { pages: params.pages } : {}),
+        },
+      });
 
-    const parsed = parseMcpJsonContent(result);
-    const rawPages = Array.isArray(parsed.pages)
-      ? (parsed.pages as Array<Record<string, unknown>>)
-      : [];
-
-    const pages: CanvaSnapshotPageDTO[] = rawPages.map((page, idx) => {
-      const rawElements = Array.isArray(page.elements)
-        ? (page.elements as Array<Record<string, unknown>>)
+      const parsed = parseMcpJsonContent(result);
+      const rawPages = Array.isArray(parsed.pages)
+        ? (parsed.pages as Array<Record<string, unknown>>)
         : [];
-      const elements = rawElements.map((el, elIdx) => ({
-        elementId: String(el.id ?? `el_${idx + 1}_${elIdx + 1}`),
-        text: String(el.text ?? el.content ?? ""),
-        kind: typeof el.type === "string" ? el.type : undefined,
-      }));
+
+      const pages: CanvaSnapshotPageDTO[] = rawPages.map((page, idx) => {
+        const rawElements = Array.isArray(page.elements)
+          ? (page.elements as Array<Record<string, unknown>>)
+          : [];
+        const elements = rawElements.map((el, elIdx) => ({
+          elementId: String(el.id ?? `el_${idx + 1}_${elIdx + 1}`),
+          text: String(el.text ?? el.content ?? ""),
+          kind: typeof el.type === "string" ? el.type : undefined,
+        }));
+        return {
+          pageIndex: Number(page.index ?? idx + 1),
+          thumbnailUrl:
+            typeof page.thumbnail_url === "string" ? page.thumbnail_url : null,
+          textSummary: elements
+            .map((e) => e.text)
+            .filter(Boolean)
+            .join(" ")
+            .slice(0, 600),
+          elements,
+        };
+      });
+
       return {
-        pageIndex: Number(page.index ?? idx + 1),
-        thumbnailUrl:
-          typeof page.thumbnail_url === "string" ? page.thumbnail_url : null,
-        textSummary: elements
-          .map((e) => e.text)
-          .filter(Boolean)
-          .join(" ")
-          .slice(0, 600),
-        elements,
+        snapshot: {
+          designId: params.designId,
+          title: String(parsed.title ?? "Portfólio Canva"),
+          pageCount: pages.length || Number(parsed.page_count ?? 1),
+          syncedAt: new Date().toISOString(),
+          pages,
+        },
+        transactionId:
+          typeof parsed.transaction_id === "string"
+            ? parsed.transaction_id
+            : null,
       };
     });
+  } catch (mcpErr) {
+    if (mcpErr instanceof CanvaReconnectRequiredError) {
+      throw mcpErr;
+    }
+
+    // Fallback oficial: Canva Connect REST API (/designs/:id + /designs/:id/pages)
+    const meta = await fetchCanvaRestJson<{
+      design?: {
+        id?: string;
+        title?: string;
+        page_count?: number;
+        thumbnail?: { url?: string };
+      };
+    }>(params.teamId, `/designs/${encodeURIComponent(params.designId)}`);
+
+    const pagesData = await fetchCanvaRestJson<{
+      items?: Array<{
+        index?: number;
+        thumbnail?: { url?: string };
+      }>;
+    }>(
+      params.teamId,
+      `/designs/${encodeURIComponent(params.designId)}/pages?limit=50`
+    ).catch(() => ({ items: [] }));
+
+    const pageItems = Array.isArray(pagesData.items) ? pagesData.items : [];
+    const pages: CanvaSnapshotPageDTO[] =
+      pageItems.length > 0
+        ? pageItems.map((p, idx) => ({
+            pageIndex: Number(p.index ?? idx + 1),
+            thumbnailUrl:
+              typeof p.thumbnail?.url === "string" ? p.thumbnail.url : null,
+            textSummary: "",
+            elements: [],
+          }))
+        : [
+            {
+              pageIndex: 1,
+              thumbnailUrl: meta.design?.thumbnail?.url ?? null,
+              textSummary: "",
+              elements: [],
+            },
+          ];
 
     return {
       snapshot: {
         designId: params.designId,
-        title: String(parsed.title ?? "Portfólio Canva"),
-        pageCount: pages.length || Number(parsed.page_count ?? 1),
+        title: String(meta.design?.title ?? "Portfólio Canva"),
+        pageCount: Number(meta.design?.page_count ?? pages.length),
         syncedAt: new Date().toISOString(),
         pages,
       },
-      transactionId:
-        typeof parsed.transaction_id === "string"
-          ? parsed.transaction_id
-          : null,
+      transactionId: null,
     };
-  });
+  }
 }
 
 export async function executeCanvaDesignEdit(params: {
