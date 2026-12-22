@@ -2,6 +2,16 @@ import { z } from "zod";
 
 export const MAX_PORTFOLIO_PDF_BYTES = 50 * 1024 * 1024; // 50 MB
 export const PORTFOLIO_PAGE_SIZE = 10;
+export const PDF_MIME_TYPE = "application/pdf" as const;
+export const XLSX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" as const;
+
+export const contextDocumentMimeTypeSchema = z.enum(
+  [PDF_MIME_TYPE, XLSX_MIME_TYPE],
+  {
+    message: "Apenas arquivos PDF (.pdf) ou Excel (.xlsx) são permitidos.",
+  }
+);
 
 export const portfolioCategorySchema = z.enum([
   "PROJECT_MANAGEMENT",
@@ -35,9 +45,7 @@ export const seasonStringSchema = z
 
 export const contextUploadUrlRequestSchema = z.object({
   fileName: z.string().trim().min(1, "Nome do arquivo obrigatório.").max(200),
-  mimeType: z.literal("application/pdf", {
-    message: "Apenas arquivos PDF (application/pdf) são permitidos.",
-  }),
+  mimeType: contextDocumentMimeTypeSchema,
   fileSizeBytes: z
     .number()
     .int()
@@ -57,7 +65,7 @@ export const createContextDocumentSchema = z.object({
   docType: contextDocTypeSchema,
   season: seasonStringSchema,
   storagePath: z.string().trim().min(5).max(300),
-  mimeType: z.literal("application/pdf"),
+  mimeType: contextDocumentMimeTypeSchema,
   fileSizeBytes: z.number().int().min(1).max(MAX_PORTFOLIO_PDF_BYTES),
   sha256Hash: z
     .string()

@@ -1,8 +1,43 @@
 import { createHash } from "crypto";
+import * as XLSX from "xlsx";
 import { GoogleGenAI } from "@google/genai";
 import type { PortfolioCategory, ContextDocType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { downloadPortfolioFileBuffer } from "@/lib/portfolio/storage";
+import { XLSX_MIME_TYPE } from "@/lib/portfolio/schemas";
+
+export function convertXlsxBufferToStructuredText(
+  buffer: Buffer,
+  title: string
+): string {
+  const workbook = XLSX.read(buffer, { type: "buffer" });
+  const sections: string[] = [`# Planilha de Contexto: ${title}`];
+
+  for (const sheetName of workbook.SheetNames) {
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) continue;
+    const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false }).trim();
+    if (!csv) continue;
+    sections.push(`\n## Aba: ${sheetName}\n${csv}`);
+  }
+
+  return sections.join("\n").trim();
+}
+
+export function resolveGeminiUploadPayload(params: {
+  buffer: Buffer;
+  mimeType: string;
+  title: string;
+}): { buffer: Buffer; mimeType: string } {
+  if (params.mimeType === XLSX_MIME_TYPE) {
+    const text = convertXlsxBufferToStructuredText(params.buffer, params.title);
+    return {
+      buffer: Buffer.from(text, "utf8"),
+      mimeType: "text/plain",
+    };
+  }
+  return { buffer: params.buffer, mimeType: params.mimeType };
+}
 
 const GEMINI_FILE_TTL_MS = 48 * 60 * 60 * 1000;
 const GEMINI_REFRESH_MARGIN_MS = 60 * 60 * 1000; // 1 hora
@@ -170,14 +205,21 @@ export async function syncCategoryContextForGemini(params: {
 
   for (const doc of docs) {
     totalBytes += doc.fileSizeBytes;
+    const geminiMimeType =
+      doc.mimeType === XLSX_MIME_TYPE ? "text/plain" : doc.mimeType;
     let uri = doc.geminiFileUri;
 
     if (!uri || isGeminiFileExpiringSoon(doc.geminiExpiresAt)) {
-      const buffer = await downloadPortfolioFileBuffer(doc.storagePath);
-      const uploaded = await uploadPdfBufferToGeminiFiles({
-        buffer,
-        displayName: `${doc.category}_${doc.docType}_${doc.title}`,
+      const rawBuffer = await downloadPortfolioFileBuffer(doc.storagePath);
+      const prepared = resolveGeminiUploadPayload({
+        buffer: rawBuffer,
         mimeType: doc.mimeType,
+        title: doc.title,
+      });
+      const uploaded = await uploadPdfBufferToGeminiFiles({
+        buffer: prepared.buffer,
+        displayName: `${doc.category}_${doc.docType}_${doc.title}`,
+        mimeType: prepared.mimeType,
       });
 
       uri = uploaded.uri;
@@ -196,7 +238,7 @@ export async function syncCategoryContextForGemini(params: {
       title: doc.title,
       docType: doc.docType,
       geminiFileUri: uri,
-      mimeType: doc.mimeType,
+      mimeType: geminiMimeType,
     });
   }
 

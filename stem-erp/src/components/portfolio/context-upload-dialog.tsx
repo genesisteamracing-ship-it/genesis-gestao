@@ -25,8 +25,10 @@ import {
 import {
   contextDocTypeSchema,
   MAX_PORTFOLIO_PDF_BYTES,
+  PDF_MIME_TYPE,
   portfolioCategorySchema,
   seasonStringSchema,
+  XLSX_MIME_TYPE,
 } from "@/lib/portfolio/schemas";
 import type { ContextDocType, PortfolioCategory } from "@/types/portfolio";
 
@@ -84,8 +86,11 @@ export function ContextUploadDialog({
       setSelectedFile(null);
       return;
     }
-    if (file.type !== "application/pdf") {
-      setFileError("Selecione apenas arquivos em formato PDF.");
+    const lowerName = file.name.toLowerCase();
+    const isPdf = file.type === PDF_MIME_TYPE || lowerName.endsWith(".pdf");
+    const isXlsx = file.type === XLSX_MIME_TYPE || lowerName.endsWith(".xlsx");
+    if (!isPdf && !isXlsx) {
+      setFileError("Selecione apenas arquivos PDF (.pdf) ou Excel (.xlsx).");
       setSelectedFile(null);
       return;
     }
@@ -100,7 +105,7 @@ export function ContextUploadDialog({
 
   const handleSubmit = form.handleSubmit(async (values) => {
     if (!selectedFile) {
-      setFileError("Selecione um arquivo PDF válido.");
+      setFileError("Selecione um arquivo PDF ou Excel (.xlsx) válido.");
       return;
     }
     await onSubmitDocument({
@@ -197,13 +202,13 @@ export function ContextUploadDialog({
 
             <div className="flex flex-col justify-between space-y-1.5">
               <Label htmlFor="ctx-file" className="text-xs font-semibold leading-tight min-h-[2rem] flex items-end">
-                Arquivo PDF (até 50 MB)
+                Arquivo PDF ou Excel (.xlsx) — até 50 MB
               </Label>
               <div className="mt-auto">
                 <Input
                   id="ctx-file"
                   type="file"
-                  accept="application/pdf"
+                  accept=".pdf,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={handleFileChange}
                 />
               </div>

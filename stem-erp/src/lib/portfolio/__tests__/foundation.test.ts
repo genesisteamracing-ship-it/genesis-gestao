@@ -108,6 +108,15 @@ describe("Portfolio Foundation — Zod Schemas", () => {
     });
     assert.equal(tooBig.success, false);
 
+    const validXlsx = contextUploadUrlRequestSchema.safeParse({
+      fileName: "rubrica.xlsx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      fileSizeBytes: 512 * 1024,
+      category: "ENTERPRISE",
+    });
+    assert.equal(validXlsx.success, true);
+
     const wrongMime = contextUploadUrlRequestSchema.safeParse({
       fileName: "foto.png",
       mimeType: "image/png",

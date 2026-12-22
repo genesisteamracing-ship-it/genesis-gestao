@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     const storagePath = buildContextStoragePath({
       teamId: parsed.data.isGlobal ? null : teamId,
       category: parsed.data.category,
+      mimeType: parsed.data.mimeType,
     });
 
     const signed = await createPortfolioSignedUploadUrl(storagePath);
