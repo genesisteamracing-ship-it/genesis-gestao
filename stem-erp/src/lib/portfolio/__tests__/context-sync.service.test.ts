@@ -1,9 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
 import {
   computeContextHash,
   isGeminiFileExpiringSoon,
+  resolveGeminiUploadPayload,
 } from "../services/context-sync.service";
+import { XLSX_MIME_TYPE } from "../schemas";
 
 describe("ContextSyncService — Expiration & Hash", () => {
   it("detects Gemini Files API expiration with 60-minute safety margin", () => {
@@ -34,5 +37,28 @@ describe("ContextSyncService — Expiration & Hash", () => {
 
     assert.equal(computeContextHash(docsA), computeContextHash(docsB));
     assert.notEqual(computeContextHash(docsA), computeContextHash(docsChanged));
+  });
+
+  it("converts .xlsx spreadsheets to structured UTF-8 text/plain for Gemini Files API", () => {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["Critério", "Pontuação Máxima"],
+      ["Identidade Visual", 20],
+      ["Patrocínio e ROI", 30],
+    ]);
+    XLSX.utils.book_append_sheet(wb, ws, "Rubrica Enterprise");
+    const xlsxBuffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+    const prepared = resolveGeminiUploadPayload({
+      buffer: xlsxBuffer,
+      mimeType: XLSX_MIME_TYPE,
+      title: "Rubrica Oficial 2026",
+    });
+
+    assert.equal(prepared.mimeType, "text/plain");
+    const text = prepared.buffer.toString("utf8");
+    assert.ok(text.includes("## Aba: Rubrica Enterprise"));
+    assert.ok(text.includes("Identidade Visual,20"));
+    assert.ok(text.includes("Patrocínio e ROI,30"));
   });
 });

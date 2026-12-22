@@ -45,6 +45,17 @@ export async function listContextDocuments(params: {
   return parseJsonOrThrow(res);
 }
 
+import { PDF_MIME_TYPE, XLSX_MIME_TYPE } from "@/lib/portfolio/schemas";
+
+function resolveContextFileMimeType(file: File): string {
+  if (file.type === PDF_MIME_TYPE || file.type === XLSX_MIME_TYPE) {
+    return file.type;
+  }
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith(".xlsx")) return XLSX_MIME_TYPE;
+  return PDF_MIME_TYPE;
+}
+
 export async function uploadAndCreateContextDocument(params: {
   file: File;
   title: string;
@@ -53,12 +64,14 @@ export async function uploadAndCreateContextDocument(params: {
   season: string;
   isGlobal?: boolean;
 }): Promise<PortfolioContextDocumentDTO> {
+  const mimeType = resolveContextFileMimeType(params.file);
+
   const signedRes = await fetch("/api/portfolio/context/upload-url", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       fileName: params.file.name,
-      mimeType: params.file.type || "application/pdf",
+      mimeType,
       fileSizeBytes: params.file.size,
       category: params.category,
       isGlobal: Boolean(params.isGlobal),
@@ -71,11 +84,11 @@ export async function uploadAndCreateContextDocument(params: {
 
   const putRes = await fetch(signed.uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": "application/pdf" },
+    headers: { "Content-Type": mimeType },
     body: params.file,
   });
   if (!putRes.ok) {
-    throw new Error("Falha ao enviar o PDF diretamente para o Storage.");
+    throw new Error("Falha ao enviar o arquivo diretamente para o Storage.");
   }
 
   const sha256Hash = await computeFileSha256Hex(params.file);
@@ -89,7 +102,7 @@ export async function uploadAndCreateContextDocument(params: {
       docType: params.docType,
       season: params.season,
       storagePath: signed.storagePath,
-      mimeType: "application/pdf",
+      mimeType,
       fileSizeBytes: params.file.size,
       sha256Hash,
       isGlobal: Boolean(params.isGlobal),

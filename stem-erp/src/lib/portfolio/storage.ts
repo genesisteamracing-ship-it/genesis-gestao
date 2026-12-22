@@ -38,9 +38,15 @@ function createPortfolioStorageClient(): {
 export function buildContextStoragePath(params: {
   teamId: string | null;
   category: PortfolioCategory;
+  mimeType?: string;
 }): string {
   const scope = params.teamId ? `teams/${params.teamId}` : "global";
-  return `${scope}/${params.category}/${randomUUID()}.pdf`;
+  const ext =
+    params.mimeType ===
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      ? "xlsx"
+      : "pdf";
+  return `${scope}/${params.category}/${randomUUID()}.${ext}`;
 }
 
 export function buildThreadPdfStoragePath(params: {
