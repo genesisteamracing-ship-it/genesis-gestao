@@ -1,15 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { BarChart3, Loader2 } from "lucide-react";
+import { BarChart3, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { exportSectorExpenditurePdf } from "@/lib/sector-expenditure-pdf-export";
 import { formatCurrencyFromCents } from "@/lib/utils";
 import { useSeasonMonths } from "@/providers/season-provider";
-import type { DeliveryGroupScheduleRow } from "@/types/financial";
+import type {
+  BudgetResourceDTO,
+  DeliveryGroupScheduleRow,
+  TransactionDTO,
+} from "@/types/financial";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SectorDrilldownDialog } from "./sector-drilldown-dialog";
+import { useSectorDrilldown } from "./use-sector-drilldown";
 import {
   Card,
   CardContent,
@@ -29,12 +35,16 @@ import {
 
 interface PhysicalFinancialScheduleProps {
   schedule: DeliveryGroupScheduleRow[];
+  budgetResources?: BudgetResourceDTO[];
+  transactions?: TransactionDTO[];
   teamName?: string;
   seasonLabel?: string;
 }
 
 export function PhysicalFinancialSchedule({
   schedule,
+  budgetResources = [],
+  transactions = [],
   teamName,
   seasonLabel,
 }: PhysicalFinancialScheduleProps) {
@@ -42,6 +52,11 @@ export function PhysicalFinancialSchedule({
   const { locale } = useLocale();
   const isEn = locale === "en-US";
   const [isExportingPdf, setIsExportingPdf] = React.useState(false);
+
+  const drilldown = useSectorDrilldown({
+    budgetResources,
+    transactions,
+  });
 
   async function handleExportSectorPdf() {
     if (schedule.length === 0) {
@@ -177,20 +192,61 @@ export function PhysicalFinancialSchedule({
                         </div>
                       </TableCell>
                       <TableCell className="py-3 px-3 sm:px-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap">
-                        Previsto
+                        <button
+                          type="button"
+                          onClick={() =>
+                            drilldown.openDrilldown(
+                              "PLANNED",
+                              groupRow.deliveryGroup,
+                              groupRow.label
+                            )
+                          }
+                          className="inline-flex items-center gap-1 uppercase tracking-wide text-muted-foreground transition-colors hover:text-primary cursor-pointer"
+                          aria-label={`Ver itens planejados de ${groupRow.label}`}
+                        >
+                          <span>Previsto</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
                       </TableCell>
                       {groupRow.months.map((m) => (
                         <TableCell
                           key={`plan-${groupRow.deliveryGroup}-${m.month}`}
                           className="py-3 px-3 text-right font-mono text-xs text-muted-foreground whitespace-nowrap"
                         >
-                          {m.plannedCents > 0
-                            ? formatCurrencyFromCents(m.plannedCents)
-                            : "-"}
+                          {m.plannedCents > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                drilldown.openDrilldown(
+                                  "PLANNED",
+                                  groupRow.deliveryGroup,
+                                  groupRow.label,
+                                  m.month
+                                )
+                              }
+                              className="font-mono text-xs text-muted-foreground hover:text-primary hover:underline underline-offset-4 cursor-pointer"
+                            >
+                              {formatCurrencyFromCents(m.plannedCents)}
+                            </button>
+                          ) : (
+                            "-"
+                          )}
                         </TableCell>
                       ))}
                       <TableCell className="bg-muted/30 py-3 px-3 sm:px-4 text-right font-mono text-xs font-semibold text-foreground whitespace-nowrap">
-                        {formatCurrencyFromCents(groupRow.totalPlannedCents)}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            drilldown.openDrilldown(
+                              "PLANNED",
+                              groupRow.deliveryGroup,
+                              groupRow.label
+                            )
+                          }
+                          className="font-mono text-xs font-semibold text-foreground hover:text-primary hover:underline underline-offset-4 cursor-pointer"
+                        >
+                          {formatCurrencyFromCents(groupRow.totalPlannedCents)}
+                        </button>
                       </TableCell>
                       <TableCell
                         rowSpan={2}
@@ -230,7 +286,21 @@ export function PhysicalFinancialSchedule({
                     {/* Sub-linha 2: REALIZADO */}
                     <TableRow className="border-b-2 border-border bg-muted/20 hover:bg-muted/40">
                       <TableCell className="py-3 px-3 sm:px-4 text-xs font-bold uppercase tracking-wide text-foreground whitespace-nowrap">
-                        Realizado
+                        <button
+                          type="button"
+                          onClick={() =>
+                            drilldown.openDrilldown(
+                              "REALIZED",
+                              groupRow.deliveryGroup,
+                              groupRow.label
+                            )
+                          }
+                          className="inline-flex items-center gap-1 uppercase tracking-wide text-foreground transition-colors hover:text-primary cursor-pointer"
+                          aria-label={`Ver gastos realizados de ${groupRow.label}`}
+                        >
+                          <span>Realizado</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
                       </TableCell>
                       {groupRow.months.map((m) => {
                         const cellExceeded =
@@ -246,9 +316,24 @@ export function PhysicalFinancialSchedule({
                                 : "text-muted-foreground/40"
                             }`}
                           >
-                            {m.realizedCents > 0
-                              ? formatCurrencyFromCents(m.realizedCents)
-                              : "-"}
+                            {m.realizedCents > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  drilldown.openDrilldown(
+                                    "REALIZED",
+                                    groupRow.deliveryGroup,
+                                    groupRow.label,
+                                    m.month
+                                  )
+                                }
+                                className="font-mono text-xs font-semibold hover:text-primary hover:underline underline-offset-4 cursor-pointer"
+                              >
+                                {formatCurrencyFromCents(m.realizedCents)}
+                              </button>
+                            ) : (
+                              "-"
+                            )}
                           </TableCell>
                         );
                       })}
@@ -257,7 +342,19 @@ export function PhysicalFinancialSchedule({
                           isOverBudget ? "text-destructive" : "text-foreground"
                         }`}
                       >
-                        {formatCurrencyFromCents(groupRow.totalRealizedCents)}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            drilldown.openDrilldown(
+                              "REALIZED",
+                              groupRow.deliveryGroup,
+                              groupRow.label
+                            )
+                          }
+                          className="font-mono text-xs font-bold hover:text-primary hover:underline underline-offset-4 cursor-pointer"
+                        >
+                          {formatCurrencyFromCents(groupRow.totalRealizedCents)}
+                        </button>
                       </TableCell>
                     </TableRow>
                   </React.Fragment>
@@ -266,6 +363,26 @@ export function PhysicalFinancialSchedule({
             </TableBody>
           </Table>
         </div>
+
+        <SectorDrilldownDialog
+          open={drilldown.isOpen}
+          selection={drilldown.selection}
+          plannedItems={drilldown.plannedItems}
+          realizedItems={drilldown.realizedItems}
+          totalItems={drilldown.totalItems}
+          totalCents={drilldown.totalCents}
+          pageIndex={drilldown.pageIndex}
+          pageCount={drilldown.pageCount}
+          startRow={drilldown.startRow}
+          formattedEndRow={drilldown.formattedEndRow}
+          canPreviousPage={drilldown.canPreviousPage}
+          canNextPage={drilldown.canNextPage}
+          onPageChange={drilldown.setPageIndex}
+          onClearMonthFilter={drilldown.clearMonthFilter}
+          onOpenChange={(open) => {
+            if (!open) drilldown.closeDrilldown();
+          }}
+        />
       </CardContent>
     </Card>
   );
