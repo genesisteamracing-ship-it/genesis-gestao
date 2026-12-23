@@ -842,6 +842,70 @@ export async function createSponsorService(
     },
   });
 
+  // Vincula automaticamente stakeholders já cadastrados na Matriz de Comunicação com esta empresa
+  const linkedResult = await prisma.stakeholder.updateMany({
+    where: {
+      teamId,
+      sponsorId: null,
+      OR: [
+        {
+          organization: {
+            equals: cleanName,
+            mode: "insensitive",
+          },
+        },
+        {
+          AND: [
+            { OR: [{ organization: null }, { organization: "" }] },
+            {
+              name: {
+                equals: cleanName,
+                mode: "insensitive",
+              },
+            },
+          ],
+        },
+      ],
+    },
+    data: {
+      sponsorId: created.id,
+    },
+  });
+
+  // Se ainda não existir nenhum stakeholder desta empresa na Matriz de Comunicação, cria automaticamente
+  if (linkedResult.count === 0) {
+    const existingLinked = await prisma.stakeholder.findFirst({
+      where: {
+        teamId,
+        OR: [
+          { sponsorId: created.id },
+          { organization: { equals: cleanName, mode: "insensitive" } },
+          { name: { equals: cleanName, mode: "insensitive" } },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!existingLinked) {
+      await prisma.stakeholder.create({
+        data: {
+          teamId,
+          sponsorId: created.id,
+          name: created.contactName || created.name,
+          organization: created.name,
+          group: StakeholderGroup.SPONSORS,
+          power: "HIGH",
+          interest: "HIGH",
+          currentEngagement: "SUPPORTIVE",
+          targetEngagement: "SUPPORTIVE",
+          preferredChannel: "WHATSAPP",
+          preferredFrequency: "MONTHLY",
+          notes: created.notes,
+        },
+      });
+    }
+  }
+
   return {
     id: created.id,
     name: created.name,
@@ -1027,6 +1091,7 @@ export async function getDashboardMetricsService(
         name: true,
         organization: true,
         roleOrJobTitle: true,
+        sponsorId: true,
       },
       orderBy: [{ organization: "asc" }, { name: "asc" }],
     }),
@@ -1148,6 +1213,7 @@ export async function getDashboardMetricsService(
       name: s.name,
       organization: s.organization,
       roleOrJobTitle: s.roleOrJobTitle,
+      sponsorId: s.sponsorId,
     }));
 
   const teamMembers: TeamMemberOptionDTO[] = rawMembers.map((m) => ({

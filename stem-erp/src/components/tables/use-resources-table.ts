@@ -18,8 +18,13 @@ import { toast } from "sonner";
 import { downloadCsvFile } from "@/lib/export-utils";
 import { exportBudgetPlanningToPdf } from "@/lib/budget-planning-pdf-export";
 import { exportResourceManagementToPdf } from "@/lib/resource-management-pdf-export";
+import { exportSectorExpenditurePdf } from "@/lib/sector-expenditure-pdf-export";
 import { formatCurrencyFromCents } from "@/lib/utils";
-import type { BudgetResourceDTO } from "@/types/financial";
+import type { AppLocale } from "@/lib/i18n/locale-types";
+import type {
+  BudgetResourceDTO,
+  DeliveryGroupScheduleRow,
+} from "@/types/financial";
 
 export function useResourcesTable(
   resources: BudgetResourceDTO[],
@@ -28,6 +33,8 @@ export function useResourcesTable(
     teamName?: string;
     seasonLabel?: string;
     monthLabels?: Record<number, string>;
+    schedule?: DeliveryGroupScheduleRow[];
+    locale?: AppLocale;
   }
 ) {
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
@@ -36,6 +43,10 @@ export function useResourcesTable(
   const [
     isExportingResourceManagementPdf,
     setIsExportingResourceManagementPdf,
+  ] = React.useState(false);
+  const [
+    isExportingSectorExpenditurePdf,
+    setIsExportingSectorExpenditurePdf,
   ] = React.useState(false);
 
   const table = useReactTable({
@@ -174,6 +185,37 @@ export function useResourcesTable(
     }
   }, [table, options?.teamName, options?.seasonLabel, options?.monthLabels]);
 
+  const handleExportSectorExpenditurePdf = React.useCallback(async () => {
+    const scheduleRows = options?.schedule ?? [];
+    if (scheduleRows.length === 0) {
+      toast.error("Não há dados de gasto por setor para exportar.");
+      return;
+    }
+
+    try {
+      setIsExportingSectorExpenditurePdf(true);
+      await exportSectorExpenditurePdf({
+        schedule: scheduleRows,
+        teamName: options?.teamName,
+        seasonLabel: options?.seasonLabel,
+        locale: options?.locale,
+      });
+      toast.success(
+        options?.locale === "en-US"
+          ? "Planned vs. Actual Expenditure PDF exported!"
+          : "PDF Planejado x Realizado por Setor exportado!"
+      );
+    } catch {
+      toast.error(
+        options?.locale === "en-US"
+          ? "Failed to export Planned vs. Actual Expenditure PDF."
+          : "Não foi possível gerar o PDF de Planejado x Realizado por Setor."
+      );
+    } finally {
+      setIsExportingSectorExpenditurePdf(false);
+    }
+  }, [options?.schedule, options?.teamName, options?.seasonLabel, options?.locale]);
+
   const resetFilters = React.useCallback(() => {
     setColumnFilters([]);
     setGlobalFilter("");
@@ -195,6 +237,8 @@ export function useResourcesTable(
     isExportingPdf,
     triggerResourceManagementPdf: handleExportResourceManagementPdf,
     isExportingResourceManagementPdf,
+    triggerSectorExpenditurePdf: handleExportSectorExpenditurePdf,
+    isExportingSectorExpenditurePdf,
     resetFilters,
   };
 }
