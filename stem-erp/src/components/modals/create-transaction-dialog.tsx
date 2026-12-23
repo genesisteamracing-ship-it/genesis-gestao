@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { BudgetResourceSearchField } from "@/components/modals/budget-resource-search-field";
 import {
   Select,
   SelectContent,
@@ -299,27 +300,13 @@ export function CreateTransactionDialog({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Vincular a Item do Orçamento (Opcional)</FormLabel>
-                  <Select
-                    onValueChange={handleBudgetResourceChange}
-                    value={field.value ?? "NONE"}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Sem vínculo direto com item planejado" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="NONE">
-                        Sem vínculo direto (Lançamento avulso)
-                      </SelectItem>
-                      {budgetResources.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          {b.code}: {b.resourceName} (
-                          {formatCurrencyFromCents(b.plannedAmountCents)})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FormControl>
+                    <BudgetResourceSearchField
+                      resources={budgetResources}
+                      value={field.value ?? "NONE"}
+                      onChange={handleBudgetResourceChange}
+                    />
+                  </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
