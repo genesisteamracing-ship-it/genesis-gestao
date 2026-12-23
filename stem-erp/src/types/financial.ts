@@ -47,6 +47,7 @@ export interface SponsorStakeholderOptionDTO {
   name: string;
   organization: string | null;
   roleOrJobTitle: string | null;
+  sponsorId?: string | null;
 }
 
 export interface TeamMemberOptionDTO {

@@ -1,10 +1,15 @@
 "use client";
 
 import * as React from "react";
+import { BarChart3, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { useLocale } from "@/components/i18n/locale-provider";
+import { exportSectorExpenditurePdf } from "@/lib/sector-expenditure-pdf-export";
 import { formatCurrencyFromCents } from "@/lib/utils";
 import { useSeasonMonths } from "@/providers/season-provider";
 import type { DeliveryGroupScheduleRow } from "@/types/financial";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -24,12 +29,53 @@ import {
 
 interface PhysicalFinancialScheduleProps {
   schedule: DeliveryGroupScheduleRow[];
+  teamName?: string;
+  seasonLabel?: string;
 }
 
 export function PhysicalFinancialSchedule({
   schedule,
+  teamName,
+  seasonLabel,
 }: PhysicalFinancialScheduleProps) {
   const seasonMonths = useSeasonMonths();
+  const { locale } = useLocale();
+  const isEn = locale === "en-US";
+  const [isExportingPdf, setIsExportingPdf] = React.useState(false);
+
+  async function handleExportSectorPdf() {
+    if (schedule.length === 0) {
+      toast.error(
+        isEn
+          ? "No sector expenditure data available to export."
+          : "Não há dados de gasto por setor para exportar."
+      );
+      return;
+    }
+
+    try {
+      setIsExportingPdf(true);
+      await exportSectorExpenditurePdf({
+        schedule,
+        teamName,
+        seasonLabel,
+        locale,
+      });
+      toast.success(
+        isEn
+          ? "Planned vs. Actual Expenditure PDF exported!"
+          : "PDF de Planejado x Realizado por Setor exportado!"
+      );
+    } catch {
+      toast.error(
+        isEn
+          ? "Failed to export Planned vs. Actual PDF."
+          : "Não foi possível gerar o PDF de Planejado x Realizado."
+      );
+    } finally {
+      setIsExportingPdf(false);
+    }
+  }
 
   return (
     <Card
@@ -37,7 +83,7 @@ export function PhysicalFinancialSchedule({
       className="rounded-2xl border-0 bg-card shadow-[0_6px_24px_-4px_rgba(16,24,40,0.04)] dark:shadow-none"
     >
       <CardHeader className="p-4 sm:p-6 lg:p-7 pb-4">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-lg sm:text-xl font-bold text-foreground">
               Cronograma Físico-Financeiro (Previsto vs. Realizado)
@@ -47,6 +93,28 @@ export function PhysicalFinancialSchedule({
               status de auditoria.
             </CardDescription>
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleExportSectorPdf}
+            disabled={isExportingPdf || schedule.length === 0}
+            className="h-9 sm:h-10 w-full sm:w-auto rounded-xl border-border bg-card font-semibold text-foreground hover:bg-muted px-3.5 gap-2 shrink-0"
+          >
+            {isExportingPdf ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <BarChart3 className="h-4 w-4 text-primary" />
+            )}
+            <span>
+              {isExportingPdf
+                ? isEn
+                  ? "Exporting..."
+                  : "Exportando..."
+                : isEn
+                  ? "PDF Planned vs. Actual"
+                  : "PDF Planejado x Realizado"}
+            </span>
+          </Button>
         </div>
       </CardHeader>
 

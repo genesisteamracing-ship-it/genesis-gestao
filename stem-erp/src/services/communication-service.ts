@@ -91,14 +91,29 @@ export async function createStakeholder(
   input: CreateStakeholderInput
 ) {
   let resolvedOrg = input.organization?.trim() || null;
+  let resolvedSponsorId = input.sponsorId || null;
 
-  if (!resolvedOrg && input.sponsorId) {
+  if (!resolvedOrg && resolvedSponsorId) {
     const sponsor = await prisma.sponsor.findFirst({
-      where: { id: input.sponsorId, teamId },
+      where: { id: resolvedSponsorId, teamId },
       select: { name: true },
     });
     if (sponsor) {
       resolvedOrg = sponsor.name;
+    }
+  } else if (!resolvedSponsorId && resolvedOrg) {
+    const matchedSponsor = await prisma.sponsor.findFirst({
+      where: {
+        teamId,
+        name: {
+          equals: resolvedOrg,
+          mode: "insensitive",
+        },
+      },
+      select: { id: true },
+    });
+    if (matchedSponsor) {
+      resolvedSponsorId = matchedSponsor.id;
     }
   }
 
@@ -120,7 +135,7 @@ export async function createStakeholder(
       organization: resolvedOrg,
       roleOrJobTitle: input.roleOrJobTitle || null,
       group: input.group,
-      sponsorId: input.sponsorId || null,
+      sponsorId: resolvedSponsorId,
       parentStakeholderId: validParentId,
       email: input.email || null,
       phone: input.phone || null,

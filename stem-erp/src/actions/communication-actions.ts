@@ -68,6 +68,8 @@ export async function createStakeholderAction(
     const created = await createStakeholder(activeTeam.id, parsed.data);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -109,6 +111,8 @@ export async function updateStakeholderAction(
     const updated = await updateStakeholder(activeTeam.id, parsed.data);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -157,6 +161,8 @@ export async function deleteStakeholderAction(
     await deleteStakeholder(activeTeam.id, id);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -197,6 +203,8 @@ export async function createCommunicationPlanAction(
     const plan = await createCommunicationPlan(activeTeam.id, parsed.data);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -238,6 +246,8 @@ export async function createCommunicationLogAction(
     const log = await createCommunicationLog(activeTeam.id, parsed.data);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -279,6 +289,8 @@ export async function createFeedbackAction(
     const feedback = await createCommunicationFeedback(activeTeam.id, parsed.data);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -313,6 +325,8 @@ export async function updateFeedbackStatusAction(
     await updateFeedbackAddressedStatus(activeTeam.id, feedbackId, isAddressed, actionText);
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,
@@ -441,6 +455,8 @@ export async function sendStakeholderReportEmailAction(
     });
 
     revalidatePath("/comunicacao");
+    revalidatePath("/roi");
+    revalidatePath("/planejamento");
 
     return {
       success: true,

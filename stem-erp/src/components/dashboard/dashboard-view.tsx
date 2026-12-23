@@ -55,7 +55,11 @@ export function DashboardView({ initialMetrics }: DashboardViewProps) {
       <CashFlowTimeline cashFlow={data.cashFlow} />
 
       {/* Visão 2: Cronograma Físico-Financeiro */}
-      <PhysicalFinancialSchedule schedule={data.schedule} />
+      <PhysicalFinancialSchedule
+        schedule={data.schedule}
+        teamName={data.activeTeam.name}
+        seasonLabel={data.activeTeam.season.label}
+      />
     </DashboardShell>
   );
 }

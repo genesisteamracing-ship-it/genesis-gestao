@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Building2, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { SPONSOR_TIER_LABELS } from "@/lib/constants";
+import { extractStakeholderCompanyOptions } from "@/lib/sponsor-stakeholder-sync";
 import {
   createSponsorSchema,
   sponsorTierValues,
@@ -13,11 +14,11 @@ import {
 } from "@/lib/validations/financial";
 import { createSponsorAction } from "@/actions/financial-actions";
 import { useInvalidateDashboard } from "@/hooks/use-invalidate-dashboard";
+import type { SponsorDTO, SponsorStakeholderOptionDTO } from "@/types/financial";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -26,13 +27,13 @@ import {
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -42,18 +43,36 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
+const MANUAL_COMPANY_VALUE = "__MANUAL__";
+
 interface CreateSponsorDialogProps {
   triggerLabel?: string;
   variant?: "default" | "outline";
+  sponsorStakeholders?: SponsorStakeholderOptionDTO[];
+  existingSponsors?: Pick<SponsorDTO, "id" | "name">[];
 }
 
 export function CreateSponsorDialog({
   triggerLabel = "+ Adicionar Empresa Patrocinadora",
   variant = "default",
+  sponsorStakeholders = [],
+  existingSponsors = [],
 }: CreateSponsorDialogProps) {
   const [open, setOpen] = React.useState(false);
+  const [selectedStakeholderKey, setSelectedStakeholderKey] =
+    React.useState<string>(MANUAL_COMPANY_VALUE);
   const [isPending, startTransition] = React.useTransition();
   const invalidateDashboard = useInvalidateDashboard();
+
+  const stakeholderCompanies = React.useMemo(
+    () => extractStakeholderCompanyOptions(sponsorStakeholders, existingSponsors),
+    [sponsorStakeholders, existingSponsors]
+  );
+
+  const availableStakeholderCompanies = React.useMemo(
+    () => stakeholderCompanies.filter((company) => !company.isRegisteredInRoi),
+    [stakeholderCompanies]
+  );
 
   const form = useForm<CreateSponsorInput>({
     resolver: zodResolver(createSponsorSchema),
@@ -64,6 +83,23 @@ export function CreateSponsorDialog({
       notes: "",
     },
   });
+
+  function handleSelectStakeholderCompany(value: string) {
+    setSelectedStakeholderKey(value);
+    if (value === MANUAL_COMPANY_VALUE) {
+      form.setValue("name", "");
+      form.setValue("contactName", "");
+      return;
+    }
+
+    const company = stakeholderCompanies.find((item) => item.key === value);
+    if (!company) return;
+
+    form.setValue("name", company.companyName, { shouldValidate: true });
+    if (company.contactName) {
+      form.setValue("contactName", company.contactName, { shouldValidate: true });
+    }
+  }
 
   function onSubmit(values: CreateSponsorInput) {
     startTransition(async () => {
@@ -76,6 +112,7 @@ export function CreateSponsorDialog({
 
       toast.success(result.message);
       invalidateDashboard();
+      setSelectedStakeholderKey(MANUAL_COMPANY_VALUE);
       form.reset({
         name: "",
         tier: "SILVER",
@@ -95,21 +132,43 @@ export function CreateSponsorDialog({
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2 text-primary">
             <Building2 className="h-5 w-5" />
             <DialogTitle>Nova Empresa Patrocinadora</DialogTitle>
           </div>
-          <DialogDescription>
-            Cadastre a empresa parceira e defina a cota de patrocínio. Os
-            lançamentos financeiros conectados a esta empresa formarão seu
-            investimento real.
-          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {availableStakeholderCompanies.length > 0 && (
+              <div className="space-y-1.5">
+                <Label htmlFor="stakeholder-company-select" className="text-xs font-semibold">
+                  Empresa da Matriz de Comunicação
+                </Label>
+                <Select
+                  value={selectedStakeholderKey}
+                  onValueChange={handleSelectStakeholderCompany}
+                >
+                  <SelectTrigger id="stakeholder-company-select">
+                    <SelectValue placeholder="Selecione uma empresa já cadastrada" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={MANUAL_COMPANY_VALUE}>
+                      Cadastrar nova empresa manualmente
+                    </SelectItem>
+                    {availableStakeholderCompanies.map((company) => (
+                      <SelectItem key={company.key} value={company.key}>
+                        {company.companyName}
+                        {company.contactName ? ` — ${company.contactName}` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <FormField
               control={form.control}
               name="name"
@@ -144,9 +203,6 @@ export function CreateSponsorDialog({
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormDescription className="text-xs">
-                    Classificação da parceria (Bronze, Prata, Ouro ou Diamante).
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}

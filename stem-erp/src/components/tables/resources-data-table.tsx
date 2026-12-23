@@ -3,6 +3,7 @@
 import * as React from "react";
 import { flexRender, type ColumnDef } from "@tanstack/react-table";
 import {
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -36,6 +37,7 @@ import {
 import type {
   BudgetResourceDTO,
   CategoryDTO,
+  DeliveryGroupScheduleRow,
   OwnFundsMethodDTO,
   SponsorStakeholderOptionDTO,
   TeamMemberOptionDTO,
@@ -64,6 +66,7 @@ import { ResourceRowActions } from "@/components/tables/resource-row-actions";
 
 interface ResourcesDataTableProps {
   resources: BudgetResourceDTO[];
+  schedule?: DeliveryGroupScheduleRow[];
   categories?: CategoryDTO[];
   ownFundsMethods?: OwnFundsMethodDTO[];
   sponsorStakeholders?: SponsorStakeholderOptionDTO[];
@@ -97,6 +100,7 @@ function getClassificationBadgeVariant(
 
 export function ResourcesDataTable({
   resources,
+  schedule = [],
   categories = [],
   ownFundsMethods = [],
   sponsorStakeholders = [],
@@ -305,11 +309,15 @@ export function ResourcesDataTable({
     isExportingPdf,
     triggerResourceManagementPdf,
     isExportingResourceManagementPdf,
+    triggerSectorExpenditurePdf,
+    isExportingSectorExpenditurePdf,
     resetFilters,
   } = useResourcesTable(resources, columns, {
     teamName,
     seasonLabel,
     monthLabels,
+    schedule,
+    locale,
   });
 
   if (isLoading) {
@@ -368,6 +376,29 @@ export function ResourcesDataTable({
                 : "PDF Gestão de Recursos"}
             </span>
           </Button>
+          {schedule.length > 0 && (
+            <Button
+              variant="outline"
+              onClick={triggerSectorExpenditurePdf}
+              disabled={isExportingSectorExpenditurePdf}
+              className="h-10 sm:h-11 w-full sm:w-auto rounded-xl border-border bg-card font-semibold text-foreground hover:bg-muted px-4"
+            >
+              {isExportingSectorExpenditurePdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <BarChart3 className="h-4 w-4 text-primary" />
+              )}
+              <span>
+                {isExportingSectorExpenditurePdf
+                  ? isEn
+                    ? "Exporting..."
+                    : "Exportando..."
+                  : isEn
+                    ? "PDF Planned vs. Actual"
+                    : "PDF Planejado x Realizado"}
+              </span>
+            </Button>
+          )}
         </div>
       </div>
 

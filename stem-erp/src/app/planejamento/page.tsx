@@ -35,6 +35,7 @@ export default async function PlanejamentoPage() {
     >
       <ResourcesDataTable
         resources={metrics.budgetResources}
+        schedule={metrics.schedule}
         categories={metrics.categories}
         ownFundsMethods={metrics.ownFundsMethods}
         sponsorStakeholders={metrics.sponsorStakeholders}

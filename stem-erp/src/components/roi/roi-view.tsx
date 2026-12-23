@@ -145,7 +145,10 @@ export function RoiView({ initialMetrics }: RoiViewProps) {
               <span>Ações de Retorno</span>
             </Button>
           </Link>
-          <CreateSponsorDialog />
+          <CreateSponsorDialog
+            sponsorStakeholders={data.sponsorStakeholders}
+            existingSponsors={data.sponsors}
+          />
         </div>
       }
     >

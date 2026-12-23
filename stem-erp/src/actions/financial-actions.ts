@@ -468,7 +468,9 @@ export async function createSponsorAction(
     const created = await createSponsorService(activeTeam.id, parsed.data);
 
     revalidatePath("/dashboard");
+    revalidatePath("/planejamento");
     revalidatePath("/lancamentos");
+    revalidatePath("/comunicacao");
     revalidatePath("/roi");
     revalidatePath("/roi/acoes");
 
@@ -513,7 +515,9 @@ export async function deleteSponsorAction(
     await deleteSponsorService(activeTeam.id, parsed.data);
 
     revalidatePath("/dashboard");
+    revalidatePath("/planejamento");
     revalidatePath("/lancamentos");
+    revalidatePath("/comunicacao");
     revalidatePath("/roi");
     revalidatePath("/roi/acoes");
 
