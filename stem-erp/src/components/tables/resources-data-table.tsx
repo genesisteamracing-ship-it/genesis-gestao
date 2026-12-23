@@ -158,6 +158,12 @@ export function ResourcesDataTable({
               {isEn ? "Owner" : "Responsável"}:{" "}
               {translateResourceText(row.original.allocatedTo)}
             </div>
+            {row.original.createdByName && (
+              <div className="text-[11px] text-muted-foreground/80">
+                {isEn ? "Created by" : "Lançado por"}:{" "}
+                {row.original.createdByName}
+              </div>
+            )}
           </div>
         ),
       },

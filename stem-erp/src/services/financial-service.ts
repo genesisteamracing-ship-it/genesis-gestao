@@ -440,7 +440,8 @@ export async function createOwnFundsMethodService(
 
 export async function createBudgetResourceService(
   teamId: string,
-  input: CreateBudgetResourceInput
+  input: CreateBudgetResourceInput,
+  actor?: { id: string; name: string }
 ) {
   const category = await prisma.category.findFirst({
     where: {
@@ -481,13 +482,16 @@ export async function createBudgetResourceService(
       plannedMonth: input.plannedMonth,
       utilizationForecast: input.utilizationForecast,
       plannedAmountCents: input.plannedAmountCents,
+      createdById: actor?.id ?? null,
+      createdByName: actor?.name?.trim() || null,
     },
   });
 }
 
 export async function createTransactionService(
   teamId: string,
-  input: CreateTransactionInput
+  input: CreateTransactionInput,
+  actor?: { id: string; name: string }
 ) {
   const category = await prisma.category.findFirst({
     where: {
@@ -561,6 +565,8 @@ export async function createTransactionService(
           trackingMethod: input.trackingMethod,
           documentRef: cleanDocRef,
           amountCents: input.amountCents,
+          createdById: actor?.id ?? null,
+          createdByName: actor?.name?.trim() || null,
         },
       });
 
@@ -578,6 +584,8 @@ export async function createTransactionService(
           trackingMethod: input.trackingMethod,
           documentRef: cleanDocRef,
           amountCents: input.amountCents,
+          createdById: actor?.id ?? null,
+          createdByName: actor?.name?.trim() || null,
         },
       });
 
@@ -599,6 +607,8 @@ export async function createTransactionService(
       trackingMethod: input.trackingMethod,
       documentRef: cleanDocRef,
       amountCents: input.amountCents,
+      createdById: actor?.id ?? null,
+      createdByName: actor?.name?.trim() || null,
     },
   });
 
@@ -1116,6 +1126,9 @@ export async function getDashboardMetricsService(
           where: { type: TransactionType.APPLICATION },
           select: { amountCents: true },
         },
+        createdBy: {
+          select: { name: true },
+        },
       },
       orderBy: [{ plannedMonth: "asc" }, { code: "asc" }],
     }),
@@ -1136,6 +1149,9 @@ export async function getDashboardMetricsService(
             resourceName: true,
             acquisitionStrategy: true,
           },
+        },
+        createdBy: {
+          select: { name: true },
         },
       },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -1246,6 +1262,8 @@ export async function getDashboardMetricsService(
       plannedAmountCents: b.plannedAmountCents,
       realizedAmountCents,
       transactionsCount: b.transactions.length,
+      createdById: b.createdById ?? null,
+      createdByName: b.createdByName ?? b.createdBy?.name ?? null,
       createdAt: b.createdAt.toISOString(),
     };
   });
@@ -1269,6 +1287,8 @@ export async function getDashboardMetricsService(
     sponsorId: t.sponsor?.id ?? null,
     sponsorName: t.sponsor?.name ?? null,
     sponsorTier: t.sponsor?.tier ?? null,
+    createdById: t.createdById ?? null,
+    createdByName: t.createdByName ?? t.createdBy?.name ?? null,
     createdAt: t.createdAt.toISOString(),
   }));
 

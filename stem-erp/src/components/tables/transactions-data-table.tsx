@@ -118,6 +118,11 @@ export function TransactionsDataTable({
                 {row.original.budgetResourceName}
               </div>
             )}
+            {row.original.createdByName && (
+              <div className="text-[11px] text-muted-foreground/80">
+                Lançado por: {row.original.createdByName}
+              </div>
+            )}
           </div>
         ),
       },

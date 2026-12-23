@@ -164,6 +164,9 @@ model BudgetResource {
   plannedMonth        Int                    // 1 a 6
   utilizationForecast Int                    // 0 a 100 (%)
   plannedAmountCents  Int                    // Valor previsto em centavos
+  createdById         String?                // Usuário que lançou o orçamento
+  createdBy           User?                  @relation("BudgetResourceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName       String?                // Nome em cache de quem lançou o orçamento
   transactions        Transaction[]          // Transações reais atreladas a este item planejado
   createdAt           DateTime               @default(now())
   updatedAt           DateTime               @updatedAt
@@ -193,6 +196,9 @@ model Transaction {
   amountCents      Int             // Valor realizado em centavos
   sponsorId        String?         // Empresa patrocinadora (obrigatório se contrato de patrocínio)
   sponsor          Sponsor?        @relation(fields: [sponsorId], references: [id], onDelete: SetNull)
+  createdById      String?         // Usuário que lançou a transação
+  createdBy        User?           @relation("TransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdByName    String?         // Nome em cache de quem lançou a transação
   createdAt        DateTime        @default(now())
 
   @@index([teamId, referenceMonth, type])
@@ -252,6 +258,8 @@ model User {
   developmentGoals       MemberDevelopmentGoal[] @relation("DevelopmentGoalMember")
   createdDevelopmentGoals MemberDevelopmentGoal[] @relation("DevelopmentGoalCreator")
   completedDevelopmentTasks MemberDevelopmentTask[] @relation("DevelopmentTaskCompleter")
+  createdBudgetResources BudgetResource[] @relation("BudgetResourceCreator")
+  createdTransactions    Transaction[]    @relation("TransactionCreator")
   createdAt           DateTime        @default(now())
   updatedAt           DateTime        @updatedAt
 

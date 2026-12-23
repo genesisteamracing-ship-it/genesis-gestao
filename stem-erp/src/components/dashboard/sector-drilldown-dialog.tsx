@@ -232,6 +232,12 @@ export function SectorDrilldownDialog({
                           <div className="text-xs text-muted-foreground">
                             {item.categoryName} • {item.allocatedTo}
                           </div>
+                          {item.createdByName && (
+                            <div className="text-[11px] text-muted-foreground/80">
+                              {isEn ? "Created by" : "Lançado por"}:{" "}
+                              {item.createdByName}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="py-3 px-3 text-xs text-foreground whitespace-nowrap">
                           {getMonthLabel(item.plannedMonth)}
@@ -293,6 +299,12 @@ export function SectorDrilldownDialog({
                               ? ` • ${tx.budgetResourceCode}`
                               : ""}
                           </div>
+                          {tx.createdByName && (
+                            <div className="text-[11px] text-muted-foreground/80">
+                              {isEn ? "Created by" : "Lançado por"}:{" "}
+                              {tx.createdByName}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="py-3 px-3 text-xs text-foreground whitespace-nowrap">
                           {getMonthLabel(tx.referenceMonth)}

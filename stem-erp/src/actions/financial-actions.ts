@@ -84,7 +84,10 @@ export async function createBudgetResourceAction(
 
   try {
     const { activeTeam } = await resolveActiveTeam(user);
-    const created = await createBudgetResourceService(activeTeam.id, parsed.data);
+    const created = await createBudgetResourceService(activeTeam.id, parsed.data, {
+      id: user.id,
+      name: user.name,
+    });
 
     revalidatePath("/dashboard");
     revalidatePath("/planejamento");
@@ -134,7 +137,10 @@ export async function createTransactionAction(
 
   try {
     const { activeTeam } = await resolveActiveTeam(user);
-    await createTransactionService(activeTeam.id, parsed.data);
+    await createTransactionService(activeTeam.id, parsed.data, {
+      id: user.id,
+      name: user.name,
+    });
 
     revalidatePath("/dashboard");
     revalidatePath("/planejamento");

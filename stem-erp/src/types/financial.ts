@@ -78,6 +78,8 @@ export interface BudgetResourceDTO {
   plannedAmountCents: number;
   realizedAmountCents: number;
   transactionsCount: number;
+  createdById?: string | null;
+  createdByName?: string | null;
   createdAt: string;
 }
 
@@ -100,6 +102,8 @@ export interface TransactionDTO {
   sponsorId: string | null;
   sponsorName: string | null;
   sponsorTier: SponsorTier | null;
+  createdById?: string | null;
+  createdByName?: string | null;
   createdAt: string;
 }
 
