@@ -5,31 +5,24 @@ import Link from "next/link";
 import {
   Award,
   Building2,
-  Calculator,
   Coins,
   Crown,
   Gem,
-  Handshake,
   Medal,
   Megaphone,
-  Plus,
   Search,
-  ShieldCheck,
   Trash2,
   TrendingUp,
-  Users,
 } from "lucide-react";
 import { tv } from "tailwind-variants";
 import { toast } from "sonner";
-import { SPONSOR_TIER_LABELS } from "@/lib/constants";
 import { formatCurrencyFromCents } from "@/lib/utils";
 import { deleteSponsorAction } from "@/actions/financial-actions";
-import type { DashboardMetricsDTO, SponsorRoiSummaryDTO } from "@/types/financial";
+import type { DashboardMetricsDTO } from "@/types/financial";
 import { useDashboardMetrics } from "@/hooks/use-dashboard-metrics";
 import { useInvalidateDashboard } from "@/hooks/use-invalidate-dashboard";
 import { useRoiModule } from "@/hooks/use-roi-module";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -39,8 +32,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -90,22 +81,12 @@ export function RoiView({ initialMetrics }: RoiViewProps) {
   const [isDeletingId, setIsDeletingId] = React.useState<string | null>(null);
 
   const {
-    summary,
-    simulation,
     sponsorAggregates,
     filteredSponsors,
     tierFilter,
     setTierFilter,
     searchQuery,
     setSearchQuery,
-    sponsorInvestmentReais,
-    setSponsorInvestmentReais,
-    estimatedReach,
-    setEstimatedReach,
-    cpmEstimateReais,
-    setCpmEstimateReais,
-    brandActivationsReais,
-    setBrandActivationsReais,
   } = useRoiModule(data);
 
   async function handleDeleteSponsor(id: string, name: string) {
@@ -388,141 +369,6 @@ export function RoiView({ initialMetrics }: RoiViewProps) {
               </Table>
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      {/* 4. Simulador Comercial de ROI para Patrocinadores */}
-      <Card className="rounded-2xl border-border bg-card shadow-2xs">
-        <CardHeader className="border-b border-border pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary">
-                <Calculator className="h-5 w-5" />
-              </div>
-              <div>
-                <CardTitle className="text-base font-bold">
-                  Simulador de Apresentação Comercial de Patrocínio
-                </CardTitle>
-                <CardDescription className="text-xs">
-                  Projeção de valoração de mídia, impressões e ativações de marca
-                  para prospecção de novos patrocinadores
-                </CardDescription>
-              </div>
-            </div>
-            <Badge variant="success" className="gap-1">
-              <Award className="h-3.5 w-3.5" />
-              <span>Múltiplo Projetado: {simulation.returnMultiple}x</span>
-            </Badge>
-          </div>
-        </CardHeader>
-
-        <CardContent className="pt-5">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-              <div className="space-y-1.5">
-                <Label htmlFor="sponsor-inv" className="text-xs font-semibold">
-                  Cota de Patrocínio Proposta (R$)
-                </Label>
-                <Input
-                  id="sponsor-inv"
-                  value={sponsorInvestmentReais}
-                  onChange={(e) => setSponsorInvestmentReais(e.target.value)}
-                  placeholder="2500,00"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sponsor-reach" className="text-xs font-semibold">
-                  Alcance Estimado (Impressões / Público)
-                </Label>
-                <Input
-                  id="sponsor-reach"
-                  type="number"
-                  min={0}
-                  value={estimatedReach}
-                  onChange={(e) => setEstimatedReach(e.target.value)}
-                  placeholder="15000"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sponsor-cpm" className="text-xs font-semibold">
-                  CPM Equivalente de Mídia (R$)
-                </Label>
-                <Input
-                  id="sponsor-cpm"
-                  value={cpmEstimateReais}
-                  onChange={(e) => setCpmEstimateReais(e.target.value)}
-                  placeholder="40,00"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="sponsor-activations" className="text-xs font-semibold">
-                  Valor de Ativações Físicas (R$)
-                </Label>
-                <Input
-                  id="sponsor-activations"
-                  value={brandActivationsReais}
-                  onChange={(e) => setBrandActivationsReais(e.target.value)}
-                  placeholder="1800,00"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-2xl border border-border bg-muted/40 p-5 lg:col-span-5">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Valor investido proposto:</span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {formatCurrencyFromCents(simulation.investmentCents)}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Valoração de mídia (Alcance):</span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {formatCurrencyFromCents(simulation.mediaValuationCents)}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Valoração de ativações:</span>
-                  <span className="font-mono font-semibold text-foreground">
-                    {formatCurrencyFromCents(simulation.activationsCents)}
-                  </span>
-                </div>
-
-                <div className="border-t border-border pt-3 flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground">
-                    Retorno Total Estimado:
-                  </span>
-                  <span className="font-mono text-base font-extrabold text-primary">
-                    {formatCurrencyFromCents(simulation.totalDeliveredValueCents)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-xl bg-card p-3.5 border border-border">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    ROI Estimado à Marca
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Ganho líquido: {formatCurrencyFromCents(simulation.netReturnCents)}
-                  </p>
-                </div>
-                <div
-                  className={`text-2xl font-extrabold font-mono ${
-                    simulation.sponsorRoiPercent >= 0 ? "text-success" : "text-destructive"
-                  }`}
-                >
-                  {simulation.sponsorRoiPercent >= 0 ? "+" : ""}
-                  {simulation.sponsorRoiPercent}%
-                </div>
-              </div>
-            </div>
-          </div>
         </CardContent>
       </Card>
     </DashboardShell>
